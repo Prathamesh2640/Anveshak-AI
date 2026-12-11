@@ -163,6 +163,9 @@ async def test_a_principal_sees_only_its_own_api_keys(db, maint, two_principals)
         "UPDATE principals SET plan = 'keyed'",
         "UPDATE principals SET banned_until = NULL",
         "UPDATE principals SET trust_score = 100",
+        "UPDATE api_keys SET revoked_at = NULL",
+        "DELETE FROM api_keys",
+        "SELECT * FROM audit_log",
     ],
 )
 async def test_the_application_cannot_rewrite_what_it_should_only_read(statement):
@@ -170,6 +173,27 @@ async def test_the_application_cannot_rewrite_what_it_should_only_read(statement
     try:
         with pytest.raises(asyncpg.InsufficientPrivilegeError):
             await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "INSERT INTO principals (id, kind, plan, expires_at) VALUES ($1, 'session', 'keyed', now())",
+        "INSERT INTO principals (id, kind, trust_score, expires_at) VALUES ($1, 'session', 100, now())",
+        "INSERT INTO api_keys (id, owner_sid, name, key_prefix, key_hash) VALUES ($1, $1, 'k', 'anv', '')",
+    ],
+)
+async def test_acting_as_the_row_s_owner_is_not_enough_to_write_these(statement):
+    pid = uuid7()
+    connection = await connect("anv_app")
+    try:
+        async with connection.transaction():
+            # the policy would allow the row, so only the missing grant can refuse it
+            await connection.execute("SELECT set_config('app.principal', $1, true)", str(pid))
+            with pytest.raises(asyncpg.InsufficientPrivilegeError, match="permission denied"):
+                await connection.execute(statement, pid)
     finally:
         await connection.close()
 
