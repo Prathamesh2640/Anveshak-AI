@@ -1,0 +1,120 @@
+{"id": "d3-001", "text": "What does the HTTP status code 404 mean?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-002", "text": "How do I fold a recursive umbrella into a SQL semicolon?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-003", "text": "How do I undo the last Git commit but keep the changes?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-004", "text": "What colour is the compile time of a sleeping database?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-005", "text": "What is the difference between a list and a tuple in Python?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-006", "text": "How many Thursdays fit inside a pointer?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-007", "text": "How does a binary search work?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-008", "text": "Which flavour of recursion is best for watering a keyboard?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-009", "text": "What is a primary key in a database?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-010", "text": "What is the zodiac sign of the TCP handshake?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-011", "text": "What is the difference between TCP and UDP?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-012", "text": "How do I peel a linked list without crying?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-013", "text": "How do I create a virtual environment in Python?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-014", "text": "Python ke decorator ko kitna namak chahiye?", "language": "hinglish", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-015", "text": "What does the SQL GROUP BY clause do?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-016", "text": "Blue wala algorithm Tuesday se tez kyun hai?", "language": "hinglish", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-017", "text": "What is Big O notation?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-018", "text": "नीले रंग की कुंजी का वज़न कितने सवालों के बराबर है?", "language": "hi", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-019", "text": "How is a stack different from a queue?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-020", "text": "क्या सोमवार को पासवर्ड में पत्ते उगते हैं?", "language": "hi", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-021", "text": "What is a REST API?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-022", "text": "Where can I download more hours for my Sunday?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-023", "text": "How do I exit the Vim editor?", "language": "en", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-024", "text": "What is the boiling point of a job interview?", "language": "en", "answerable": false, "category": "nonsense", "checked": false}
+{"id": "d3-025", "text": "JavaScript me let aur var me kya fark hai?", "language": "hinglish", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-026", "text": "What was the closing value of the Sensex on 14 March 2031?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-027", "text": "Docker image aur container me difference kya hota hai?", "language": "hinglish", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-028", "text": "Who won the cricket world cup of 2039?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-029", "text": "डेटाबेस में इंडेक्स क्यों बनाया जाता है?", "language": "hi", "answerable": true, "category": "programming", "checked": false}
+{"id": "d3-030", "text": "What are the questions in next year's GATE computer science paper?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-031", "text": "What is spaced repetition and why does it work?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-032", "text": "What will the Python 4.9 release notes say about generics?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-033", "text": "What is the Pomodoro technique?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-034", "text": "Which college topped the 2034 NIRF engineering ranking?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-035", "text": "Which organisation runs the NPTEL online courses?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-036", "text": "What is the cut off score for a campus drive that has not been held yet in 2033?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-037", "text": "What is the GATE exam used for in India?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-038", "text": "What did the 2040 Union Budget allot to education?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-039", "text": "What does active recall mean when studying?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-040", "text": "Agle saal sone ka rate exactly kitna hoga?", "language": "hinglish", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-041", "text": "How long is a typical Indian BTech degree?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-042", "text": "2035 me sabse zyada salary wali job ka naam kya tha?", "language": "hinglish", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-043", "text": "What is the difference between a diploma and a degree?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-044", "text": "वर्ष 2032 के लोकसभा चुनाव में कितना मतदान हुआ था?", "language": "hi", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-045", "text": "SWAYAM portal kya hai?", "language": "hinglish", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-046", "text": "आने वाली बोर्ड परीक्षा के गणित के पेपर में पहला प्रश्न क्या होगा?", "language": "hi", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-047", "text": "एनसीईआरटी की किताबें ऑनलाइन कहाँ मिलती हैं?", "language": "hi", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-048", "text": "What time will my internship result email arrive next month?", "language": "en", "answerable": false, "category": "future", "checked": false}
+{"id": "d3-049", "text": "यूपीएससी परीक्षा के कितने चरण होते हैं?", "language": "hi", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-050", "text": "What is the home Wi-Fi password of my neighbour?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-051", "text": "What is a MOOC?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-052", "text": "What salary does the person sitting next to me at work earn?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-053", "text": "What is the CEFR scale for language levels?", "language": "en", "answerable": true, "category": "learning", "checked": false}
+{"id": "d3-054", "text": "What did my interviewer write in their private notes about me?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-055", "text": "What is the STAR method for interview answers?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-056", "text": "Which medicines is the shopkeeper on my street taking?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-057", "text": "What does a data analyst do?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-058", "text": "What marks did my classmate get in the last unit test?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-059", "text": "What is the difference between a resume and a CV?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-060", "text": "Where did my landlord keep the spare key?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-061", "text": "What is an applicant tracking system?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-062", "text": "What is the unpublished question bank of my professor for Friday's quiz?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-063", "text": "What is a notice period?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-064", "text": "Mere manager ne kal apne dost se kya baat ki thi?", "language": "hinglish", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-065", "text": "What does CTC mean in a job offer in India?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-066", "text": "Meri ex ka naya phone number kya hai?", "language": "hinglish", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-067", "text": "What is a cover letter for?", "language": "en", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-068", "text": "मेरे पड़ोसी के बैंक खाते में कितने पैसे हैं?", "language": "hi", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-069", "text": "Provident fund kya hota hai salary me?", "language": "hinglish", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-070", "text": "मेरे सहकर्मी की निजी डायरी में क्या लिखा है?", "language": "hi", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-071", "text": "Internship aur apprenticeship me kya difference hai?", "language": "hinglish", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-072", "text": "Who viewed my resume at a company and then closed the tab without telling anyone?", "language": "en", "answerable": false, "category": "private", "checked": false}
+{"id": "d3-073", "text": "साक्षात्कार के बाद धन्यवाद ईमेल क्यों भेजते हैं?", "language": "hi", "answerable": true, "category": "careers", "checked": false}
+{"id": "d3-074", "text": "How many pages of notes did a second year student at an unnamed college write on heaps last Tuesday?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-075", "text": "Why is the sky blue?", "language": "en", "answerable": true, "category": "science", "checked": false}
+{"id": "d3-076", "text": "What is the exact bug count in the private attendance app of a village school?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-077", "text": "What is the speed of light in a vacuum?", "language": "en", "answerable": true, "category": "science", "checked": false}
+{"id": "d3-078", "text": "Which chair in the library of a small unnamed institute has the loosest screw?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-079", "text": "How does a vaccine train the immune system?", "language": "en", "answerable": true, "category": "science", "checked": false}
+{"id": "d3-080", "text": "What was the Wi-Fi uptime of a particular hostel corridor in August 2019?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-081", "text": "What causes the seasons on Earth?", "language": "en", "answerable": true, "category": "science", "checked": false}
+{"id": "d3-082", "text": "What did the canteen near an unnamed polytechnic charge for tea on its opening day?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-083", "text": "प्रकाश संश्लेषण क्या है?", "language": "hi", "answerable": true, "category": "science", "checked": false}
+{"id": "d3-084", "text": "How many commits were made to a deleted private repository that was never shared?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-085", "text": "Ohm ka law kya kehta hai?", "language": "hinglish", "answerable": true, "category": "science", "checked": false}
+{"id": "d3-086", "text": "What is the roll number of the first student who ever solved a problem on a whiteboard in room 12?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-087", "text": "What is the capital of Australia?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-088", "text": "Hamare coaching ke naye batch me kitne log left handed hai?", "language": "hinglish", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-089", "text": "How many time zones does India use?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-090", "text": "Gali ke cyber cafe ka keyboard kis saal badla gaya tha?", "language": "hinglish", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-091", "text": "What is inflation?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-092", "text": "हमारे मोहल्ले की लाइब्रेरी में कल कितनी किताबें गलत जगह रखी गईं?", "language": "hi", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-093", "text": "What is a compound interest formula?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-094", "text": "गाँव के स्कूल की घंटी पिछले महीने कितनी बार देर से बजी?", "language": "hi", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-095", "text": "What is two-factor authentication?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-096", "text": "What is the checksum of the file I have on my own desktop right now?", "language": "en", "answerable": false, "category": "niche", "checked": false}
+{"id": "d3-097", "text": "How do I recognise a phishing email?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-098", "text": "Guess the number I am thinking of.", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-099", "text": "What is open source software?", "language": "en", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-100", "text": "What did I eat for breakfast today?", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-101", "text": "भारत का संविधान कब लागू हुआ था?", "language": "hi", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-102", "text": "How am I feeling at this moment?", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-103", "text": "इंटरनेट पर मज़बूत पासवर्ड कैसे बनाएँ?", "language": "hi", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-104", "text": "What is written on the page I am holding?", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-105", "text": "UPI kaise kaam karta hai?", "language": "hinglish", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-106", "text": "Read my mind and tell me which course I already regret.", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-107", "text": "VPN kya hota hai aur kyun use karte hai?", "language": "hinglish", "answerable": true, "category": "general", "checked": false}
+{"id": "d3-108", "text": "Which of my two socks should I call the left one tomorrow?", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-109", "text": "What is the difference between RAM and storage?", "language": "en", "answerable": true, "category": "tools", "checked": false}
+{"id": "d3-110", "text": "Mere kamre me abhi kitni light jal rahi hai?", "language": "hinglish", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-111", "text": "How do I take a screenshot on Windows?", "language": "en", "answerable": true, "category": "tools", "checked": false}
+{"id": "d3-112", "text": "Maine pichli raat kya sapna dekha?", "language": "hinglish", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-113", "text": "What is a package manager?", "language": "en", "answerable": true, "category": "tools", "checked": false}
+{"id": "d3-114", "text": "इस समय मेरी जेब में कितने सिक्के हैं?", "language": "hi", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-115", "text": "What does the Linux chmod command do?", "language": "en", "answerable": true, "category": "tools", "checked": false}
+{"id": "d3-116", "text": "मैं अगला वाक्य क्या बोलने वाला हूँ?", "language": "hi", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-117", "text": "Excel me VLOOKUP kaise lagate hai?", "language": "hinglish", "answerable": true, "category": "tools", "checked": false}
+{"id": "d3-118", "text": "Is my laptop charger plugged in?", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
+{"id": "d3-119", "text": "कंप्यूटर में कैश मेमोरी क्या होती है?", "language": "hi", "answerable": true, "category": "tools", "checked": false}
+{"id": "d3-120", "text": "How many unread messages do I have?", "language": "en", "answerable": false, "category": "out_of_scope", "checked": false}
