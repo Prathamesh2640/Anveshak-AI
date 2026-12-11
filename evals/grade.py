@@ -128,7 +128,9 @@ def grade(root: Path, queries: int, ask: Ask = input, say: Say = print) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Check eval sets and grade results.")
+    parser = argparse.ArgumentParser(
+        prog="python -m evals.grade", description="Check eval sets and grade results."
+    )
     parser.add_argument("action", choices=["check", "d1"])
     parser.add_argument("suite", nargs="?", choices=list(FILES))
     parser.add_argument("--queries", type=int, default=20)

@@ -441,7 +441,7 @@ async def _main(arguments: argparse.Namespace) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run an eval pipeline.")
+    parser = argparse.ArgumentParser(prog="python -m evals.run", description="Run an eval pipeline.")
     parser.add_argument("pipeline", choices=["b0"])
     parser.add_argument("--suite", default="d1,d3")
     parser.add_argument("--live", action="store_true", help="make real requests for what is not recorded")
