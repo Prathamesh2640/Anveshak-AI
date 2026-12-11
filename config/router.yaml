@@ -1,0 +1,10 @@
+# Which model serves which step. only what the code reads is listed.
+tiers:
+  T1:
+    models:
+      - {provider: groq, id: "<pinned-small>"} # pinned once the key can list the available models
+    max_out_tokens: 800
+nodes:
+  summary: {default: T1, temperature: 0.2, json: true, timeout_ms: 6000}
+providers:
+  groq: {trains_on_data: false}

@@ -20,6 +20,10 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
+# provider responses and grading work files
+/evals/recordings/
+/evals/work/
+
 # local-only notes
 *.private.md
 

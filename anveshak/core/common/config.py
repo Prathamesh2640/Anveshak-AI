@@ -25,3 +25,9 @@ class Settings(BaseSettings):
     jwt_kid: str
     jwt_public_key_previous_b64: str = ""  # set both while rotating the signing key
     jwt_kid_previous: str = ""
+
+    # provider keys: empty until the owner creates them; sent in headers only
+    groq_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+    tavily_api_key: SecretStr = SecretStr("")
+    exa_api_key: SecretStr = SecretStr("")

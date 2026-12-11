@@ -1,0 +1,67 @@
+"""The YAML configuration files, checked on load: a misspelt setting is an error, not a silent default."""
+
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Model(_Strict):
+    provider: str
+    id: str
+
+
+class Tier(_Strict):
+    models: list[Model] = Field(min_length=1)
+    max_out_tokens: int = Field(gt=0)
+
+
+class Node(_Strict):
+    default: str
+    temperature: float = Field(ge=0, le=2)
+    json_mode: bool = Field(alias="json")
+    timeout_ms: int = Field(gt=0)
+
+
+class Provider(_Strict):
+    trains_on_data: bool
+
+
+class RouterConfig(_Strict):
+    tiers: dict[str, Tier]
+    nodes: dict[str, Node]
+    providers: dict[str, Provider]
+
+
+class LLMQuota(_Strict):
+    rpm: int | None
+    rpd: int | None
+    tpm: int | None
+    tpd: int | None
+
+
+class SearchQuota(_Strict):
+    credits: int | None
+    window: Literal["month", "total"] | None
+
+
+class Quotas(_Strict):
+    llm: dict[str, LLMQuota]
+    search: dict[str, SearchQuota]
+
+
+def _load[Config: BaseModel](path: Path, model: type[Config]) -> Config:
+    return model.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def load_router(path: Path) -> RouterConfig:
+    return _load(path, RouterConfig)
+
+
+def load_quotas(path: Path) -> Quotas:
+    return _load(path, Quotas)
