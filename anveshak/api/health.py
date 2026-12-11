@@ -14,7 +14,11 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/readyz", summary="The database and both Redis instances answer")
+@router.get(
+    "/readyz",
+    summary="The database and both Redis instances answer",
+    responses={503: {"description": "A service is not reachable; details name it"}},
+)
 async def readyz(request: Request) -> dict[str, str]:
     state = request.app.state
     checks = {

@@ -40,3 +40,10 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Security headers on every response, including a strict content security policy.
 - Request bodies over 32 KB are refused.
 - JSON logs with tokens, cookies, IP addresses and keys in URLs removed, including lines logged by libraries.
+
+## Delivery
+
+- The OpenAPI document is committed and tested, so every API change is visible in review.
+- Container image that runs as a non-root user and holds only the application and its migrations.
+- CI: lint, types, tests against real Postgres and Redis, dependency audit, secret scan, image build and readiness
+  check.

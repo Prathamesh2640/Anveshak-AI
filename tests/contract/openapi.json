@@ -1,0 +1,158 @@
+{
+  "components": {
+    "schemas": {
+      "SessionOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "expires_at"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyCookie": {
+        "description": "Browser session",
+        "in": "cookie",
+        "name": "anv_s",
+        "type": "apiKey"
+      },
+      "APIKeyHeader": {
+        "description": "API session",
+        "in": "header",
+        "name": "X-Session-Token",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "Anveshak API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The process is alive",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Readyz Readyz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "A service is not reachable; details name it"
+          }
+        },
+        "summary": "The database and both Redis instances answer",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/v1/sessions": {
+      "post": {
+        "description": "A browser (`X-Anv-Client: web`) receives a cookie. Any other caller receives a token to send as\n`X-Session-Token`.",
+        "operationId": "create_session_v1_sessions_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "A store cannot be reached"
+          }
+        },
+        "summary": "Start an anonymous session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/sessions/me": {
+      "delete": {
+        "operationId": "delete_session_v1_sessions_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "No valid session, or not sent by our web page"
+          },
+          "503": {
+            "description": "A store cannot be reached"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Delete this session and everything it owns",
+        "tags": [
+          "sessions"
+        ]
+      }
+    }
+  }
+}
