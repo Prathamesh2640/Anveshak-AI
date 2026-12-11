@@ -1,0 +1,100 @@
+{"id": "d1-001", "text": "learn sql for free", "language": "en", "style": "keyword", "need": "A free course that takes a beginner through SQL with exercises", "checked": false}
+{"id": "d1-002", "text": "how do I start learning web development with no background", "language": "en", "style": "question", "need": "An ordered starting path for a complete beginner", "checked": false}
+{"id": "d1-003", "text": "python course under 10 hours for someone who knows Java", "language": "en", "style": "constrained", "need": "A short Python course that skips programming basics", "checked": false}
+{"id": "d1-004", "text": "dsa sheet for placements beginner", "language": "hinglish", "style": "keyword", "need": "A beginner-friendly DSA problem list in order", "checked": false}
+{"id": "d1-005", "text": "पायथन ट्यूटोरियल हिंदी में", "language": "hi", "style": "keyword", "need": "A Python tutorial written or taught in Hindi", "checked": false}
+{"id": "d1-006", "text": "I want to practise system design before an interview next month", "language": "en", "style": "descriptive", "need": "Practice problems with worked solutions for system design", "checked": false}
+{"id": "d1-007", "text": "git interactive tutorial", "language": "en", "style": "keyword", "need": "A hands-on Git tutorial that runs in the browser or terminal", "checked": false}
+{"id": "d1-008", "text": "free machine learning course with certificate in India", "language": "en", "style": "constrained", "need": "A no-fee ML course that gives a certificate and is open to Indian learners", "checked": false}
+{"id": "d1-009", "text": "coding kaise start karu agar maths weak hai", "language": "hinglish", "style": "question", "need": "A starting path that does not assume strong maths", "checked": false}
+{"id": "d1-010", "text": "प्रोग्रामिंग सीखना कहाँ से शुरू करें?", "language": "hi", "style": "question", "need": "A starting path for someone who has never programmed", "checked": false}
+{"id": "d1-011", "text": "which is faster to learn for a beginner, React or Vue", "language": "en", "style": "question", "need": "A comparison that helps pick the one with less to learn", "checked": false}
+{"id": "d1-012", "text": "my college does not teach operating systems well and I need it for placements", "language": "en", "style": "descriptive", "need": "A clear operating systems course or book aimed at interviews", "checked": false}
+{"id": "d1-013", "text": "data structures video lectures", "language": "en", "style": "keyword", "need": "A complete lecture series on data structures", "checked": false}
+{"id": "d1-014", "text": "free me python seekhne ka course Hindi video ke saath", "language": "hinglish", "style": "constrained", "need": "A free Python course taught in Hindi or Hinglish", "checked": false}
+{"id": "d1-015", "text": "मुफ़्त में सर्टिफ़िकेट वाला कंप्यूटर कोर्स हिंदी माध्यम में", "language": "hi", "style": "constrained", "need": "A free Hindi-medium computer course with a certificate", "checked": false}
+{"id": "d1-016", "text": "learn Docker in a weekend without paying", "language": "en", "style": "constrained", "need": "A free Docker tutorial that fits in two days", "checked": false}
+{"id": "d1-017", "text": "what should I study to move from testing to backend development", "language": "en", "style": "question", "need": "A roadmap from QA work to backend work", "checked": false}
+{"id": "d1-018", "text": "looking for projects that show employers I can build real APIs", "language": "en", "style": "descriptive", "need": "Project ideas with enough scope to prove API skills", "checked": false}
+{"id": "d1-019", "text": "mujhe web development seekhna hai taaki 6 mahine me internship mil jaye", "language": "hinglish", "style": "descriptive", "need": "A six month web development roadmap aimed at an internship", "checked": false}
+{"id": "d1-020", "text": "मैं गाँव में रहता हूँ और धीमे इंटरनेट पर पढ़ाई के लिए सामग्री चाहिए", "language": "hi", "style": "descriptive", "need": "Study material that works on a slow connection", "checked": false}
+{"id": "d1-021", "text": "resume template software engineer fresher", "language": "en", "style": "keyword", "need": "An editable resume template suited to a new graduate", "checked": false}
+{"id": "d1-022", "text": "remote internships for second year students that pay a stipend", "language": "en", "style": "constrained", "need": "Where to find paid remote internships open to second-year students", "checked": false}
+{"id": "d1-023", "text": "how can I prepare for a behavioural interview", "language": "en", "style": "question", "need": "Common behavioural questions and how to structure answers", "checked": false}
+{"id": "d1-024", "text": "java full course hindi", "language": "hinglish", "style": "keyword", "need": "A complete Java course in Hindi", "checked": false}
+{"id": "d1-025", "text": "छात्रवृत्ति आवेदन ऑनलाइन", "language": "hi", "style": "keyword", "need": "Official scholarship application portals", "checked": false}
+{"id": "d1-026", "text": "I keep failing online coding rounds and want a practice plan", "language": "en", "style": "descriptive", "need": "A structured coding-practice plan with problem sets", "checked": false}
+{"id": "d1-027", "text": "statistics for data science book free", "language": "en", "style": "keyword", "need": "A free, legal statistics book aimed at data science", "checked": false}
+{"id": "d1-028", "text": "cloud certification that costs the least for a beginner", "language": "en", "style": "constrained", "need": "An entry-level cloud certification with its price", "checked": false}
+{"id": "d1-029", "text": "resume me projects kaise likhe jisse shortlist ho", "language": "hinglish", "style": "question", "need": "How to write project bullets that recruiters read", "checked": false}
+{"id": "d1-030", "text": "पहली नौकरी के लिए बायोडाटा कैसे बनाएँ?", "language": "hi", "style": "question", "need": "How to write a first resume", "checked": false}
+{"id": "d1-031", "text": "how do I get my first open source contribution merged", "language": "en", "style": "question", "need": "A guide to finding a starter issue and getting it accepted", "checked": false}
+{"id": "d1-032", "text": "I commute two hours daily and want to learn computer networks by listening", "language": "en", "style": "descriptive", "need": "Audio or lecture material on networks usable without a screen", "checked": false}
+{"id": "d1-033", "text": "linux command line basics", "language": "en", "style": "keyword", "need": "A beginner introduction to the Linux shell", "checked": false}
+{"id": "d1-034", "text": "bina laptop ke mobile se coding practice kaise karu", "language": "hinglish", "style": "constrained", "need": "Tools for practising code on a phone", "checked": false}
+{"id": "d1-035", "text": "बारहवीं के बाद कम समय में नौकरी दिलाने वाले कोर्स", "language": "hi", "style": "constrained", "need": "Short job-oriented courses after class 12", "checked": false}
+{"id": "d1-036", "text": "spoken English practice for interviews, 20 minutes a day", "language": "en", "style": "constrained", "need": "A short daily speaking routine aimed at interviews", "checked": false}
+{"id": "d1-037", "text": "is it quicker to learn C++ or Java for competitive programming", "language": "en", "style": "question", "need": "A comparison of the two for contest programming", "checked": false}
+{"id": "d1-038", "text": "need to understand how hash tables work with pictures", "language": "en", "style": "descriptive", "need": "A visual explanation of hash tables", "checked": false}
+{"id": "d1-039", "text": "college ke saath freelancing start karni hai, kya sikhu", "language": "hinglish", "style": "descriptive", "need": "Skills and platforms for student freelancing", "checked": false}
+{"id": "d1-040", "text": "मुझे टाइपिंग तेज़ करनी है ताकि सरकारी परीक्षा पास कर सकूँ", "language": "hi", "style": "descriptive", "need": "Hindi and English typing practice for exam speed", "checked": false}
+{"id": "d1-041", "text": "android development codelab", "language": "en", "style": "keyword", "need": "Official or well-regarded step-by-step Android exercises", "checked": false}
+{"id": "d1-042", "text": "government job exam preparation material for computer science graduates, free", "language": "en", "style": "constrained", "need": "Free preparation material for CS-related government exams", "checked": false}
+{"id": "d1-043", "text": "which note taking method saves the most time while studying", "language": "en", "style": "question", "need": "Evidence or comparison on note-taking methods and time spent", "checked": false}
+{"id": "d1-044", "text": "interview preparation fresher software", "language": "hinglish", "style": "keyword", "need": "A preparation checklist for a first software interview", "checked": false}
+{"id": "d1-045", "text": "सामान्य ज्ञान अभ्यास प्रश्न", "language": "hi", "style": "keyword", "need": "Practice questions for general knowledge", "checked": false}
+{"id": "d1-046", "text": "I want to switch to cybersecurity and do not know where to begin", "language": "en", "style": "descriptive", "need": "A beginner path into security with legal practice sites", "checked": false}
+{"id": "d1-047", "text": "figma beginner tutorial", "language": "en", "style": "keyword", "need": "A starter course for interface design in Figma", "checked": false}
+{"id": "d1-048", "text": "typing practice site without signup", "language": "en", "style": "constrained", "need": "A typing trainer usable without an account", "checked": false}
+{"id": "d1-049", "text": "DSA pehle karu ya development, time kisme bachega", "language": "hinglish", "style": "question", "need": "Advice on order with reasons", "checked": false}
+{"id": "d1-050", "text": "इंटरव्यू में घबराहट कैसे कम करें?", "language": "hi", "style": "question", "need": "Practical ways to handle interview nerves", "checked": false}
+{"id": "d1-051", "text": "how do I negotiate a first salary offer", "language": "en", "style": "question", "need": "Practical advice on negotiating an entry-level offer", "checked": false}
+{"id": "d1-052", "text": "my maths is weak and I need linear algebra for ML", "language": "en", "style": "descriptive", "need": "A gentle linear algebra course with ML motivation", "checked": false}
+{"id": "d1-053", "text": "aptitude test practice quantitative", "language": "en", "style": "keyword", "need": "Practice sets for quantitative aptitude", "checked": false}
+{"id": "d1-054", "text": "2 mahine me GATE CS revision ka plan", "language": "hinglish", "style": "constrained", "need": "A two month GATE CS revision schedule", "checked": false}
+{"id": "d1-055", "text": "घर से काम करने वाली इंटर्नशिप विद्यार्थियों के लिए", "language": "hi", "style": "constrained", "need": "Remote internships for students", "checked": false}
+{"id": "d1-056", "text": "learn Kubernetes without a powerful laptop", "language": "en", "style": "constrained", "need": "A way to practise Kubernetes online or on modest hardware", "checked": false}
+{"id": "d1-057", "text": "what is the fastest way to revise DBMS before an exam tomorrow", "language": "en", "style": "question", "need": "A compact revision sheet or short lecture on DBMS", "checked": false}
+{"id": "d1-058", "text": "I want a mentor-like roadmap for becoming a DevOps engineer in a year", "language": "en", "style": "descriptive", "need": "A staged DevOps roadmap with resources", "checked": false}
+{"id": "d1-059", "text": "english me baat karne me dikkat hoti hai, interview ke liye practice chahiye", "language": "hinglish", "style": "descriptive", "need": "Interview-focused spoken English practice", "checked": false}
+{"id": "d1-060", "text": "अंग्रेज़ी कमज़ोर है फिर भी सॉफ़्टवेयर की पढ़ाई करना चाहता हूँ", "language": "hi", "style": "descriptive", "need": "Software learning resources usable with weak English", "checked": false}
+{"id": "d1-061", "text": "scholarships for engineering students India", "language": "en", "style": "keyword", "need": "Current official scholarship listings and how to apply", "checked": false}
+{"id": "d1-062", "text": "portfolio website free hosting for students", "language": "en", "style": "constrained", "need": "Free ways to host a portfolio site", "checked": false}
+{"id": "d1-063", "text": "flashcards or practice problems, which helps me remember formulas faster", "language": "en", "style": "question", "need": "A comparison of the two methods for retention", "checked": false}
+{"id": "d1-064", "text": "excel sikhne ke liye free website", "language": "hinglish", "style": "keyword", "need": "A free Excel course", "checked": false}
+{"id": "d1-065", "text": "गणित के वीडियो लेक्चर कक्षा बारह", "language": "hi", "style": "keyword", "need": "Class 12 maths video lectures in Hindi", "checked": false}
+{"id": "d1-066", "text": "trying to build the habit of reading research papers in AI", "language": "en", "style": "descriptive", "need": "A method for reading papers and where to start", "checked": false}
+{"id": "d1-067", "text": "latex resume online editor", "language": "en", "style": "keyword", "need": "An online editor for LaTeX resumes", "checked": false}
+{"id": "d1-068", "text": "short course on prompt engineering from an official source", "language": "en", "style": "constrained", "need": "A vendor or university course on prompting", "checked": false}
+{"id": "d1-069", "text": "off campus placement ke liye apply kahan karu", "language": "hinglish", "style": "question", "need": "Reliable places to find off-campus openings", "checked": false}
+{"id": "d1-070", "text": "पढ़ा हुआ जल्दी याद रखने का सबसे अच्छा तरीका क्या है?", "language": "hi", "style": "question", "need": "Evidence-based ways to retain what one reads", "checked": false}
+{"id": "d1-071", "text": "how do I answer tell me about yourself as a fresher", "language": "en", "style": "question", "need": "A structure and example for that interview question", "checked": false}
+{"id": "d1-072", "text": "need a plan to learn accounting basics for a startup job", "language": "en", "style": "descriptive", "need": "A beginner accounting course for non-commerce people", "checked": false}
+{"id": "d1-073", "text": "javascript exercises with solutions", "language": "en", "style": "keyword", "need": "Graded JavaScript practice with answers", "checked": false}
+{"id": "d1-074", "text": "3 ghante roz padhke full stack developer kaise bane", "language": "hinglish", "style": "constrained", "need": "A roadmap sized to three hours a day", "checked": false}
+{"id": "d1-075", "text": "महिलाओं के लिए मुफ़्त तकनीकी प्रशिक्षण कार्यक्रम", "language": "hi", "style": "constrained", "need": "Free technical training programmes for women", "checked": false}
+{"id": "d1-076", "text": "study abroad scholarships that cover full tuition for masters in CS", "language": "en", "style": "constrained", "need": "Fully funded master's scholarships with eligibility", "checked": false}
+{"id": "d1-077", "text": "what is the quickest way to learn keyboard shortcuts in VS Code", "language": "en", "style": "question", "need": "A cheat sheet or interactive trainer", "checked": false}
+{"id": "d1-078", "text": "I get distracted and want a study technique that actually keeps me on task", "language": "en", "style": "descriptive", "need": "Evidence-based focus techniques with how to apply them", "checked": false}
+{"id": "d1-079", "text": "maine commerce kiya hai ab data analyst banna hai", "language": "hinglish", "style": "descriptive", "need": "A path from commerce to data analyst", "checked": false}
+{"id": "d1-080", "text": "नौकरी के साथ शाम को पढ़ने के लिए समय बचाने वाली योजना चाहिए", "language": "hi", "style": "descriptive", "need": "A time-efficient evening study plan for a working person", "checked": false}
+{"id": "d1-081", "text": "nptel course programming in C", "language": "en", "style": "keyword", "need": "The official NPTEL C programming course", "checked": false}
+{"id": "d1-082", "text": "free GPU notebooks for a student deep learning project", "language": "en", "style": "constrained", "need": "Free notebook services with GPU and their limits", "checked": false}
+{"id": "d1-083", "text": "should I learn TypeScript before React to save time later", "language": "en", "style": "question", "need": "A recommendation with reasons on the learning order", "checked": false}
+{"id": "d1-084", "text": "linkedin profile kaise banaye student", "language": "hinglish", "style": "keyword", "need": "How a student should set up a LinkedIn profile", "checked": false}
+{"id": "d1-085", "text": "डिजिटल मार्केटिंग कोर्स हिंदी", "language": "hi", "style": "keyword", "need": "A digital marketing course in Hindi", "checked": false}
+{"id": "d1-086", "text": "looking for mock interview platforms where peers practise together", "language": "en", "style": "descriptive", "need": "Free peer mock-interview services", "checked": false}
+{"id": "d1-087", "text": "sql interview questions with answers", "language": "en", "style": "keyword", "need": "A question set with answers for SQL interviews", "checked": false}
+{"id": "d1-088", "text": "apprenticeship programs for non engineering graduates in IT", "language": "en", "style": "constrained", "need": "Apprenticeships open to non-engineers", "checked": false}
+{"id": "d1-089", "text": "notes banana better hai ya direct questions solve karna", "language": "hinglish", "style": "question", "need": "A comparison of the two study methods", "checked": false}
+{"id": "d1-090", "text": "ऑनलाइन पढ़ाई और कोचिंग में से किसमें समय कम लगता है?", "language": "hi", "style": "question", "need": "A comparison of online study and coaching on time spent", "checked": false}
+{"id": "d1-091", "text": "which saves more time, memorising Git commands or using a graphical client", "language": "en", "style": "question", "need": "A comparison of the two ways of working with Git", "checked": false}
+{"id": "d1-092", "text": "want to improve how I write emails at my first job", "language": "en", "style": "descriptive", "need": "A short guide to clear work email", "checked": false}
+{"id": "d1-093", "text": "rest api design guidelines", "language": "en", "style": "keyword", "need": "A recognised style guide for REST APIs", "checked": false}
+{"id": "d1-094", "text": "paid course ke bina cloud computing kaise sikhe", "language": "hinglish", "style": "constrained", "need": "Free cloud learning with free-tier practice", "checked": false}
+{"id": "d1-095", "text": "सरकारी वेबसाइट से मान्यता प्राप्त ऑनलाइन डिग्री", "language": "hi", "style": "constrained", "need": "How to verify and find recognised online degrees", "checked": false}
+{"id": "d1-096", "text": "hackathons open to first year students this season", "language": "en", "style": "constrained", "need": "Listings of hackathons that accept first-year students", "checked": false}
+{"id": "d1-097", "text": "how do I check if an online course certificate is recognised by employers", "language": "en", "style": "question", "need": "Guidance on judging the value of a certificate", "checked": false}
+{"id": "d1-098", "text": "I finished a bootcamp and still cannot build things on my own", "language": "en", "style": "descriptive", "need": "Advice and exercises for getting past tutorial dependence", "checked": false}
+{"id": "d1-099", "text": "exam ke time bahut stress hota hai aur padh nahi pata", "language": "hinglish", "style": "descriptive", "need": "Practical, safe study-stress advice from a credible source", "checked": false}
+{"id": "d1-100", "text": "मेरे पिता किसान हैं और मुझे कृषि में करियर के विकल्प जानने हैं", "language": "hi", "style": "descriptive", "need": "Career options in agriculture and how to prepare", "checked": false}

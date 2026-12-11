@@ -65,3 +65,5 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   over-abstention rates.
 - A terminal tool to check the eval sets and grade search results: provider names hidden, control characters
   stripped, every answer saved at once so it can stop and resume.
+- Two eval sets with dataset cards: 100 retrieval queries and 120 answerable or unanswerable questions, in
+  English, Hindi and Hinglish. Drafted, and still to be checked and graded by a person.
