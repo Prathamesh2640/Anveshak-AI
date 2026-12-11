@@ -15,6 +15,7 @@ from anveshak.core.tenancy.tokens import Claims
 COOKIE = "anv_s"
 HEADER = "X-Session-Token"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_UNAVAILABLE: dict[int | str, dict[str, str]] = {503: {"description": "A store cannot be reached"}}
 
 _cookie = APIKeyCookie(name=COOKIE, auto_error=False, description="Browser session")
 _header = APIKeyHeader(name=HEADER, auto_error=False, description="API session")
@@ -87,7 +88,12 @@ async def current_principal(request: Request, response: Response, found: Caller)
     return created.sid
 
 
-@router.post("/sessions", summary="Start an anonymous session", response_model_exclude_none=True)
+@router.post(
+    "/sessions",
+    summary="Start an anonymous session",
+    response_model_exclude_none=True,
+    responses=_UNAVAILABLE,
+)
 async def create_session(request: Request, response: Response) -> SessionOut:
     """A browser (`X-Anv-Client: web`) receives a cookie. Any other caller receives a token to send as
     `X-Session-Token`."""
@@ -104,7 +110,7 @@ async def create_session(request: Request, response: Response) -> SessionOut:
     "/sessions/me",
     status_code=204,
     summary="Delete this session and everything it owns",
-    responses={403: {"description": "No valid session, or not sent by our web page"}},
+    responses={403: {"description": "No valid session, or not sent by our web page"}, **_UNAVAILABLE},
 )
 async def delete_session(request: Request, response: Response, found: Caller) -> None:
     if found is None:

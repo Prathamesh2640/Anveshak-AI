@@ -1,0 +1,8 @@
+# allow-list: nothing enters the image unless it is named here
+*
+!anveshak
+!migrations
+!alembic.ini
+!pyproject.toml
+!uv.lock
+**/__pycache__
