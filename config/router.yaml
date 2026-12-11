@@ -1,4 +1,4 @@
-# Which model serves which step. only what the code reads is listed.
+# Which model serves which step. Only what the code reads is listed.
 tiers:
   T1:
     models:
