@@ -14,7 +14,7 @@ dependencies = [
   "asyncpg",
   "alembic",
   "redis>=5",
-  "pyjwt[cryptography]",
+  "pyjwt[crypto]",
   "prometheus-client",
 ]
 
@@ -26,7 +26,7 @@ default-groups = ["dev"]
 
 [tool.ruff]
 line-length = 110
-extend-exclude = ["anveshak-docs"]
+extend-exclude = ["*.md"]  # code blocks in documents are illustrative
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

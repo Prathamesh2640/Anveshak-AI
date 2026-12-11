@@ -1,4 +1,4 @@
-# Local development services only. Loopback ports, throwaway password.
+# Local development services only, on loopback ports. Passwords come from .env (scripts/gen_env.py).
 # The production stack uses per-service secrets and publishes none of these.
 name: anveshak-dev
 
@@ -6,12 +6,20 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_PASSWORD: devonly
+      POSTGRES_PASSWORD: ${PG_SUPERUSER_PASSWORD:?run scripts/gen_env.py}
       POSTGRES_DB: anveshak
+      ANV_OWNER_PASSWORD: ${ANV_OWNER_PASSWORD:?}
+      ANV_APP_PASSWORD: ${ANV_APP_PASSWORD:?}
+      ANV_PUB_RO_PASSWORD: ${ANV_PUB_RO_PASSWORD:?}
+      ANV_MAINT_PASSWORD: ${ANV_MAINT_PASSWORD:?}
+      ANV_MONITOR_PASSWORD: ${ANV_MONITOR_PASSWORD:?}
     ports: ["127.0.0.1:5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "anveshak"]
+      # over TCP: the temporary server that runs the init scripts listens on the socket only
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "anveshak"]
       interval: 3s
       retries: 20
 
