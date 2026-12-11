@@ -8,7 +8,6 @@ dependencies = [
   "uvicorn[standard]",
   "pydantic>=2",
   "pydantic-settings",
-  "orjson",
   "structlog",
   "sqlalchemy[asyncio]>=2",
   "asyncpg",
