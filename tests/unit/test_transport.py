@@ -71,6 +71,16 @@ async def test_a_failed_answer_is_not_kept_so_it_can_be_asked_again(tmp_path, st
     assert list(tmp_path.iterdir()) == []
 
 
+async def test_a_refused_request_is_kept_so_a_replay_refuses_it_too(tmp_path):
+    provider = Provider(400)
+    recorder = Recorder(provider, tmp_path, live=True)
+
+    await post(recorder, {"q": "a"})
+    second = await post(recorder, {"q": "a"})
+
+    assert (provider.calls, second.status_code) == (1, 400)
+
+
 async def test_the_cap_stops_the_request_before_it_leaves():
     provider = Provider()
     capped = Capped(provider, {"api.example": 2})

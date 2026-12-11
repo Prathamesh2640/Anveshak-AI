@@ -1,0 +1,20 @@
+{
+  "tavily": {
+    "learn sql free": ["a", "b"],
+    "पायथन कैसे सीखें": ["d"],
+    "answerable and answered": ["a"],
+    "answerable but declined": ["a"],
+    "unanswerable but answered": ["a"],
+    "unanswerable and garbled": ["a"]
+  },
+  "exa": {
+    "learn sql free": ["b", "c"],
+    "पायथन कैसे सीखें": []
+  },
+  "groq": {
+    "answerable and answered": "{\"answered\": true, \"bullets\": [{\"text\": \"LLMTEXT claim\", \"source\": 1}]}",
+    "answerable but declined": "{\"answered\": false, \"bullets\": []}",
+    "unanswerable but answered": "{\"answered\": true, \"bullets\": [{\"text\": \"LLMTEXT invented\", \"source\": 1}]}",
+    "unanswerable and garbled": "LLMTEXT not json"
+  }
+}

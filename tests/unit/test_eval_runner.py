@@ -1,0 +1,204 @@
+import json
+import shutil
+from pathlib import Path
+
+import httpx
+import pytest
+from pydantic import SecretStr
+
+from anveshak.core.common.config import Settings
+from anveshak.core.common.files import load_quotas, load_router
+from anveshak.core.common.ledger import MemoryLedger
+from evals.run import Refused, Runner
+
+ROOT = Path(__file__).parents[2]
+FIXTURES = ROOT / "tests" / "fixtures" / "eval"
+ANSWERS = json.loads((FIXTURES / "providers.json").read_text(encoding="utf-8"))
+
+
+class Providers(httpx.AsyncBaseTransport):
+    """Stands in for the three providers, and counts what really reached them."""
+
+    def __init__(self, rate_limited: int = 0, failing: str = "") -> None:
+        self.rate_limited, self.failing = rate_limited, failing
+        self.hosts: list[str] = []
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        host, body = request.url.host, json.loads(request.content)
+        self.hosts.append(host)
+        if "groq" in host:
+            question = body["messages"][1]["content"].split("\n")[0].removeprefix("Question: ")
+            if self.rate_limited:
+                self.rate_limited -= 1
+                return httpx.Response(429, headers={"retry-after": "120"})
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": ANSWERS["groq"][question]}}],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 10},
+                },
+            )
+        name = "tavily" if "tavily" in host else "exa"
+        if body["query"] == self.failing:
+            return httpx.Response(500)
+        results = [
+            {
+                "url": f"https://{x}.example/page",
+                "title": f"TITLE {x}",
+                "content": "SNIPPET",
+                "text": "SNIPPET",
+            }
+            for x in ANSWERS[name][body["query"]]
+        ]
+        return httpx.Response(200, json={"results": results})
+
+
+def quotas(**search):
+    loaded = load_quotas(ROOT / "config" / "quotas.yaml")
+    llm = loaded.llm["groq"].model_copy(update={"rpm": 30, "rpd": 1000, "tpm": 8000, "tpd": 200000})
+    free = loaded.search["tavily"].model_copy(update={"credits": 1000, "window": "month", **search})
+    return loaded.model_copy(update={"llm": {"groq": llm}, "search": {"tavily": free, "exa": free}})
+
+
+def router(model="test-model"):
+    loaded = load_router(ROOT / "config" / "router.yaml")
+    tier = loaded.tiers["T1"]
+    pinned = tier.models[0].model_copy(update={"id": model})
+    return loaded.model_copy(update={"tiers": {"T1": tier.model_copy(update={"models": [pinned]})}})
+
+
+KEYS = {"groq_api_key": SecretStr("g"), "tavily_api_key": SecretStr("t"), "exa_api_key": SecretStr("e")}
+
+
+@pytest.fixture
+def evals(tmp_path):
+    shutil.copytree(FIXTURES / "datasets", tmp_path / "datasets")
+    return tmp_path
+
+
+def runner(evals, base: Settings, network, used=0, answer="yes", **changes) -> Runner:
+    async def already_used(provider: str, window: str) -> int:
+        return used
+
+    waited: list[float] = []
+    said: list[str] = []
+
+    async def sleep(seconds: float) -> None:
+        waited.append(seconds)
+
+    values = {
+        "root": evals,
+        "prompt": ROOT / "prompts" / "b0_summary.v1.txt",
+        "settings": base.model_copy(update=KEYS),
+        "router": router(),
+        "quotas": quotas(),
+        "network": network,
+        "ledger": MemoryLedger(),
+        "used": already_used,
+        "ask": lambda prompt: answer,
+        "say": said.append,
+        "sleep": sleep,
+    }
+    result = Runner(**(values | changes))
+    result.waited, result.said = waited, said  # type: ignore[attr-defined]
+    return result
+
+
+def report(evals) -> dict:
+    return json.loads((evals / "reports" / "b0.json").read_text(encoding="utf-8"))
+
+
+async def test_a_replay_gives_the_same_report_without_a_single_request(evals, settings):
+    network = Providers()
+    live = runner(evals, settings, network)
+    assert await live.run(["d1", "d3"], live=True) == 0
+    first = {path.name: path.read_bytes() for path in (evals / "reports").iterdir()}
+    sent = len(network.hosts)
+
+    replay = runner(evals, settings, network, settings=settings, router=router(), quotas=quotas())
+    assert await replay.run(["d1", "d3"], live=False) == 0
+
+    assert (sent, len(network.hosts)) == (12, 12)
+    assert {path.name: path.read_bytes() for path in (evals / "reports").iterdir()} == first
+    got, expected = report(evals), json.loads((FIXTURES / "expected.json").read_text(encoding="utf-8"))
+    assert {key: got[key] for key in expected} == expected
+    assert replay.ledger.llm_calls == replay.ledger.provider_calls == []
+
+
+async def test_what_the_providers_said_stays_out_of_the_report_and_run_file(evals, settings):
+    await runner(evals, settings, Providers()).run(["d1", "d3"], live=True)
+
+    published = "".join(path.read_text(encoding="utf-8") for path in (evals / "reports").iterdir())
+    assert not any(word in published for word in ("TITLE", "SNIPPET", "LLMTEXT"))
+    pool = (evals / "work" / "b0-d1.jsonl").read_text(encoding="utf-8")
+    assert pool.count("TITLE") == 4  # a, b (also from exa), c and d: each page once per query
+
+
+async def test_a_second_live_run_plans_only_what_is_missing_and_ledgers_only_that(evals, settings):
+    first = runner(evals, settings, Providers())
+    await first.run(["d1"], live=True)
+    second = runner(evals, settings, Providers())
+
+    await second.run(["d1", "d3"], live=True)
+
+    assert (len(first.ledger.provider_calls), len(second.ledger.provider_calls)) == (4, 4)
+    assert len(second.ledger.llm_calls) == 4
+    table = "\n".join(second.said)
+    assert "tavily        4" in table and "exa           0" in table and "groq          4" in table
+
+
+@pytest.mark.parametrize(
+    "changes, reason",
+    [
+        ({"quotas": load_quotas(ROOT / "config" / "quotas.yaml")}, "not measured"),
+        ({"router": router("<pinned-small>")}, "pinned"),
+        ({"settings": "no keys"}, "key"),
+        ({"used": 497}, "share"),
+        ({"quotas": quotas(credits=10)}, "share"),
+        ({"answer": "y"}, "yes"),
+        ({"unchecked": True}, "checked"),
+    ],
+)
+async def test_a_live_run_is_refused_before_any_request(evals, settings, changes, reason):
+    network, changes = Providers(), dict(changes)
+    if changes.pop("unchecked", False):
+        path = evals / "datasets" / "d3" / "questions.jsonl"
+        path.write_text(path.read_text(encoding="utf-8").replace("true}", "false}", 1), encoding="utf-8")
+    if changes.get("settings") == "no keys":
+        changes["settings"] = settings
+
+    with pytest.raises(Refused, match=reason):
+        await runner(evals, settings, network, **changes).run(["d1", "d3"], live=True)
+
+    assert network.hosts == []
+
+
+async def test_a_replay_with_nothing_recorded_says_so(evals, settings):
+    with pytest.raises(Refused, match="12 requests are not recorded"):
+        await runner(evals, settings, Providers()).run(["d1", "d3"], live=False)
+
+
+async def test_a_rate_limit_is_waited_out_for_at_most_a_minute(evals, settings):
+    live = runner(evals, settings, Providers(rate_limited=1))
+
+    assert await live.run(["d3"], live=True) == 0
+    assert 60 in live.waited
+    assert report(evals)["requests"] == {"groq": 4, "tavily": 4}
+
+
+async def test_three_rate_limits_in_a_row_end_the_run(evals, settings):
+    network = Providers(rate_limited=3)
+
+    assert await runner(evals, settings, network).run(["d3"], live=True) == 1
+    assert len(network.hosts) == 4  # one search, three refused summaries
+    assert not (evals / "reports" / "b0.json").exists()
+
+
+async def test_a_failed_request_leaves_no_report_and_is_asked_again(evals, settings):
+    failing = runner(evals, settings, Providers(failing="learn sql free"))
+    assert await failing.run(["d1"], live=True) == 1
+    assert not (evals / "reports" / "b0.json").exists()
+
+    network = Providers()
+    assert await runner(evals, settings, network).run(["d1"], live=True) == 0
+    assert len(network.hosts) == 2  # the two that failed
