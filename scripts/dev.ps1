@@ -1,5 +1,5 @@
-# Local development services. Usage: .\scripts\dev.ps1 up | check | down
-param([Parameter(Mandatory)][ValidateSet('up', 'check', 'down')][string]$Command)
+# Local development services. Usage: .\scripts\dev.ps1 up | migrate | check | down
+param([Parameter(Mandatory)][ValidateSet('up', 'migrate', 'check', 'down')][string]$Command)
 
 $distro = 'Ubuntu-24.04'
 $root = Split-Path $PSScriptRoot -Parent
@@ -13,6 +13,7 @@ switch ($Command) {
         Start-Process wsl.exe -ArgumentList '-d', $distro, '--', 'sleep', 'infinity' -WindowStyle Hidden
         wsl.exe @compose up -d --wait
     }
+    'migrate' { uv run alembic upgrade head }
     'check' { uv run python scripts/check_env.py }
     'down' {
         wsl.exe @compose down
