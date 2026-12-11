@@ -12,9 +12,11 @@ Kind = Literal["config", "auth", "rate_limited", "timeout", "error"]
 class ProviderError(Exception):
     """The message names the provider and the kind only: never the request, which carries the key."""
 
-    def __init__(self, provider: str, kind: Kind, retry_after: float | None = None) -> None:
+    def __init__(
+        self, provider: str, kind: Kind, retry_after: float | None = None, status: int | None = None
+    ) -> None:
         super().__init__(f"{provider}: {kind}")
-        self.provider, self.kind, self.retry_after = provider, kind, retry_after
+        self.provider, self.kind, self.retry_after, self.status = provider, kind, retry_after, status
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,7 @@ async def post_json(
     if not response.is_success:
         kind: Kind = "auth" if status in (401, 403) else "rate_limited" if status == 429 else "error"
         retry_after = _seconds(response.headers.get("retry-after"))
-        return reply(status, error=ProviderError(provider, kind, retry_after))
+        return reply(status, error=ProviderError(provider, kind, retry_after, status))
     try:
         data = response.json()
     except ValueError:

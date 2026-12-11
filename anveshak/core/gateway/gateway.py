@@ -75,7 +75,7 @@ class Gateway:
             except (KeyError, IndexError, TypeError, ValueError):
                 content = None
             if not isinstance(content, str):
-                error = ProviderError(model.provider, "error")
+                error = ProviderError(model.provider, "error", status=reply.status)
 
         await self.ledger.llm_call(
             LLMCall(

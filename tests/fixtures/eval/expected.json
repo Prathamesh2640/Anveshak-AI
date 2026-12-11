@@ -1,0 +1,29 @@
+{
+  "d1": {
+    "queries": 2,
+    "graded_queries": 2,
+    "adapters": {
+      "tavily": {
+        "ndcg_at_10": 0.9062,
+        "mrr": 1.0,
+        "judged_share": 1.0,
+        "by_language": {"en": {"ndcg_at_10": 0.8124, "mrr": 1.0}, "hi": {"ndcg_at_10": 1.0, "mrr": 1.0}}
+      },
+      "exa": {
+        "ndcg_at_10": 0.154,
+        "mrr": 0.25,
+        "judged_share": 1.0,
+        "by_language": {"en": {"ndcg_at_10": 0.308, "mrr": 0.5}, "hi": {"ndcg_at_10": 0.0, "mrr": 0.0}}
+      }
+    }
+  },
+  "d3": {
+    "questions": 4,
+    "false_answer_rate": 0.5,
+    "over_abstention_rate": 0.5,
+    "errors": 1,
+    "mean_tokens_in": 100.0,
+    "mean_tokens_out": 10.0
+  },
+  "requests": {"exa": 2, "groq": 4, "tavily": 6}
+}

@@ -53,7 +53,7 @@ def canonical_url(url: str) -> str:
 
 
 class _Search:
-    name: ClassVar[str]
+    name: str
     url: ClassVar[str]
     text_field: ClassVar[str]  # where a result carries its page text
 
@@ -78,7 +78,7 @@ class _Search:
             raise reply.error
         results = reply.data.get("results")
         if not isinstance(results, list):
-            raise ProviderError(self.name, "error")
+            raise ProviderError(self.name, "error", status=reply.status)
         hits = [
             SearchHit(
                 item["url"],

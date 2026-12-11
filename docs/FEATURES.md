@@ -53,3 +53,13 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Web search through Tavily and Exa, and a language model gateway (Groq).
 - Keys travel in headers only, every call has a timeout, and unusable links are dropped.
 - Every request is counted in a ledger that holds no query text.
+
+## Baseline and evaluation
+
+- B0, the baseline every release is compared with: search the top five, then one model summary that must say when
+  the sources do not answer. Page text is fenced off as untrusted data.
+- An eval runner that records every provider answer, so a run can be replayed for free with the same report.
+- A live run states its planned spend first and refuses without measured quotas, a pinned model, checked data
+  and a typed `yes`. Reports hold numbers, links and hashes, never page or model text.
+- Retrieval is scored with nDCG@10 and MRR, per provider and language; honesty with false-answer and
+  over-abstention rates.

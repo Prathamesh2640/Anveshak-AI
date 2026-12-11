@@ -18,6 +18,10 @@ _KEPT_HEADERS = ("content-type", "retry-after")
 class ReplayMiss(Exception):
     """A replay asked for something that was never recorded."""
 
+    def __init__(self, method: str, url: httpx.URL) -> None:
+        super().__init__(f"no recording for {method} {url}")
+        self.host = url.host
+
 
 class CapReached(Exception):
     """This request would pass the planned spend."""
@@ -35,6 +39,7 @@ class Recorder(httpx.AsyncBaseTransport):
     def __init__(self, inner: httpx.AsyncBaseTransport, directory: Path, live: bool) -> None:
         self.inner, self.directory, self.live = inner, directory, live
         self.timings: list[tuple[str, int, bool]] = []  # host, milliseconds, replayed
+        self.replayed = False  # the request in hand, even if it then fails
 
     def path(self, request: httpx.Request) -> Path:
         # request headers are left out on purpose: they carry the keys
@@ -45,12 +50,13 @@ class Recorder(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         await request.aread()
         path = self.path(request)
-        if path.exists():
+        self.replayed = path.exists()
+        if self.replayed:
             saved = json.loads(path.read_text(encoding="utf-8"))
             self.timings.append((request.url.host, saved["elapsed_ms"], True))
             return httpx.Response(saved["status"], headers=saved["headers"], content=saved["body"].encode())
         if not self.live:
-            raise ReplayMiss(f"no recording for {request.method} {request.url}")
+            raise ReplayMiss(request.method, request.url)
 
         started = time.perf_counter()
         response = await self.inner.handle_async_request(request)
@@ -62,7 +68,8 @@ class Recorder(httpx.AsyncBaseTransport):
             for name, value in response.headers.items()
             if name in _KEPT_HEADERS or name.startswith("x-ratelimit-")
         }
-        if response.is_success:  # a failure is worth asking again, not replaying for ever
+        # a failure is worth asking again, except a refused request: the same one would be refused again
+        if response.is_success or response.status_code == 400:
             saved = {
                 "request": {"method": request.method, "url": str(request.url), "body": _body(request)},
                 "status": response.status_code,

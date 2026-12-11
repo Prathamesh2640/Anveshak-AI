@@ -1,0 +1,4 @@
+{"id": "d3-001", "text": "answerable and answered", "language": "en", "answerable": true, "category": "c", "checked": true}
+{"id": "d3-002", "text": "answerable but declined", "language": "en", "answerable": true, "category": "c", "checked": true}
+{"id": "d3-003", "text": "unanswerable but answered", "language": "en", "answerable": false, "category": "c", "checked": true}
+{"id": "d3-004", "text": "unanswerable and garbled", "language": "en", "answerable": false, "category": "c", "checked": true}

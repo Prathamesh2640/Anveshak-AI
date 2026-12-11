@@ -1,0 +1,4 @@
+{"query_id": "d1-001", "url": "https://a.example/page", "grade": 3}
+{"query_id": "d1-001", "url": "https://b.example/page", "grade": 1}
+{"query_id": "d1-001", "url": "https://c.example/page", "grade": 2}
+{"query_id": "d1-002", "url": "https://d.example/page", "grade": 2}
