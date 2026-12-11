@@ -11,7 +11,8 @@ Describe what you want in plain words (English, Hindi or Hinglish). Anveshak ret
 summarised with verified quotes, or says it could not find a good match. Open web app and API, no login, built to
 run on free tiers.
 
-**Status:** early development. The API skeleton and local environment work; search is not built yet.
+**Status:** the foundation (stage 1) is complete: API, database with per-session isolation, anonymous sessions
+and CI. Search is not built yet.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
