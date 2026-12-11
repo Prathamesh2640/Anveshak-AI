@@ -36,7 +36,8 @@ def _guarded(real):
 
 def _guarded_async(real):
     async def sock_connect(loop, sock, address):
-        _check(address[0])
+        if sock.family in (socket.AF_INET, socket.AF_INET6):  # a Unix socket's address is a path
+            _check(address[0])
         return await real(loop, sock, address)
 
     return sock_connect

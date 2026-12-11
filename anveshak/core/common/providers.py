@@ -60,5 +60,5 @@ async def post_json(
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        return reply(status, error=ProviderError(provider, "error"))
+        return reply(status, error=ProviderError(provider, "error", status=status))
     return reply(status, data=data)
