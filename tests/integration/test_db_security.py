@@ -133,7 +133,7 @@ async def test_deleting_a_principal_removes_everything_it_owns(db, maint, two_pr
         key.bytes,
     )
 
-    async with db.tx() as connection:
+    async with db.principal_tx(a) as connection:
         await connection.execute(text("DELETE FROM principals WHERE id = :a"), {"a": a})
 
     for table in OWNED:
@@ -141,6 +141,82 @@ async def test_deleting_a_principal_removes_everything_it_owns(db, maint, two_pr
         assert [row[0] for row in left] == [b], table
     assert await maint.fetchval("SELECT count(*) FROM api_keys WHERE id = $1", key) == 0
     await maint.execute("DELETE FROM principals WHERE id = $1", key)
+
+
+async def test_a_principal_cannot_attach_feedback_to_another_principals_run(db, maint, two_principals):
+    a, b = two_principals
+    run_of_b = await maint.fetchval("SELECT id FROM runs WHERE principal_id = $1", b)
+
+    # foreign keys are checked without row-level security, so the key itself must carry the owner
+    with pytest.raises(DBAPIError, match="foreign key"):
+        async with db.principal_tx(a) as connection:
+            await connection.execute(
+                text("INSERT INTO feedback (id, principal_id, run_id, kind) VALUES (:id, :a, :run, 'up')"),
+                {"id": uuid7(), "a": a, "run": run_of_b},
+            )
+
+
+async def test_a_principal_sees_and_deletes_only_itself(db, maint, two_principals):
+    a, b = two_principals
+    async with db.principal_tx(a) as connection:
+        assert list((await connection.execute(text("SELECT id FROM principals"))).scalars()) == [a]
+        await connection.execute(text("DELETE FROM principals WHERE id = :b"), {"b": b})
+    async with db.tx() as connection:
+        assert list((await connection.execute(text("SELECT id FROM principals"))).scalars()) == []
+
+    assert await maint.fetchval("SELECT count(*) FROM principals WHERE id = $1", b) == 1
+
+
+async def test_a_principal_sees_only_its_own_api_keys(db, maint, two_principals):
+    a, b = two_principals
+    key = uuid7()
+    await maint.execute(
+        "INSERT INTO principals (id, kind, expires_at) VALUES ($1, 'key', now() + interval '1 day')", key
+    )
+    await maint.execute(
+        "INSERT INTO api_keys (id, owner_sid, name, key_prefix, key_hash) VALUES ($1, $2, 'k', 'anv', $3)",
+        key,
+        a,
+        key.bytes,
+    )
+
+    for pid, visible in ((a, [key]), (key, [key]), (b, [])):
+        async with db.principal_tx(pid) as connection:
+            assert list((await connection.execute(text("SELECT id FROM api_keys"))).scalars()) == visible
+    await maint.execute("DELETE FROM principals WHERE id = $1", key)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE audit_log SET actor = 'x'",
+        "DELETE FROM audit_log",
+        "INSERT INTO plans (plan, limits, llm_weight) VALUES ('x', '{}', 1)",
+        "UPDATE flags SET value = '1'",
+        "DELETE FROM usage_daily_agg",
+        "UPDATE principals SET plan = 'keyed'",
+        "UPDATE principals SET banned_until = NULL",
+        "UPDATE principals SET trust_score = 100",
+    ],
+)
+async def test_the_application_cannot_rewrite_what_it_should_only_read(statement):
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+async def test_the_application_can_still_slide_a_session_and_append_to_the_audit_log(db, two_principals):
+    a, _ = two_principals
+    async with db.principal_tx(a) as connection:
+        slid = await connection.execute(
+            text("UPDATE principals SET last_seen_at = now(), expires_at = now() WHERE id = :a"), {"a": a}
+        )
+        assert slid.rowcount == 1
+        await connection.execute(text("INSERT INTO audit_log (actor, event) VALUES ('test', 'checked')"))
+        await connection.rollback()
 
 
 async def test_the_admin_sql_role_cannot_read_or_write_base_tables():

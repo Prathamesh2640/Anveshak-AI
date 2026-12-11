@@ -16,6 +16,7 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Row-level security on every table of per-session data: the application sees only the rows of the session it is
   acting for, and none when it is acting for nobody.
 - Deleting a session removes everything it owns.
+- The application cannot change plans, bans or flags, or rewrite the audit log.
 
 ## API skeleton
 
