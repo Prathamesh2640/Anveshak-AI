@@ -1,1 +1,28 @@
-# Seekr-AI
+# Anveshak AI (अन्वेषक)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+    <img src="brand/logo.svg" alt="Anveshak अन्वेषक" width="420">
+  </picture>
+</p>
+
+Describe what you want in plain words (English, Hindi or Hinglish). Anveshak returns the few best sources,
+summarised with verified quotes, or says it could not find a good match. Open web app and API, no login, built to
+run on free tiers.
+
+**Status:** early development. The API skeleton and local environment work; search is not built yet.
+
+- [Features built so far](docs/FEATURES.md)
+- [Architecture of the proposed system](docs/ARCHITECTURE.md)
+
+## Quick start
+
+Windows with WSL2 (`Ubuntu-24.04` with Docker) and [uv](https://docs.astral.sh/uv/):
+
+```powershell
+.\scripts\dev.ps1 up
+.\scripts\dev.ps1 check
+uv run uvicorn anveshak.api.main:app
+uv run pytest
+```
