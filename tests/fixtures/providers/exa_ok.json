@@ -1,0 +1,31 @@
+{
+ "requestId": "r",
+ "results": [
+  {
+   "url": "https://Example.org/guide-1/?utm_source=x#top",
+   "title": "Invented guide 1",
+   "text": "Invented text 1. Invented text 1. Invented text 1. "
+  },
+  {
+   "url": "https://Example.org/guide-2/?utm_source=x#top",
+   "title": "Invented guide 2",
+   "text": "Invented text 2. Invented text 2. Invented text 2. "
+  },
+  {
+   "url": "https://Example.org/guide-3/?utm_source=x#top",
+   "title": "Invented guide 3",
+   "text": "Invented text 3. Invented text 3. Invented text 3. "
+  },
+  {
+   "url": "https://Example.org/guide-4/?utm_source=x#top",
+   "title": "Invented guide 4",
+   "text": "Invented text 4. Invented text 4. Invented text 4. "
+  },
+  {
+   "url": "https://Example.org/guide-5/?utm_source=x#top",
+   "title": "Invented guide 5",
+   "text": "Invented text 5. Invented text 5. Invented text 5. "
+  }
+ ],
+ "searchTime": 300
+}
