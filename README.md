@@ -12,7 +12,8 @@ summarised with verified quotes, or says it could not find a good match. Open we
 run on free tiers.
 
 **Status:** the foundation (stage 1) is complete: API, database with per-session isolation, anonymous sessions
-and CI. Search is not built yet.
+and CI. The code for the stage 2 baseline (search providers, model gateway, eval runner) is in place; its numbers
+are not measured yet. The API has no search endpoint yet.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)

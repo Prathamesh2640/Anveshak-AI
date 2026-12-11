@@ -23,7 +23,7 @@ No query comes from a real user.
 A grade of 2 or 3 counts as relevant.
 
 **Mix.** 100 queries: 60 English, 20 Hindi, 20 Hinglish, about learning resources, career resources and which
-option saves time. Any prefix of the list holds all three languages. No travel queries.
+option saves time. No travel queries.
 
 **Limits.** Small, written by one team, weighted towards Indian students and software careers. Grades are one
 person's judgement of one day's search results, and only the links the tested providers returned are graded.

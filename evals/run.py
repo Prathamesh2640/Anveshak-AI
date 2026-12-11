@@ -187,7 +187,7 @@ class Runner:
                 raise Refused(f"the {name} quota is not measured: fill config/quotas.yaml")
         unchecked = {item.row["id"] for item in items if item.row.get("checked") is not True}
         if unchecked:
-            raise Refused(f"{len(unchecked)} rows are not checked: run python -m evals.grade check")
+            raise Refused(f"{len(unchecked)} rows are not checked: run python -m evals.grade check d1|d3")
 
         table = ["provider    planned  hard cap  limit            used so far  after run"]
         too_much = []
