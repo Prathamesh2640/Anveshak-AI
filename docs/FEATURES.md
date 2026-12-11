@@ -63,3 +63,5 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   and a typed `yes`. Reports hold numbers, links and hashes, never page or model text.
 - Retrieval is scored with nDCG@10 and MRR, per provider and language; honesty with false-answer and
   over-abstention rates.
+- A terminal tool to check the eval sets and grade search results: provider names hidden, control characters
+  stripped, every answer saved at once so it can stop and resume.
