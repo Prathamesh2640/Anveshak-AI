@@ -243,3 +243,73 @@ async def test_migrating_twice_changes_nothing(maint):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert await maint.fetch(applied) == before
+
+
+LLM_ROW = (
+    "INSERT INTO llm_calls (principal_id, node, provider, model, tier, status, cache)"
+    " VALUES ($1, 'summary', 'groq', 'test-model', 'T1', 'ok', 'none')"
+)
+PROVIDER_ROW = (
+    "INSERT INTO provider_calls (provider, endpoint, status, units) VALUES ('test', '/search', 200, 1)"
+)
+
+
+async def test_the_application_appends_to_the_ledger_and_reads_only_the_quota_side():
+    connection = await connect("anv_app")
+    try:
+        transaction = connection.transaction()
+        await transaction.start()
+        await connection.execute(LLM_ROW, None)
+        await connection.execute(PROVIDER_ROW)
+        assert await connection.fetchval("SELECT sum(units) FROM provider_calls WHERE provider = 'test'") >= 1
+        await transaction.rollback()
+    finally:
+        await connection.close()
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT * FROM llm_calls",
+        "UPDATE llm_calls SET status = 'x'",
+        "DELETE FROM llm_calls",
+        "UPDATE provider_calls SET units = 0",
+        "DELETE FROM provider_calls",
+    ],
+)
+async def test_the_application_cannot_rewrite_the_ledger(statement):
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+@pytest.mark.parametrize("table", ["llm_calls", "provider_calls"])
+async def test_the_admin_sql_role_cannot_read_the_ledger(table):
+    connection = await connect("anv_pub_ro")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(f"SELECT * FROM public.{table}")
+    finally:
+        await connection.close()
+
+
+async def test_deleting_a_session_leaves_the_ledger_with_no_link_to_it(db, maint, two_principals):
+    a, _ = two_principals
+    run = await maint.fetchval("SELECT id FROM runs WHERE principal_id = $1", a)
+    row = await maint.fetchval(
+        "INSERT INTO llm_calls (principal_id, run_id, node, provider, model, tier, status)"
+        " VALUES ($1, $2, 'summary', 'groq', 'test-model', 'T1', 'ok') RETURNING id",
+        a,
+        run,
+    )
+    try:
+        async with db.principal_tx(a) as connection:
+            await connection.execute(text("DELETE FROM principals WHERE id = :a"), {"a": a})
+
+        found = await maint.fetchrow("SELECT principal_id, run_id FROM llm_calls WHERE id = $1", row)
+        assert found is not None and tuple(found) == (None, None)
+    finally:
+        await maint.execute("DELETE FROM llm_calls WHERE id = $1", row)
