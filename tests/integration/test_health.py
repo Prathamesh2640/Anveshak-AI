@@ -1,0 +1,36 @@
+"""Needs the development services: .\\scripts\\dev.ps1 up"""
+
+from anveshak.api.app import create_app
+from anveshak.core.common.config import Settings
+
+from ..conftest import client_for
+
+
+async def test_alive_and_ready_with_all_services():
+    async with client_for(create_app(Settings())) as client:
+        assert (await client.get("/healthz")).json() == {"status": "ok"}
+
+        ready = await client.get("/readyz")
+
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ready"}
+
+
+async def test_not_ready_names_the_failed_service():
+    async with client_for(create_app(Settings(redis_cache_port=1))) as client:
+        response = await client.get("/readyz")
+
+    assert response.status_code == 503
+    error = response.json()["error"]
+    assert error["code"] == "upstream_unavailable"
+    assert error["details"] == {"failed": ["redis-cache"]}
+
+
+async def test_metrics_record_request_durations_and_stay_out_of_the_schema():
+    async with client_for(create_app(Settings())) as client:
+        await client.get("/healthz")
+        metrics = (await client.get("/metrics")).text
+        schema = (await client.get("/openapi.json")).json()
+
+    assert 'anv_request_duration_seconds_count{route="/healthz"}' in metrics
+    assert "/metrics" not in schema["paths"]

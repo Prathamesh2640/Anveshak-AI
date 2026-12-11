@@ -1,0 +1,21 @@
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """What the application process may know. It never holds an owner or superuser database password."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    log_level: str = "INFO"
+
+    db_host: str = "127.0.0.1"
+    db_port: int = 5432
+    db_name: str = "anveshak"
+    anv_app_password: SecretStr
+
+    redis_state_host: str = "127.0.0.1"
+    redis_state_port: int = 6379
+    redis_cache_host: str = "127.0.0.1"
+    redis_cache_port: int = 6380
+    redis_password: SecretStr = SecretStr("")

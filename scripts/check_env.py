@@ -8,7 +8,7 @@ import asyncpg
 from dotenv import dotenv_values
 from redis.asyncio import Redis
 
-ENV = dotenv_values(Path(__file__).parents[1] / ".env")
+ENV = {k: v or "" for k, v in dotenv_values(Path(__file__).parents[1] / ".env").items()}
 ROLES = {"anv_owner", "anv_app", "anv_pub_ro", "anv_maint", "anv_monitor"}
 
 
