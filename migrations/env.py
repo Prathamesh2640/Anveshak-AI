@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 
 class OwnerSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     db_host: str = "127.0.0.1"
     db_port: int = 5432

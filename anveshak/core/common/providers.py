@@ -24,7 +24,6 @@ class Reply:
     status: int | None
     latency_ms: int
     data: dict[str, Any] = field(default_factory=dict)
-    headers: dict[str, str] = field(default_factory=dict)
     error: ProviderError | None = None
 
 
@@ -62,4 +61,4 @@ async def post_json(
         data = None
     if not isinstance(data, dict):
         return reply(status, error=ProviderError(provider, "error"))
-    return reply(status, data=data, headers=dict(response.headers))
+    return reply(status, data=data)

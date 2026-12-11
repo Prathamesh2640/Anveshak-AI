@@ -50,13 +50,15 @@ async def _models(client: httpx.AsyncClient, url: str, headers: dict[str, str], 
         return None, "unreadable answer"
 
 
-def _pick(router: RouterConfig, listed: list[str]) -> RouterConfig:
-    """The router, asking one token of the pinned model, or of a small listed one while none is pinned."""
+def _pick(router: RouterConfig, listed: list[str]) -> RouterConfig | None:
+    """The router, asking one token of the pinned model, or of a known small one while none is pinned."""
     node = router.nodes["summary"]
     tier = router.tiers[node.default]
     model = tier.models[0]
     if model.id.startswith("<"):
-        chosen = next((m for m in _SMALL_MODELS if m in listed), listed[0])
+        chosen = next((m for m in _SMALL_MODELS if m in listed), None)
+        if chosen is None:
+            return None
         model = model.model_copy(update={"id": chosen})
     return router.model_copy(
         update={
@@ -105,14 +107,20 @@ async def check(
             say("Groq models (pin one in config/router.yaml):")
             say("\n".join(f"  {model}" for model in sorted(listed)))
             limits.clear()
-            gateway = Gateway(_pick(router, listed), settings, client, ledger)
-            try:
-                await gateway.complete("summary", "Reply with one word.", "ping")
-                results["groq"] = "ok"
-            except ProviderError as error:
-                # 200 with no text is what one token buys from a reasoning model: the key and model work
-                results["groq"] = "ok" if error.status == 200 else f"fail ({error.status or error.kind})"
-            show_limits()
+            picked = _pick(router, listed)
+            if picked is None:
+                say("No known small model is listed and none is pinned: the completion was not tried.")
+                results["groq"] = "ok"  # the list loaded, so the key works
+            else:
+                try:
+                    await Gateway(picked, settings, client, ledger).complete(
+                        "summary", "Reply with one word.", "ping"
+                    )
+                    results["groq"] = "ok"
+                except ProviderError as error:
+                    # 200 with no text is what one token buys from a reasoning model: key and model work
+                    results["groq"] = "ok" if error.status == 200 else f"fail ({error.status or error.kind})"
+                show_limits()
         else:
             results["groq"] = f"fail ({reason or 'no models listed'})"
 

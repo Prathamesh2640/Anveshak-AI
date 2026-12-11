@@ -21,7 +21,6 @@ class LLMResult:
     tokens_in: int
     tokens_out: int
     latency_ms: int
-    rate_limits: dict[str, str]  # x-ratelimit-* headers as received
 
 
 class Gateway:
@@ -94,5 +93,4 @@ class Gateway:
         if error:
             raise error
         assert content is not None and tokens_in is not None and tokens_out is not None
-        limits = {k: v for k, v in reply.headers.items() if k.startswith("x-ratelimit-")}
-        return LLMResult(content, model.provider, model.id, tokens_in, tokens_out, reply.latency_ms, limits)
+        return LLMResult(content, model.provider, model.id, tokens_in, tokens_out, reply.latency_ms)

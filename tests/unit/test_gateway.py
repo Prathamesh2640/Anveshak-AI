@@ -70,13 +70,10 @@ async def test_a_node_without_json_mode_asks_for_plain_text(settings):
     assert "response_format" not in json.loads(request.content)
 
 
-async def test_the_answer_usage_and_limits_are_read(settings):
-    headers = {"x-ratelimit-remaining-tokens": "900", "content-type": "application/json"}
-
-    result, _, ledger = await run(httpx.Response(200, json=OK, headers=headers), settings)
+async def test_the_answer_and_usage_are_read(settings):
+    result, _, ledger = await run(httpx.Response(200, json=OK), settings)
 
     assert (result.text, result.tokens_in, result.tokens_out) == ('{"answered": true}', 120, 15)
-    assert result.rate_limits == {"x-ratelimit-remaining-tokens": "900"}
     (call,) = ledger.llm_calls
     assert (call.node, call.model, call.tier, call.status, call.tokens_in) == (
         "summary",

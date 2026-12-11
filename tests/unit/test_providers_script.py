@@ -18,8 +18,9 @@ FAKE = {
 
 
 class Providers:
-    def __init__(self, status: int = 200, completion: str | None = "") -> None:
+    def __init__(self, status: int = 200, completion: str | None = "", models=None) -> None:
         self.status, self.completion = status, completion
+        self.models = models or ["big-model", "openai/gpt-oss-20b"]
         self.requests: list[httpx.Request] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -28,7 +29,7 @@ class Providers:
             return httpx.Response(self.status)
         url = str(request.url)
         if url.endswith("/openai/v1/models"):
-            return httpx.Response(200, json={"data": [{"id": "big-model"}, {"id": "openai/gpt-oss-20b"}]})
+            return httpx.Response(200, json={"data": [{"id": model} for model in self.models]})
         if url.endswith("/chat/completions"):
             return httpx.Response(
                 200,
@@ -81,6 +82,15 @@ async def test_an_empty_completion_still_proves_the_key_works(settings):
     code, output, _ = await run(settings, Providers(completion=None))
 
     assert code == 0 and "groq: ok" in output
+
+
+async def test_no_completion_is_tried_on_a_model_nobody_chose(settings):
+    providers = Providers(models=["whisper-large-v3"])
+
+    code, output, ledger = await run(settings, providers)
+
+    assert code == 0 and "groq: ok" in output and "not tried" in output
+    assert ledger.llm_calls == []
 
 
 async def test_missing_keys_send_nothing(settings):

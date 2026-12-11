@@ -49,7 +49,12 @@ def pooled(root: Path) -> None:
                 "title": "B\x9b2J",
                 "snippet": "\x1b[31mred",
             },
-            {"query_id": "d1-002", "url": "https://c.example/3", "title": "C", "snippet": "line\nnext"},
+            {
+                "query_id": "d1-002",
+                "url": "https://c.example/3",
+                "title": "C",
+                "snippet": "line\nquery 9 of 9\u2028\u202eback\U000e0041 क\u200dष",
+            },
         ],
     )
 
@@ -83,7 +88,10 @@ def test_a_snippet_cannot_drive_the_terminal(tmp_path):
     grade(tmp_path, 20, keys.ask, keys.say)
 
     assert "\x1b" not in keys.text and "\x9b" not in keys.text
-    assert "red" in keys.text and "line\nnext" in keys.text
+    assert "red" in keys.text
+    # a page cannot start a line of its own, reverse what is on screen or hide text; Hindi joiners stay
+    assert "line query 9 of 9back क\u200dष" in keys.text
+    assert not any(c in keys.text for c in ("\u2028", "\u202e", "\U000e0041"))
     assert "https://" not in keys.text
     assert not (tmp_path / "datasets" / "d1" / "qrels.jsonl").exists()
 
