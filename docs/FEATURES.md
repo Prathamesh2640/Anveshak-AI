@@ -47,3 +47,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Container image that runs as a non-root user and holds only the application and its migrations.
 - CI: lint, types, tests against real Postgres and Redis, dependency audit, secret scan, image build and readiness
   check.
+
+## Providers
+
+- Web search through Tavily and Exa: keys sent in headers only, ten second timeout, unusable links dropped, every
+  request counted in a ledger that holds no query text.
