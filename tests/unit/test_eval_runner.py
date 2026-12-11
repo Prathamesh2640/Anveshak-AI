@@ -19,8 +19,15 @@ ANSWERS = json.loads((FIXTURES / "providers.json").read_text(encoding="utf-8"))
 class Providers(httpx.AsyncBaseTransport):
     """Stands in for the three providers, and counts what really reached them."""
 
-    def __init__(self, rate_limited: int = 0, failing: str = "", html_from: str = "") -> None:
+    def __init__(
+        self,
+        rate_limited: int = 0,
+        failing: str = "",
+        html_from: str = "",
+        odd: httpx.Response | None = None,
+    ) -> None:
         self.rate_limited, self.failing, self.html_from = rate_limited, failing, html_from
+        self.odd = odd or httpx.Response(200, text="<html>sorry</html>")
         self.hosts: list[str] = []
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
@@ -40,7 +47,7 @@ class Providers(httpx.AsyncBaseTransport):
             )
         name = "tavily" if "tavily" in host else "exa"
         if name == self.html_from:
-            return httpx.Response(200, text="<html>sorry</html>")
+            return self.odd
         if body["query"] == self.failing:
             return httpx.Response(500)
         results = [
@@ -236,8 +243,9 @@ async def test_three_rate_limits_in_a_row_end_the_run(evals, settings):
     assert not (evals / "reports" / "b0.json").exists()
 
 
-async def test_an_answer_that_is_not_json_is_kept_as_an_error_and_replays(evals, settings):
-    network = Providers(html_from="exa")
+@pytest.mark.parametrize("odd", [httpx.Response(200, text="<html>x</html>"), httpx.Response(204)])
+async def test_an_answer_that_is_not_json_is_kept_as_an_error_and_replays(evals, settings, odd):
+    network = Providers(html_from="exa", odd=odd)
     assert await runner(evals, settings, network).run(["d1"], live=True) == 0
     sent = len(network.hosts)
 

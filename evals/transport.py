@@ -15,6 +15,11 @@ import httpx
 _KEPT_HEADERS = ("content-type", "retry-after")
 
 
+def settled(status: int) -> bool:
+    """An answer asking again cannot change: a success, or a request the provider refused as malformed."""
+    return 200 <= status < 300 or status == 400
+
+
 class ReplayMiss(Exception):
     """A replay asked for something that was never recorded."""
 
@@ -68,8 +73,7 @@ class Recorder(httpx.AsyncBaseTransport):
             for name, value in response.headers.items()
             if name in _KEPT_HEADERS or name.startswith("x-ratelimit-")
         }
-        # a failure is worth asking again, except a refused request: the same one would be refused again
-        if response.is_success or response.status_code == 400:
+        if settled(response.status_code):  # any other failure is worth asking again
             saved = {
                 "request": {"method": request.method, "url": str(request.url), "body": _body(request)},
                 "status": response.status_code,
