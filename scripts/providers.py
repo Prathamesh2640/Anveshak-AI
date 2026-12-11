@@ -1,10 +1,11 @@
 """Checks each provider key with the cheapest call there is, and shows what is needed to pin and measure.
 
-    uv run python scripts/providers.py
+    uv run python -m scripts.providers
 
 Prints `missing`, `ok` or `fail (status)` per key. Never prints a key.
 """
 
+import argparse
 import asyncio
 import sys
 from collections.abc import Callable
@@ -151,4 +152,5 @@ async def _main() -> int:
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(prog="python -m scripts.providers", description=__doc__).parse_args()
     sys.exit(asyncio.run(_main()))
