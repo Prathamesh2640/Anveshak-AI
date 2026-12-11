@@ -1,0 +1,35 @@
+[project]
+name = "anveshak"
+version = "0.1.0"
+requires-python = ">=3.12"
+# Stage 1 only. Later stages add their own dependencies.
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic>=2",
+  "pydantic-settings",
+  "orjson",
+  "structlog",
+  "sqlalchemy[asyncio]>=2",
+  "asyncpg",
+  "alembic",
+  "redis>=5",
+  "pyjwt[cryptography]",
+  "prometheus-client",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "pytest-cov", "httpx", "ruff", "mypy", "pip-audit", "pre-commit"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["anveshak-docs"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]

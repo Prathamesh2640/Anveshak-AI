@@ -1,0 +1,33 @@
+# Local development services only. Loopback ports, throwaway password.
+# The production stack uses per-service secrets and publishes none of these.
+name: anveshak-dev
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: devonly
+      POSTGRES_DB: anveshak
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "anveshak"]
+      interval: 3s
+      retries: 20
+
+  redis-state: # limits, bans, denylist, queue: must never evict
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redisstate:/data]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
+
+  redis-cache: # responses, pages, geo: LRU
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
+
+volumes:
+  pgdata:
+  redisstate:

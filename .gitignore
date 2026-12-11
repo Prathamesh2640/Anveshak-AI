@@ -1,0 +1,28 @@
+# Claude Code tooling, local to this machine
+.claude/
+CLAUDE.md
+.headroom/
+
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# local-only notes
+*.private.md
+
+# planning and requirements stay on this machine
+/anveshak-docs/
+/planning/
