@@ -1,7 +1,10 @@
+import base64
 from contextlib import asynccontextmanager
 
 import httpx
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from anveshak.api.app import create_app
 from anveshak.core.common.config import Settings
@@ -10,7 +13,15 @@ from anveshak.core.common.config import Settings
 @pytest.fixture
 def settings():
     """Settings that need no .env: enough for everything that does not touch a real service."""
-    return Settings(_env_file=None, anv_app_password="unit-test-only")
+    pem = Ed25519PrivateKey.generate().private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    return Settings(
+        _env_file=None,
+        anv_app_password="unit-test-only",
+        jwt_private_key_b64=base64.b64encode(pem).decode(),
+        jwt_kid="test",
+    )
 
 
 @asynccontextmanager

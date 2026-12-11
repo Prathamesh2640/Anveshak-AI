@@ -7,10 +7,11 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from anveshak.core.common.ids import uuid7
-from anveshak.core.tenancy.tokens import Claims, Keys, issue, verify
+from anveshak.core.tenancy.tokens import Claims, Keys, issue, load_keys, verify
 
 NOW = datetime(2026, 12, 11, 12, 0, 0, tzinfo=UTC)
 SID = uuid7()
@@ -108,3 +109,35 @@ def test_expiry_never_passes_ninety_days_after_the_session_was_born():
 
     assert expires == born + timedelta(days=90)
     assert verify(token, born + timedelta(days=91), KEYS) is None
+
+
+def private_b64(key: Ed25519PrivateKey) -> str:
+    pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    return base64.b64encode(pem).decode()
+
+
+def public_b64(key: Ed25519PrivateKey) -> str:
+    pem = key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return base64.b64encode(pem).decode()
+
+
+def test_keys_are_loaded_from_configuration_with_the_previous_one_during_rotation():
+    keys = load_keys(private_b64(CURRENT), "k2", public_b64(PREVIOUS), "k1")
+
+    token, _ = issue(SID, NOW, NOW, keys)
+    assert verify(token, NOW, keys) is not None
+    assert verify(signed(claims(), PREVIOUS, "k1"), NOW, keys) is not None
+    assert set(load_keys(private_b64(CURRENT), "k2").public) == {"k2"}
+
+
+def test_a_key_of_another_type_is_refused_at_start():
+    rsa_pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+
+    with pytest.raises(TypeError, match="Ed25519"):
+        load_keys(base64.b64encode(rsa_pem).decode(), "k2")
