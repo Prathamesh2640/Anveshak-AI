@@ -36,7 +36,10 @@ def load_keys(private_b64: str, kid: str, previous_public_b64: str = "", previou
     if not isinstance(private, Ed25519PrivateKey):
         raise TypeError("the session signing key must be an Ed25519 key")
     public = {kid: private.public_key()}
-    if previous_public_b64 and previous_kid:
+    if bool(previous_public_b64) != bool(previous_kid) or previous_kid == kid:
+        # either would silently drop sessions: the old ones, or with a repeated id the new ones
+        raise ValueError("key rotation needs both previous settings, with a key id of its own")
+    if previous_public_b64:
         previous = serialization.load_pem_public_key(base64.b64decode(previous_public_b64))
         if not isinstance(previous, Ed25519PublicKey):
             raise TypeError("the previous session key must be an Ed25519 key")

@@ -141,3 +141,15 @@ def test_a_key_of_another_type_is_refused_at_start():
 
     with pytest.raises(TypeError, match="Ed25519"):
         load_keys(base64.b64encode(rsa_pem).decode(), "k2")
+
+
+@pytest.mark.parametrize(
+    "previous_public, previous_kid",
+    [(PREVIOUS, "k2"), (PREVIOUS, ""), (None, "k1")],
+    ids=["same key id twice", "no key id", "no key"],
+)
+def test_half_a_rotation_is_refused_at_start(previous_public, previous_kid):
+    public = public_b64(previous_public) if previous_public else ""
+
+    with pytest.raises(ValueError, match="rotation"):
+        load_keys(private_b64(CURRENT), "k2", public, previous_kid)

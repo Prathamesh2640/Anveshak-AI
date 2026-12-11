@@ -48,16 +48,14 @@ def _hand_over(response: Response, sessions: Sessions, session: Session, as_cook
         response.headers[HEADER] = session.token
 
 
-async def caller(
-    request: Request,
-    cookie: Annotated[str | None, Depends(_cookie)],
-    header: Annotated[str | None, Depends(_header)],
+async def _identify(
+    request: Request, cookie: str | None, header: str | None, allow_revoked: bool = False
 ) -> tuple[Claims, bool] | None:
     """The valid session of this request and whether it came from the cookie. Creates and changes nothing."""
     token = header or cookie
     if not token:
         return None
-    claims = await request.app.state.sessions.check(token)
+    claims = await request.app.state.sessions.check(token, allow_revoked)
     if claims is None:
         return None
     from_cookie = not header
@@ -65,6 +63,23 @@ async def caller(
     if from_cookie and request.method not in _SAFE_METHODS and not _from_our_page(request):
         raise AppError("forbidden", "This request did not come from the Anveshak web app.", 403)
     return claims, from_cookie
+
+
+async def caller(
+    request: Request,
+    cookie: Annotated[str | None, Depends(_cookie)],
+    header: Annotated[str | None, Depends(_header)],
+) -> tuple[Claims, bool] | None:
+    return await _identify(request, cookie, header)
+
+
+async def deleting_caller(
+    request: Request,
+    cookie: Annotated[str | None, Depends(_cookie)],
+    header: Annotated[str | None, Depends(_header)],
+) -> tuple[Claims, bool] | None:
+    # a revoked token may still delete: a delete that failed after revoking must be repeatable
+    return await _identify(request, cookie, header, allow_revoked=True)
 
 
 Caller = Annotated[tuple[Claims, bool] | None, Depends(caller)]
@@ -92,11 +107,14 @@ async def current_principal(request: Request, response: Response, found: Caller)
     "/sessions",
     summary="Start an anonymous session",
     response_model_exclude_none=True,
-    responses=_UNAVAILABLE,
+    responses={403: {"description": "A session cookie was sent from outside our web page"}, **_UNAVAILABLE},
 )
-async def create_session(request: Request, response: Response) -> SessionOut:
+async def create_session(request: Request, response: Response, found: Caller) -> SessionOut:
     """A browser (`X-Anv-Client: web`) receives a cookie. Any other caller receives a token to send as
     `X-Session-Token`."""
+    if found and found[1] and _is_web(request):
+        # replacing the cookie would strand the old session's data: nobody else holds its token
+        return SessionOut(expires_at=found[0].exp)
     sessions: Sessions = request.app.state.sessions
     session = await sessions.create()
     web = _is_web(request)
@@ -112,7 +130,11 @@ async def create_session(request: Request, response: Response) -> SessionOut:
     summary="Delete this session and everything it owns",
     responses={403: {"description": "No valid session, or not sent by our web page"}, **_UNAVAILABLE},
 )
-async def delete_session(request: Request, response: Response, found: Caller) -> None:
+async def delete_session(
+    request: Request,
+    response: Response,
+    found: Annotated[tuple[Claims, bool] | None, Depends(deleting_caller)],
+) -> None:
     if found is None:
         raise AppError("forbidden", "A valid session is required.", 403)
     await request.app.state.sessions.delete(found[0].sid)
