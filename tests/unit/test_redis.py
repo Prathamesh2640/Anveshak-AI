@@ -1,16 +1,24 @@
-import asyncio
-
 import pytest
 from pydantic import SecretStr
-from redis.exceptions import RedisError
+from redis.asyncio.connection import Connection
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from anveshak.core.common.redis import connect
 
 
-async def test_an_unreachable_redis_fails_fast_instead_of_retrying_for_a_long_time():
-    client = connect("127.0.0.1", 1, SecretStr(""))  # nothing listens on port 1
+async def test_an_unreachable_redis_is_tried_twice_not_many_times(monkeypatch):
+    attempts = []
 
-    with pytest.raises(RedisError):
-        await asyncio.wait_for(client.ping(), timeout=6)
+    async def refused(*args, **kwargs):
+        attempts.append(1)
+        raise OSError("refused")
 
+    # counting, not timing: how long a refused connection takes depends on the operating system
+    monkeypatch.setattr(Connection, "_connect", refused)
+    client = connect("127.0.0.1", 1, SecretStr(""))
+
+    with pytest.raises(RedisConnectionError):
+        await client.ping()
+
+    assert len(attempts) == 2
     await client.aclose()
