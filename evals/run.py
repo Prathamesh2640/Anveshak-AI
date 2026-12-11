@@ -29,7 +29,7 @@ from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.retrieval.search import Exa, Tavily, WebSearch, canonical_url
 from evals.b0 import B0Answer, b0
 from evals.metrics import ndcg_at_k, percentile, reciprocal_rank
-from evals.transport import Capped, CapReached, Recorder, ReplayMiss
+from evals.transport import Capped, CapReached, Recorder, ReplayMiss, settled
 
 ROOT = Path(__file__).parents[1]
 HOSTS = {"api.tavily.com": "tavily", "api.exa.ai": "exa", "api.groq.com": "groq"}
@@ -148,7 +148,7 @@ class Runner:
         try:
             return await b0(item.row["text"], search, model, self.prompt.read_text(encoding="utf-8"))
         except ProviderError as error:
-            if error.status not in (200, 400):  # these two are recorded: asking again changes nothing
+            if error.status is None or not settled(error.status):  # a settled answer is on disk already
                 raise
             return B0Answer([], "ERROR")
 
@@ -257,7 +257,7 @@ class Runner:
                             if error.kind in ("auth", "config") or error.status in (402, 432, 433):
                                 raise _Stop(f"{error} (status {error.status})") from error
                             self.say(f"{item.row['id']} {error}: left for the next run")
-                            failed += 1
+                            failed, limited = failed + 1, 0
                             break
                         limited = 0
                         answers.append((item, answer))

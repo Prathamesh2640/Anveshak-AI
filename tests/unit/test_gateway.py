@@ -85,20 +85,21 @@ async def test_the_answer_and_usage_are_read(settings):
 
 
 @pytest.mark.parametrize(
-    "answer, status",
+    "answer, status, code",
     [
-        (httpx.Response(401, json={}), "auth"),
-        (httpx.Response(429, json={}, headers={"retry-after": "3"}), "rate_limited"),
-        (httpx.Response(500, json={}), "error"),
-        (httpx.Response(200, json={"choices": []}), "error"),
-        (httpx.Response(200, json={"choices": [{"message": {"content": None}}]}), "error"),
-        (httpx.ReadTimeout("slow"), "timeout"),
+        (httpx.Response(401, json={}), "auth", 401),
+        (httpx.Response(429, json={}, headers={"retry-after": "3"}), "rate_limited", 429),
+        (httpx.Response(500, json={}), "error", 500),
+        (httpx.Response(200, json={"choices": []}), "error", 200),
+        (httpx.Response(200, json={"choices": [{"message": {"content": None}}]}), "error", 200),
+        (httpx.Response(200, text="<html>"), "error", 200),
+        (httpx.ReadTimeout("slow"), "timeout", None),
     ],
 )
-async def test_each_outcome_writes_one_ledger_row(answer, status, settings, caplog):
+async def test_each_outcome_writes_one_ledger_row(answer, status, code, settings, caplog):
     error, _, ledger = await run(answer, settings)
 
-    assert isinstance(error, ProviderError) and error.kind == status
+    assert isinstance(error, ProviderError) and (error.kind, error.status) == (status, code)
     assert [c.status for c in ledger.llm_calls] == [status]
     assert KEY not in f"{error!r} {caplog.text}"
 
