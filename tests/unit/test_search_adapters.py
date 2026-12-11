@@ -121,6 +121,7 @@ async def test_every_failure_has_a_kind_a_ledger_row_and_no_key_in_it(answer, ki
 
     assert isinstance(error, ProviderError) and error.kind == kind
     assert error.retry_after == (7 if status == 429 else None)
+    assert error.status == status  # a runner tells a recorded answer from a failed attempt by this
     assert [c.status for c in ledger.provider_calls] == [status]
     assert KEY.get_secret_value() not in f"{error!r} {caplog.text}"
 
