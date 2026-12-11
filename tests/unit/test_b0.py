@@ -30,7 +30,7 @@ class Model:
         self.calls.append((node, system, user))
         if isinstance(self.answer, Exception):
             raise self.answer
-        return LLMResult(self.answer, "groq", "m", 100, 10, 1, {})
+        return LLMResult(self.answer, "groq", "m", 100, 10, 1)
 
 
 HIT = SearchHit("https://a.example/x", "Title", "Snippet")

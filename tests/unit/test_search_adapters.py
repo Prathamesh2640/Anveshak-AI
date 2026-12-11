@@ -92,6 +92,18 @@ async def test_unusable_links_are_dropped_and_long_text_is_cut(adapter, field):
     assert len(hits[0].snippet) == 1000
 
 
+async def test_text_that_cannot_be_encoded_does_not_survive_the_adapter():
+    body = (
+        rb'{"results": [{"url": "https://a.example/ok", "title": "t\ud800", "content": "s\udfff"},'
+        rb' {"url": "https://a.example/\ud800", "title": "t", "content": "s"}]}'
+    )
+
+    hits, _, _ = await run(Tavily, httpx.Response(200, content=body))
+
+    assert [hit.url for hit in hits] == ["https://a.example/ok"]
+    f"{hits[0].title} {hits[0].snippet}".encode()
+
+
 @pytest.mark.parametrize(
     "answer, kind, status",
     [
@@ -127,6 +139,8 @@ async def test_without_a_key_nothing_is_sent():
         ("https://example.org/", "https://example.org"),
         ("https://example.org/a?fbclid=x&gclid=y", "https://example.org/a"),
         ("https://example.org:8443/a/", "https://example.org:8443/a"),
+        # other encodings are left as they came: decoding them would merge different pages
+        ("https://example.org/s?q=%E9&utm_medium=x&a+b=1", "https://example.org/s?q=%E9&a+b=1"),
     ],
 )
 def test_canonical_url(url, expected):

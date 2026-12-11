@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from typing import Any, ClassVar, Protocol
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from pydantic import SecretStr
@@ -20,7 +20,7 @@ _TRACKING = frozenset({"fbclid", "gclid"})
 class SearchHit:
     url: str
     title: str
-    snippet: str  # held in memory only: never stored
+    snippet: str  # stored only by eval runs, in files git ignores
 
 
 class WebSearch(Protocol):
@@ -33,6 +33,7 @@ def _usable(url: str) -> bool:
     if len(url) > MAX_URL:
         return False
     try:
+        url.encode()  # a lone surrogate in a page's JSON would fail later, far from here
         parts = urlsplit(url)
         return parts.scheme in ("http", "https") and bool(parts.hostname) and "@" not in parts.netloc
     except ValueError:
@@ -42,14 +43,19 @@ def _usable(url: str) -> bool:
 def canonical_url(url: str) -> str:
     """One spelling per page, so the same result from two providers is graded once."""
     parts = urlsplit(url)
-    query = urlencode(
-        [
-            (key, value)
-            for key, value in parse_qsl(parts.query, keep_blank_values=True)
-            if not key.startswith("utm_") and key not in _TRACKING
-        ]
+    # pairs are kept as they came: decoding and re-encoding would merge pages that differ in other encodings
+    pairs = [
+        pair
+        for pair in parts.query.split("&")
+        if pair and not pair.startswith("utm_") and pair.split("=")[0] not in _TRACKING
+    ]
+    return urlunsplit(
+        (parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), "&".join(pairs), "")
     )
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), query, ""))
+
+
+def _text(value: object) -> str:
+    return str(value or "").encode("utf-8", "replace").decode()
 
 
 class _Search:
@@ -82,8 +88,8 @@ class _Search:
         hits = [
             SearchHit(
                 item["url"],
-                str(item.get("title") or ""),
-                str(item.get(self.text_field) or "")[:SNIPPET_CHARS],
+                _text(item.get("title")),
+                _text(item.get(self.text_field))[:SNIPPET_CHARS],
             )
             for item in results
             if isinstance(item, dict) and isinstance(item.get("url"), str) and _usable(item["url"])

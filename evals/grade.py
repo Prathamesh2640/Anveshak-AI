@@ -20,8 +20,21 @@ ROOT = Path(__file__).parent
 FILES = {"d1": "d1/queries.jsonl", "d3": "d3/questions.jsonl"}
 Ask = Callable[[str], str]
 Say = Callable[[str], None]
-# C0 and C1 controls, which can move the cursor, hide text or rewrite what is on screen
-_CONTROLS = {code: None for code in [*range(32), *range(127, 160)] if code != ord("\n")}
+# what could move the cursor, hide text, reverse it or start a line of its own: C0 and C1 controls, line and
+# paragraph separators, bidirectional overrides and tag characters. Hindi's joiners (U+200C, U+200D) stay.
+_CONTROLS = {
+    code: None
+    for code in [
+        *range(32),
+        *range(127, 160),
+        0x2028,
+        0x2029,
+        *range(0x202A, 0x202F),
+        *range(0x2066, 0x206A),
+        *range(0xE0000, 0xE0080),
+    ]
+    if code != ord("\n")
+}
 
 
 def clean(value: str) -> str:
@@ -31,7 +44,8 @@ def clean(value: str) -> str:
 def _read(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    # split on newlines only: a page may hold U+2028, which splitlines() would cut a JSON row at
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
 
 
 def _rewrite(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -39,6 +53,11 @@ def _rewrite(path: Path, rows: list[dict[str, Any]]) -> None:
     content = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
     partial.write_text(content, encoding="utf-8", newline="\n")
     partial.replace(path)
+
+
+def _line(value: str) -> str:
+    """Page text on one line, so it cannot draw a prompt or header of its own."""
+    return " ".join(clean(value).split())
 
 
 def _key(ask: Ask, prompt: str, keys: str) -> str:
@@ -105,8 +124,8 @@ def grade(root: Path, queries: int, ask: Ask = input, say: Say = print) -> None:
             )
             say(f"\nquery {position} of {len(chosen)}, link {total - left + 1} of {total}{pace}")
             say(f"{clean(asked[qid]['text'])}\n  need: {clean(asked[qid].get('need', ''))}")
-            say(f"\n{clean(link['title'])}  [{clean(urlsplit(link['url']).hostname or '')}]")
-            say(clean(link["snippet"]))
+            say(f"\n{_line(link['title'])}  [{_line(urlsplit(link['url']).hostname or '')}]")
+            say(_line(link["snippet"]))
             while True:
                 key = _key(
                     ask,

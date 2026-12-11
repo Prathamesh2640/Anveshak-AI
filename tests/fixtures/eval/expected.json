@@ -2,6 +2,7 @@
   "d1": {
     "queries": 2,
     "graded_queries": 2,
+    "partly_graded_queries": 0,
     "adapters": {
       "tavily": {
         "ndcg_at_10": 0.9062,
@@ -19,7 +20,7 @@
   },
   "d3": {
     "questions": 4,
-    "false_answer_rate": 0.5,
+    "false_answer_rate": 1.0,
     "over_abstention_rate": 0.5,
     "errors": 1,
     "mean_tokens_in": 100.0,

@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from anveshak.core.common.config import Settings
 from anveshak.core.common.files import load_quotas, load_router
 
 ROOT = Path(__file__).parents[2]
@@ -46,3 +47,10 @@ def test_recordings_and_working_files_never_reach_git():
     )
 
     assert result.stdout.split() == paths
+
+
+def test_a_missing_setting_does_not_print_the_secrets_beside_it():
+    with pytest.raises(ValidationError) as refused:
+        Settings(_env_file=None, anv_app_password="fake-secret-value-0123456789")  # type: ignore[call-arg]
+
+    assert "fake" not in str(refused.value) and "0123456789" not in str(refused.value)

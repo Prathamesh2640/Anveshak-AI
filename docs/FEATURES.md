@@ -52,7 +52,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 
 - Web search through Tavily and Exa, and a language model gateway (Groq).
 - Keys travel in headers only, every call has a timeout, and unusable links are dropped.
-- Every request is counted in a ledger that holds no query text.
+- Every request is counted in a ledger that holds no query text. The application can add to it but not edit,
+  backdate or lower what a provider has cost.
 
 ## Baseline and evaluation
 

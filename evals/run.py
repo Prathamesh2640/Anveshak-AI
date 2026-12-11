@@ -81,7 +81,8 @@ async def credits_used(database: Database, provider: str, window: str) -> int:
 def _read(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    # newlines only: a page may hold U+2028, which splitlines() would cut a JSON row at
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
 
 
 def _write(path: Path, content: str) -> None:
@@ -154,8 +155,7 @@ class Runner:
     async def _plan(self, items: list[Item]) -> Counter[str]:
         """Walk the whole run on recordings alone; every miss is a request a live run would pay for."""
         recorder = Recorder(self.network, self.root / "recordings", live=False)
-        keys = {f"{name}_api_key": SecretStr("replay") for name in HOSTS.values()}
-        settings = self.settings.model_copy(update=keys)
+        settings = self._replay_settings()
         planned: Counter[str] = Counter()
         async with httpx.AsyncClient(transport=recorder) as client:
             for item in items:
@@ -183,7 +183,7 @@ class Runner:
                 raise Refused(f"the {name} quota is not measured: fill config/quotas.yaml")
         for name in models:
             llm = self.quotas.llm.get(name)
-            if llm is None or not (llm.rpm and llm.rpd and llm.tpm):
+            if llm is None or not (llm.rpm and llm.rpd and llm.tpm and llm.tpd):
                 raise Refused(f"the {name} quota is not measured: fill config/quotas.yaml")
         unchecked = {item.row["id"] for item in items if item.row.get("checked") is not True}
         if unchecked:
@@ -210,10 +210,16 @@ class Runner:
                 too_much.append(f"{name} {share:.0%} (at most {allowed:.0%})")
         if models and planned["groq"]:
             llm = self.quotas.llm["groq"]
-            assert llm.rpm and llm.tpm
+            assert llm.rpm and llm.tpm and llm.tpd
             minutes = planned["groq"] * max(60 / llm.rpm, 60 * TOKENS_PER_SUMMARY / llm.tpm) / 60
             table.append(f"Groq pacing {llm.rpm} rpm, {llm.tpm} tpm: about {math.ceil(minutes)} minutes.")
-        table.append("Replayed requests cost nothing.")
+            tokens = planned["groq"] * TOKENS_PER_SUMMARY
+            table.append(f"Groq tokens: about {tokens} of {llm.tpd} tokens a day.")
+            if tokens > llm.tpd:
+                table.append(
+                    "The run will stop at the daily limit; recorded answers are kept, run again tomorrow."
+                )
+        table.append("Replayed requests cost nothing. Quota used earlier today by Groq is not counted.")
         self.say("\n".join(table))
 
         if too_much:
@@ -235,7 +241,12 @@ class Runner:
                     while True:
                         start = len(recorder.timings)
                         try:
-                            answer = await self._ask(item, client, self._keys(recorder), ledger)
+                            answer = await self._ask(
+                                item,
+                                client,
+                                self.settings if recorder.live else self._replay_settings(),
+                                ledger,
+                            )
                         except ProviderError as error:
                             if error.kind == "rate_limited":
                                 limited += 1
@@ -257,6 +268,10 @@ class Runner:
                 stopped = str(stop)
 
         self._write_pool(answers)
+        for suite in suites:
+            states = [a.state for item, a in answers if item.suite == suite]
+            if states.count("ERROR") * 2 > len(states):
+                stopped = f"{states.count('ERROR')} of {len(states)} {suite} answers failed: check config/router.yaml"
         if stopped or failed:
             self.say(f"No report yet: {stopped or f'{failed} requests failed'}. Run again to continue.")
             return 1
@@ -264,13 +279,10 @@ class Runner:
         self.say(f"Report written to {self.root / 'reports' / 'b0.md'}")
         return 0
 
-    def _keys(self, recorder: Recorder) -> Settings:
+    def _replay_settings(self) -> Settings:
         """A replay needs no real key: headers are not part of a recording."""
-        if recorder.live:
-            return self.settings
-        return self.settings.model_copy(
-            update={f"{name}_api_key": SecretStr("replay") for name in HOSTS.values()}
-        )
+        keys = {f"{name}_api_key": SecretStr("replay") for name in HOSTS.values()}
+        return self.settings.model_copy(update=keys)
 
     async def _pace(self, sent: list[tuple[str, int, bool]], answer: B0Answer) -> None:
         if not any(HOSTS[host] == "groq" and not replayed for host, _, replayed in sent):
@@ -334,21 +346,30 @@ class Runner:
         for row in _read(self.root / "datasets" / "d1" / "qrels.jsonl"):
             grades.setdefault(row["query_id"], {})[canonical_url(row["url"])] = row["grade"]
 
+        def urls(answer: B0Answer) -> list[str]:
+            return list(dict.fromkeys(canonical_url(hit.url) for hit in answer.hits))
+
+        pools: dict[str, set[str]] = {}
+        for item, answer in answers:
+            pools.setdefault(item.row["id"], set()).update(urls(answer))
+        # a query counts once every link returned for it is judged: otherwise the ideal ranking is a guess
+        complete = {qid for qid, pool in pools.items() if qid in grades and pool <= set(grades[qid])}
+
         adapters = {}
         for adapter in SUITES["d1"][1]:
             ndcg: dict[str, list[float]] = {}
             rr: dict[str, list[float]] = {}
             shown, judged = 0, 0
             for item, answer in answers:
-                known = grades.get(item.row["id"])
-                if item.adapter != adapter or not known:
-                    continue  # an ungraded query says nothing about quality
-                urls = list(dict.fromkeys(canonical_url(hit.url) for hit in answer.hits))
-                ranked = [known.get(url, 0) for url in urls]
-                shown, judged = shown + len(urls), judged + sum(url in known for url in urls)
-                language = item.row["language"]
-                ndcg.setdefault(language, []).append(ndcg_at_k(ranked, list(known.values())))
-                rr.setdefault(language, []).append(reciprocal_rank(ranked))
+                if item.adapter != adapter:
+                    continue
+                qid, found = item.row["id"], urls(answer)
+                shown, judged = shown + len(found), judged + sum(url in grades.get(qid, {}) for url in found)
+                if qid in complete:
+                    ranked = [grades[qid][url] for url in found]
+                    language = item.row["language"]
+                    ndcg.setdefault(language, []).append(ndcg_at_k(ranked, list(grades[qid].values())))
+                    rr.setdefault(language, []).append(reciprocal_rank(ranked))
             adapters[adapter] = {
                 "ndcg_at_10": _mean([value for values in ndcg.values() for value in values]),
                 "mrr": _mean([value for values in rr.values() for value in values]),
@@ -358,13 +379,20 @@ class Runner:
                     for language in sorted(ndcg)
                 },
             }
-        queries = {item.row["id"] for item, _ in answers}
-        return {"queries": len(queries), "graded_queries": len(queries & set(grades)), "adapters": adapters}
+        return {
+            "queries": len(pools),
+            "graded_queries": len(complete),
+            "partly_graded_queries": len((pools.keys() & grades.keys()) - complete),
+            "adapters": adapters,
+        }
 
 
 def _honesty(answers: list[tuple[Item, B0Answer]]) -> dict[str, Any]:
     def share(answerable: bool, state: str) -> float | None:
-        states = [a.state for item, a in answers if item.row["answerable"] is answerable]
+        # a reply that could not be read says nothing either way: it is counted in `errors` instead
+        states = [
+            a.state for item, a in answers if item.row["answerable"] is answerable and a.state != "ERROR"
+        ]
         return _mean([float(found == state) for found in states])
 
     asked = [a for _, a in answers if a.tokens_in]

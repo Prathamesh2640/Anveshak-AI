@@ -313,3 +313,25 @@ async def test_deleting_a_session_leaves_the_ledger_with_no_link_to_it(db, maint
         assert found is not None and tuple(found) == (None, None)
     finally:
         await maint.execute("DELETE FROM llm_calls WHERE id = $1", row)
+
+
+@pytest.mark.parametrize(
+    "statement, refusal",
+    [
+        (
+            "INSERT INTO provider_calls (provider, endpoint, units) VALUES ('test', '/search', -5)",
+            asyncpg.CheckViolationError,
+        ),
+        (
+            ("INSERT INTO provider_calls (provider, endpoint, created_at) VALUES ('t', '/s', now())"),
+            asyncpg.InsufficientPrivilegeError,
+        ),
+    ],
+)
+async def test_the_application_cannot_lower_what_a_provider_has_cost(statement, refusal):
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(refusal):
+            await connection.execute(statement)
+    finally:
+        await connection.close()

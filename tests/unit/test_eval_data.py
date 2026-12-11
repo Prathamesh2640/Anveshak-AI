@@ -66,8 +66,11 @@ def test_grades_refer_to_queries_that_exist():
     assert all(g["query_id"] in known and g["grade"] in (0, 1, 2, 3) and g["url"] for g in grades)
 
 
-@pytest.mark.parametrize("path", sorted(DATASETS.rglob("*.*")), ids=lambda p: p.name)
-def test_no_dataset_file_holds_anything_private(path):
+PUBLISHED = [*DATASETS.rglob("*.*"), *(DATASETS.parent / "reports").glob("*.*")]
+
+
+@pytest.mark.parametrize("path", sorted(PUBLISHED), ids=lambda p: p.name)
+def test_no_published_eval_file_holds_anything_private(path):
     content = path.read_text(encoding="utf-8")
 
     for what, pattern in PRIVATE.items():
