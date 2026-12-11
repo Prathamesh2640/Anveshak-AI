@@ -22,6 +22,7 @@ Windows with WSL2 (`Ubuntu-24.04` with Docker) and [uv](https://docs.astral.sh/u
 
 ```powershell
 .\scripts\dev.ps1 up
+.\scripts\dev.ps1 migrate
 .\scripts\dev.ps1 check
 uv run uvicorn anveshak.api.main:app
 uv run pytest
