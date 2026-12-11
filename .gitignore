@@ -1,0 +1,24 @@
+# Claude Code tooling, local to this machine
+.claude/
+CLAUDE.md
+.headroom/
+
+# secrets (full ignore list: anveshak-docs/SETUP.md 3.2, merge it in at S0)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# local-only notes
+*.private.md
