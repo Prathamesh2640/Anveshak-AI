@@ -116,10 +116,21 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "description": "A session cookie was sent from outside our web page"
+          },
           "503": {
             "description": "A store cannot be reached"
           }
         },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "summary": "Start an anonymous session",
         "tags": [
           "sessions"

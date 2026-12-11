@@ -62,11 +62,11 @@ class Sessions:
             )
         return Session(sid, token, expires_at)
 
-    async def check(self, token: str) -> Claims | None:
+    async def check(self, token: str, allow_revoked: bool = False) -> Claims | None:
         """The claims of a token that is signed by us, not expired and not revoked."""
         claims = verify(token, self.clock(), self.keys)
-        if claims is None:
-            return None
+        if claims is None or allow_revoked:
+            return claims
         async with _stores():
             if await self.redis.exists(f"deny:{claims.sid}"):
                 return None

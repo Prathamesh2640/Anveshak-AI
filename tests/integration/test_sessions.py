@@ -194,8 +194,9 @@ async def test_delete_removes_the_data_and_refuses_the_token_afterwards(app, cli
     assert await count(maint, sid) == 0
     assert await maint.fetchval("SELECT count(*) FROM runs WHERE principal_id = $1", UUID(sid)) == 0
     assert (await client.get("/whoami", headers={"X-Session-Token": token})).json() == {"sid": None}
+    # deleting is repeatable: it removes nothing more, and the token still opens nothing else
     again = await client.delete("/v1/sessions/me", headers={"X-Session-Token": token})
-    assert again.status_code == 403
+    assert again.status_code == 204
     assert 0 < await app.state.redis_state.ttl(f"deny:{sid}") <= 90 * 24 * 3600
 
 
@@ -262,6 +263,39 @@ async def test_a_delete_that_cannot_be_recorded_keeps_the_data(app, client, main
 
     assert response.status_code == 503
     assert await count(maint, sid) == 1
+
+
+async def test_a_delete_that_failed_half_way_can_be_repeated(app, client, maint):
+    """The revocation is written, then the answer is lost, so the data is kept."""
+    token, sid = await api_session(client)
+    headers = {"X-Session-Token": token}
+    real_set = app.state.redis_state.set
+
+    async def write_then_fail(*args, **kwargs):
+        await real_set(*args, **kwargs)
+        raise RedisError("timeout after the write")
+
+    app.state.redis_state.set = write_then_fail
+    assert (await client.delete("/v1/sessions/me", headers=headers)).status_code == 503
+    assert await count(maint, sid) == 1
+
+    app.state.redis_state.set = real_set
+    retried = await client.delete("/v1/sessions/me", headers=headers)
+
+    assert retried.status_code == 204
+    assert await count(maint, sid) == 0
+
+
+async def test_asking_for_a_session_again_keeps_the_one_the_browser_has(client, maint):
+    sid = await web_session(client)
+    before = await count(maint)
+
+    again = await client.post("/v1/sessions", headers=WEB)
+
+    assert again.status_code == 200
+    assert list(again.json()) == ["expires_at"]
+    assert (await client.get("/whoami")).json()["sid"] == sid
+    assert await count(maint) == before
 
 
 async def test_creating_a_session_without_a_database_is_unavailable_not_a_crash():
