@@ -1,0 +1,6 @@
+# Free-tier limits as MEASURED on the provider dashboards. null means not measured yet: live runs refuse.
+llm:
+  groq: {rpm: null, rpd: null, tpm: null, tpd: null}
+search:
+  tavily: {credits: null, window: null} # window: month or total
+  exa: {credits: null, window: null}

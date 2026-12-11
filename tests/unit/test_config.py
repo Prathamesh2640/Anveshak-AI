@@ -1,0 +1,48 @@
+import subprocess
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from anveshak.core.common.files import load_quotas, load_router
+
+ROOT = Path(__file__).parents[2]
+
+
+def test_provider_keys_are_empty_until_set_and_never_printed(settings):
+    assert settings.groq_api_key.get_secret_value() == ""
+
+    keyed = settings.model_copy(update={"tavily_api_key": type(settings.groq_api_key)("tvly-secret")})
+
+    assert "tvly-secret" not in repr(keyed)
+
+
+def test_the_committed_configs_load():
+    router = load_router(ROOT / "config" / "router.yaml")
+    quotas = load_quotas(ROOT / "config" / "quotas.yaml")
+
+    assert router.nodes["summary"].default in router.tiers
+    assert router.tiers[router.nodes["summary"].default].models[0].provider == "groq"
+    assert router.providers["groq"].trains_on_data is False
+    assert set(quotas.search) == {"tavily", "exa"}
+
+
+@pytest.mark.parametrize("load, name", [(load_router, "router.yaml"), (load_quotas, "quotas.yaml")])
+def test_an_unknown_setting_is_refused_rather_than_ignored(tmp_path, load, name):
+    changed = tmp_path / name
+    changed.write_text(
+        (ROOT / "config" / name).read_text(encoding="utf-8") + "\nsurprise: 1\n", encoding="utf-8"
+    )
+
+    with pytest.raises(ValidationError):
+        load(changed)
+
+
+def test_recordings_and_working_files_never_reach_git():
+    paths = ["evals/recordings/x.json", "evals/work/x.jsonl"]
+
+    result = subprocess.run(
+        ["git", "check-ignore", *paths], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+
+    assert result.stdout.split() == paths

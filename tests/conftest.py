@@ -1,4 +1,7 @@
+import asyncio.proactor_events
+import asyncio.selector_events
 import base64
+import socket
 from contextlib import asynccontextmanager
 
 import httpx
@@ -8,6 +11,56 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from anveshak.api.app import create_app
 from anveshak.core.common.config import Settings
+
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+class NetworkBlocked(RuntimeError):
+    """A test tried to reach something other than this machine."""
+
+
+def _check(host: object) -> None:
+    name = host.decode() if isinstance(host, bytes) else host
+    if name is not None and name not in LOOPBACK:
+        raise NetworkBlocked(f"tests must not use the network: {name}")
+
+
+def _guarded(real):
+    def connect(sock, address):
+        if sock.family in (socket.AF_INET, socket.AF_INET6):
+            _check(address[0])
+        return real(sock, address)
+
+    return connect
+
+
+def _guarded_async(real):
+    async def sock_connect(loop, sock, address):
+        _check(address[0])
+        return await real(loop, sock, address)
+
+    return sock_connect
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """No test spends quota or depends on a provider: every route off this machine is closed."""
+    getaddrinfo = socket.getaddrinfo
+
+    def guarded_getaddrinfo(host, *args, **kwargs):
+        _check(host)
+        return getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", guarded_getaddrinfo)
+
+    for method in ("connect", "connect_ex"):
+        monkeypatch.setattr(socket.socket, method, _guarded(getattr(socket.socket, method)))
+    # asyncio connects without going through socket.connect, on Windows and on Linux
+    for loop in (
+        asyncio.proactor_events.BaseProactorEventLoop,
+        asyncio.selector_events.BaseSelectorEventLoop,
+    ):
+        monkeypatch.setattr(loop, "sock_connect", _guarded_async(loop.sock_connect))
 
 
 @pytest.fixture
