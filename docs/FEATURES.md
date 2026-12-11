@@ -50,5 +50,6 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 
 ## Providers
 
-- Web search through Tavily and Exa: keys sent in headers only, ten second timeout, unusable links dropped, every
-  request counted in a ledger that holds no query text.
+- Web search through Tavily and Exa, and a language model gateway (Groq).
+- Keys travel in headers only, every call has a timeout, and unusable links are dropped.
+- Every request is counted in a ledger that holds no query text.
