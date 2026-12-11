@@ -1,0 +1,6 @@
+{
+ "id": "x",
+ "model": "test-model",
+ "choices": [{"index": 0, "message": {"role": "assistant", "content": "{\"answered\": true}"}, "finish_reason": "stop"}],
+ "usage": {"prompt_tokens": 120, "completion_tokens": 15, "total_tokens": 135}
+}
