@@ -1,12 +1,7 @@
 """Row-level security and role rights. Needs the development services: .\\scripts\\dev.ps1 up"""
 
-import subprocess
-import sys
-from pathlib import Path
-
 import asyncpg
 import pytest
-from dotenv import dotenv_values
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
@@ -14,38 +9,9 @@ from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.ids import uuid7
 
-ROOT = Path(__file__).parents[2]
-ENV = {k: v or "" for k, v in dotenv_values(ROOT / ".env").items()}
+from .conftest import connect, migrate
+
 OWNED = ("runs", "feedback", "session_memory", "usage_daily")
-
-
-def migrate() -> subprocess.CompletedProcess[str]:
-    command = [sys.executable, "-m", "alembic", "upgrade", "head"]
-    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
-
-
-async def connect(role: str) -> asyncpg.Connection:
-    return await asyncpg.connect(
-        host=ENV["DB_HOST"],
-        port=int(ENV["DB_PORT"]),
-        database=ENV["DB_NAME"],
-        user=role,
-        password=ENV[f"{role.upper()}_PASSWORD"],
-        timeout=5,
-    )
-
-
-@pytest.fixture(scope="module", autouse=True)
-def schema():
-    result = migrate()
-    assert result.returncode == 0, result.stderr
-
-
-@pytest.fixture
-async def maint():
-    connection = await connect("anv_maint")  # BYPASSRLS: seeds and inspects every row
-    yield connection
-    await connection.close()
 
 
 @pytest.fixture

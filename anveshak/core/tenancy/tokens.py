@@ -1,11 +1,13 @@
 """Signed session tokens. Pure functions: the clock is an argument and nothing is read or written."""
 
+import base64
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 LIFETIME = timedelta(days=30)  # slides forward on use
@@ -26,6 +28,20 @@ class Claims:
     sid: UUID
     iat: datetime
     exp: datetime
+
+
+def load_keys(private_b64: str, kid: str, previous_public_b64: str = "", previous_kid: str = "") -> Keys:
+    """Keys from base64 PEM text. Fails at start-up rather than on the first request."""
+    private = serialization.load_pem_private_key(base64.b64decode(private_b64), password=None)
+    if not isinstance(private, Ed25519PrivateKey):
+        raise TypeError("the session signing key must be an Ed25519 key")
+    public = {kid: private.public_key()}
+    if previous_public_b64 and previous_kid:
+        previous = serialization.load_pem_public_key(base64.b64decode(previous_public_b64))
+        if not isinstance(previous, Ed25519PublicKey):
+            raise TypeError("the previous session key must be an Ed25519 key")
+        public[previous_kid] = previous
+    return Keys(kid, private, public)
 
 
 def issue(sid: UUID, now: datetime, born: datetime, keys: Keys) -> tuple[str, datetime]:

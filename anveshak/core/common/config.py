@@ -19,3 +19,9 @@ class Settings(BaseSettings):
     redis_cache_host: str = "127.0.0.1"
     redis_cache_port: int = 6380
     redis_password: SecretStr = SecretStr("")
+
+    public_base_url: str = "http://localhost:8000"  # the only origin a browser may change state from
+    jwt_private_key_b64: SecretStr
+    jwt_kid: str
+    jwt_public_key_previous_b64: str = ""  # set both while rotating the signing key
+    jwt_kid_previous: str = ""

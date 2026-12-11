@@ -25,6 +25,15 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - `GET /metrics` exposes Prometheus request timings by route.
 - OpenAPI documentation at `/docs`.
 
+## Anonymous sessions
+
+- `POST /v1/sessions`: a browser receives an HttpOnly, Secure cookie; other clients receive a token to send as
+  `X-Session-Token`. No account, no personal data.
+- Signed tokens (EdDSA) that slide thirty days forward, never past ninety days, with signing key rotation.
+- `DELETE /v1/sessions/me` removes the session and everything it owns, and its token is refused from then on.
+- Changes made with the cookie are accepted only from the web app's own origin.
+- If the stores cannot be reached, requests are refused, never passed unchecked.
+
 ## Request safety and logging
 
 - One error shape for every failure, with a request id.
