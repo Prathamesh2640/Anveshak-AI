@@ -10,13 +10,15 @@ QUOTE_MAX_WORDS = 25
 QUOTE_MIN_WORDS = 4  # fewer words are in almost any text and support nothing
 _ARTICLES = frozenset({"a", "an", "the"})  # the only words that may differ between a quote and its source
 
-_LINKS = re.compile(r"!\[[^\]]*\]\([^)]*\)|\[([^\]]*)\]\([^)]*\)")
+# every repeat is bounded or cannot cross its own opening, so no input makes these take quadratic time
+_LINKS = re.compile(r"!\[[^\[\]]{0,500}\]\([^)]{0,2000}\)|\[([^\[\]]{0,500})\]\([^)]{0,2000}\)")
 _TAGS = re.compile(r"<[^<>]*>")
 _URLS = re.compile(
-    r"(?:[a-z][a-z0-9+.-]*://|www\.)\S*"
+    r"(?:[a-z][a-z0-9+.-]{0,30}://|www\.)\S*"
     r"|\b(?:javascript|data|mailto|vbscript|file|tel):(?=\S)\S*"
     r"|(?<![\w:/])//[\w-]+\.\S*"  # protocol-relative
-    r"|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/\S*",  # a bare domain with a path
+    # a bare domain with a path; "Node.js/Express" and "ASP.NET/C#" are names, not addresses
+    r"|(?<![\w.-])[\w-]+(?:\.[\w-]+)*\.(?!(?-i:js|JS|ts|TS|NET)/)[a-z]{2,}/\S*",
     re.IGNORECASE,
 )
 _LEFTOVERS = re.compile(r"://|\]\(|[<>]")
@@ -48,9 +50,9 @@ def clean_text(text: str, max_words: int | None = None) -> str:
 
 
 def _words(text: str) -> list[str]:
-    folded = unicodedata.normalize("NFKC", text).casefold()
+    folded = unicodedata.normalize("NFKC", text.replace("\ufe0f", "")).casefold()
     folded = re.sub(r"n['\u2019]t\b", " not", folded)  # "isn't" must not read as "is"
-    folded = re.sub(r"(?<!\w)-(?=\d)", " minus ", folded)  # "-5" must not read as "5"
+    folded = re.sub(r"(?<!\w)[-\u2013\u2212](?=\d)", " minus ", folded)  # "-5" must not read as "5"
     spaced = "".join(" " if unicodedata.category(c).startswith("P") else c for c in folded)
     return [word for word in spaced.split() if word not in _ARTICLES]
 
@@ -66,7 +68,9 @@ def quote_found(quote: str, chunk: str) -> bool:
 
 def _kept(text: str) -> bool:
     """Whether cleaning would change nothing but spacing: otherwise it held a link, markup or hidden text."""
-    return bool(text.strip()) and clean_text(text) == " ".join(unicodedata.normalize("NFKC", text).split())
+    # the emoji selector is the one hidden character an honest sentence carries
+    shown = unicodedata.normalize("NFKC", text.replace("\ufe0f", ""))
+    return bool(text.strip()) and clean_text(text) == " ".join(shown.split())
 
 
 def verified(bullets: list[Bullet], chunks: dict[str, str]) -> list[Bullet]:
@@ -76,6 +80,7 @@ def verified(bullets: list[Bullet], chunks: dict[str, str]) -> list[Bullet]:
         if bullet.chunk_id in chunks
         and _kept(bullet.text)
         and _kept(bullet.quote)
-        and QUOTE_MIN_WORDS <= len(bullet.quote.split()) <= QUOTE_MAX_WORDS
+        and len(bullet.quote.split()) <= QUOTE_MAX_WORDS
+        and len(_words(bullet.quote)) >= QUOTE_MIN_WORDS  # articles do not count
         and quote_found(bullet.quote, chunks[bullet.chunk_id])
     ]
