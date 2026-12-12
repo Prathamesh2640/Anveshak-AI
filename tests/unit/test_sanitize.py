@@ -172,3 +172,9 @@ def test_control_characters_between_marks_do_not_get_round_the_cap():
 @pytest.mark.parametrize("html", ["<p>a &#{}; b</p>", '<p title="&#{};">a b</p>', "<p>a &#x{}; b</p>"])
 def test_an_overlong_character_number_does_not_stop_the_reading(html):
     assert extract(html.format("9" * 5000)).text.startswith("a")
+
+
+@pytest.mark.parametrize("zeros", ["0" * 8, "0" * 5000])
+def test_a_character_number_padded_with_zeros_is_read_as_a_browser_reads_it(zeros):
+    assert extract(f"<p>&#{zeros}65;&#x{zeros}42;</p>").text == "AB"
+    assert "SECRET" not in extract(f'<p style="display&#{zeros}58;none">SECRET</p>').text
