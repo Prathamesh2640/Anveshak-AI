@@ -6,6 +6,7 @@ while the certificate is still verified against the name: a second, different DN
 
 import asyncio
 import codecs
+import hashlib
 import ipaddress
 import socket
 import ssl
@@ -14,9 +15,12 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 from urllib.parse import urljoin
+from urllib.robotparser import RobotFileParser
 
 import httpcore
 import httpx
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 Reason = Literal[
     "scheme", "port", "host", "address", "redirects", "too_large", "type", "status", "timeout", "robots"
@@ -37,6 +41,10 @@ PAGE_TYPES = frozenset(
 MAX_BYTES = 2_000_000
 MAX_URL = 2048
 _REDIRECTS = 3
+_ROBOTS_BYTES = 500_000
+_ROBOTS_TTL_S = 86_400
+_FAILED_ROBOTS_TTL_S = 3_600  # a site that is briefly broken is asked again soon
+_SLOT_WAIT_S = 5.0
 _GLOBAL_V6 = ipaddress.IPv6Network("2000::/3")
 
 
@@ -221,3 +229,74 @@ class Fetcher:
             if received > max_bytes or len(body) > max_bytes:
                 raise FetchRefused("too_large")
         return bytes(body)
+
+
+class Polite:
+    """Every page goes through here: the site's robots.txt first, then its one-second slot.
+
+    Both are asked for every address dialled, so a redirect cannot lead past either.
+    """
+
+    def __init__(
+        self,
+        fetcher: Fetcher,
+        cache: Redis | None,
+        state: Redis,
+        agent: str = "AnveshakBot",
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self.fetcher, self.cache, self.state = fetcher, cache, state
+        self.agent, self.sleep = agent, sleep
+
+    async def get(self, url: str, **kwargs: Any) -> Page:
+        return await self.fetcher.get(url, before=self._allow, **kwargs)
+
+    async def _allow(self, url: str) -> None:
+        parsed = httpx.URL(url)
+        rules = RobotFileParser()
+        rules.parse((await self._robots(f"{parsed.scheme}://{parsed.netloc.decode('ascii')}")).splitlines())
+        if not rules.can_fetch(self.agent, url):
+            raise FetchRefused("robots")
+        await self._slot(url)
+
+    async def _robots(self, origin: str) -> str:
+        key = "robots:" + hashlib.sha256(origin.encode()).hexdigest()
+        if self.cache is not None:
+            try:
+                if (kept := await self.cache.get(key)) is not None:
+                    return str(kept)
+            except RedisError:
+                pass  # read it again
+        ttl = _ROBOTS_TTL_S
+        await self._slot(origin)  # outside the try: a pace we cannot keep is not the site saying no
+        try:
+            page = await self.fetcher.get(
+                f"{origin}/robots.txt",
+                accept=frozenset({"text/plain"}),
+                max_bytes=_ROBOTS_BYTES,
+            )
+            text = page.text
+        except FetchRefused as refusal:
+            if refusal.status in (404, 410):  # no file: nothing is forbidden
+                text = ""
+            else:  # refused, broken or unreadable: assume the site says no
+                text, ttl = "User-agent: *\nDisallow: /", _FAILED_ROBOTS_TTL_S
+        if self.cache is not None:
+            try:
+                await self.cache.set(key, text, ex=ttl)
+            except RedisError:
+                pass
+        return text
+
+    async def _slot(self, url: str) -> None:
+        key = f"polite:{httpx.URL(url).host}"
+        waited = 0.0
+        try:
+            while not await self.state.set(key, 1, nx=True, px=1000):
+                if waited >= _SLOT_WAIT_S:
+                    raise FetchRefused("timeout")
+                left = max(await self.state.pttl(key), 0) / 1000 + 0.01
+                await self.sleep(left)
+                waited += left
+        except RedisError as error:  # without the store the pace cannot be kept, so nothing is fetched
+            raise FetchRefused("timeout") from error
