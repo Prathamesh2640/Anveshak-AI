@@ -1,7 +1,7 @@
 import re
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from anveshak.core.guard.scrub import scrub
@@ -44,6 +44,7 @@ PIECES = st.sampled_from(["9876543210", "+91", " ", "-", "a@b.co", "word", "12",
 
 
 @given(st.lists(PIECES).map("".join))
+@example("@9876543210word@word")  # a handle that shows only once the number beside it is gone
 def test_no_address_or_mobile_number_is_left_and_scrubbing_twice_changes_nothing(text):
     cleaned = scrub(text)
 

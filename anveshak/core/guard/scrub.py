@@ -27,8 +27,14 @@ def _number(match: re.Match[str]) -> str:
     return "[phone]" if _MOBILE.search(digits) else match[0]
 
 
-def scrub(text: str) -> str:
-    text = plain(text)  # full-width signs and invisible characters must not hide an identifier
+def _once(text: str) -> str:
     text = _HANDLE.sub("[id]", _EMAIL.sub("[email]", text))
     text = _SPLIT_MOBILE.sub("[phone]", _PAN.sub("[id]", text))
     return _DIGITS.sub(_number, text)
+
+
+def scrub(text: str) -> str:
+    text = plain(text)  # full-width signs and invisible characters must not hide an identifier
+    while (cleaned := _once(text)) != text:  # taking one identifier out can uncover the next
+        text = cleaned
+    return text
