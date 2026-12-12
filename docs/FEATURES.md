@@ -91,3 +91,5 @@ Building blocks for search. No endpoint uses them yet.
 - E-mail addresses, phone numbers and id numbers can be removed from a request before it goes anywhere.
 - From a page, only the text a reader can see is kept: hidden elements and invisible characters are removed.
 - RSS, Atom, YouTube and podcast feeds are read, refusing XML entities, and text is cut into overlapping pieces.
+- One fetcher for every page: public http and https addresses only, the checked address is the one dialled,
+  every redirect is checked again, and size, type and time are capped.
