@@ -2,9 +2,9 @@
 tiers:
   T1:
     models:
-      - {provider: groq, id: "<pinned-small>"} # pinned once the key can list the available models
+      - {provider: groq, id: "openai/gpt-oss-20b"} # lightest chat model this key lists (2026-12-13)
     max_out_tokens: 800
 nodes:
-  summary: {default: T1, temperature: 0.2, json: true, timeout_ms: 6000}
+  summary: {default: T1, temperature: 0.2, json: true, timeout_ms: 6000, reasoning_effort: low}
 providers:
   groq: {trains_on_data: false}

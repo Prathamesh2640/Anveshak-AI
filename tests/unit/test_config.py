@@ -26,6 +26,10 @@ def test_the_committed_configs_load():
     assert router.tiers[router.nodes["summary"].default].models[0].provider == "groq"
     assert router.providers["groq"].trains_on_data is False
     assert set(quotas.search) == {"tavily", "exa"}
+    for tier in router.tiers.values():  # a live run refuses an unpinned model or an unmeasured quota
+        assert not any(model.id.startswith("<") for model in tier.models)
+    assert all(quotas.llm["groq"].model_dump().values())
+    assert all(quota.credits and quota.window for quota in quotas.search.values())
 
 
 @pytest.mark.parametrize("load, name", [(load_router, "router.yaml"), (load_quotas, "quotas.yaml")])
