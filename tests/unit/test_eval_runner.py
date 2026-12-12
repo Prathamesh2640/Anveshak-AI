@@ -194,7 +194,7 @@ async def test_a_second_live_run_plans_only_what_is_missing_and_ledgers_only_tha
 @pytest.mark.parametrize(
     "changes, reason",
     [
-        ({"quotas": load_quotas(ROOT / "config" / "quotas.yaml")}, "not measured"),
+        ({"quotas": quotas(credits=None)}, "not measured"),
         ({"router": router("<pinned-small>")}, "pinned"),
         ({"tpd": None}, "not measured"),
         ({"settings": "no keys"}, "key"),

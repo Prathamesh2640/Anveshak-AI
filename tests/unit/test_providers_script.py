@@ -44,12 +44,12 @@ class Providers:
         return httpx.Response(200, json={"results": []})
 
 
-async def run(settings, providers: Providers, keys=FAKE, answer="yes"):
+async def run(settings, providers: Providers, keys=FAKE, answer="yes", router=ROUTER):
     said: list[str] = []
     ledger = MemoryLedger()
     async with httpx.AsyncClient(transport=httpx.MockTransport(providers)) as client:
         code = await check(
-            settings.model_copy(update=keys), ROUTER, client, ledger, lambda _: answer, said.append
+            settings.model_copy(update=keys), router, client, ledger, lambda _: answer, said.append
         )
     return code, "\n".join(said), ledger
 
@@ -86,8 +86,11 @@ async def test_an_empty_completion_still_proves_the_key_works(settings):
 
 async def test_no_completion_is_tried_on_a_model_nobody_chose(settings):
     providers = Providers(models=["whisper-large-v3"])
+    tier = ROUTER.tiers["T1"]
+    blank = tier.models[0].model_copy(update={"id": "<pinned-small>"})
+    unpinned = ROUTER.model_copy(update={"tiers": {"T1": tier.model_copy(update={"models": [blank]})}})
 
-    code, output, ledger = await run(settings, providers)
+    code, output, ledger = await run(settings, providers, router=unpinned)
 
     assert code == 0 and "groq: ok" in output and "not tried" in output
     assert ledger.llm_calls == []

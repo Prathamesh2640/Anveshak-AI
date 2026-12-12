@@ -1,6 +1,8 @@
-# Free-tier limits as MEASURED on the provider dashboards. null means not measured yet: live runs refuse.
+# Free-tier limits, as of 2026-12-13. Change a number here and nothing else. null means unknown: live runs refuse.
 llm:
-  groq: {rpm: null, rpd: null, tpm: null, tpd: null}
+  # rpd and tpm read from the response headers; rpm and tpd from console.groq.com/docs/rate-limits. Per model.
+  groq: {rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000}
 search:
-  tavily: {credits: null, window: null} # window: month or total
-  exa: {credits: null, window: null}
+  # credits count searches, from the providers' published free tiers; compare with each dashboard monthly.
+  tavily: {credits: 1000, window: month} # basic depth costs 1 credit
+  exa: {credits: 1400, window: month} # $10 a month at $7 per 1000 searches
