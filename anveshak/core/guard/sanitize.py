@@ -15,7 +15,8 @@ _INVISIBLE = re.compile(
 )
 _MAX_MARKS = 30  # a longer run of combining marks is an attack: normalising it takes quadratic time
 _MAX_TITLE, _MAX_DESCRIPTION, _MAX_HEADING = 300, 1000, 200
-_LONG_NUMBER = re.compile(r"&#[xX]?[0-9a-fA-F]{8,};?")
+# a numbered character reference, its leading zeros apart: the parser cannot read thousands of digits
+_NUMBERED = re.compile(r"&#(?:([xX])0*([0-9a-fA-F]+)|0*([0-9]+))(;?)")
 _VOID = frozenset(
     ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]
 )
@@ -192,8 +193,14 @@ def _line(text: str, limit: int) -> str:
     return " ".join(plain(text[: limit * 2]).split())[:limit]
 
 
+def _short_number(match: re.Match[str]) -> str:
+    """The same reference without its padding, or U+FFFD when no character has so large a number."""
+    mark, digits = (match[1], match[2]) if match[1] else ("", match[3])
+    return f"&#{mark}{digits}{match[4]}" if len(digits) <= 7 else "\ufffd"
+
+
 def extract(html: str) -> Extracted:
-    html = _LONG_NUMBER.sub("\ufffd", html)  # no such character exists, and the parser cannot read it
+    html = _NUMBERED.sub(_short_number, html)
     reader = _Reader()
     reader.feed(html)
     reader.close()
