@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Invented blog</title>
+<item><title>Indexes explained</title><link>https://blog.example/indexes</link>
+<description>&lt;p&gt;Why an index helps.&lt;/p&gt;&lt;script&gt;SECRET&lt;/script&gt;</description>
+<pubDate>Mon, 02 Mar 2026 10:00:00 +0530</pubDate></item>
+<item><title>Bad link</title><link>javascript:alert(1)</link></item>
+<item><title>Relative</title><link>/relative</link></item>
+</channel></rss>
