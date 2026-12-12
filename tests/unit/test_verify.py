@@ -1,3 +1,4 @@
+import time
 import unicodedata
 
 import pytest
@@ -155,3 +156,39 @@ def test_nothing_that_hides_or_leads_elsewhere_reaches_a_person(text):
 )
 def test_ordinary_writing_keeps_its_bullet(text):
     assert verified([bullet(text=text)], {"c1": CHUNK}) == [bullet(text=text)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Covers Node.js/Express from the basics",
+        "Teaches ASP.NET/C# to complete beginners",
+        "Warns \u26a0\ufe0f that the course is out of date",
+    ],
+)
+def test_a_tech_name_or_an_emoji_does_not_drop_an_honest_bullet(text):
+    assert verified([Bullet(text, "c1", text)], {"c1": text}) == [Bullet(text, "c1", text)]
+
+
+def test_an_emoji_in_a_quote_is_found_in_evidence_that_lost_its_selector():
+    assert quote_found("Warns \u26a0\ufe0f that it is old", "Warns \u26a0 that it is old")
+
+
+@pytest.mark.parametrize("line", ["a-" * 10_000, "[" * 20_000, "[](" * 6_000])
+def test_a_hostile_line_from_the_model_is_cleaned_quickly(line):
+    started = time.perf_counter()
+
+    clean_text(line)
+
+    assert time.perf_counter() - started < 1
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2013", "\u2212"])
+def test_a_negative_number_is_not_read_as_a_positive_one(dash):
+    assert not quote_found("sales grew 5% that year", f"sales grew {dash}5% that year")
+
+
+def test_articles_do_not_count_towards_the_shortest_quote():
+    chunk = "a an the sky is blue today"
+
+    assert verified([Bullet("Blue", "c1", "a an the sky")], {"c1": chunk}) == []
