@@ -15,12 +15,14 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 from urllib.parse import urljoin
-from urllib.robotparser import RobotFileParser
 
 import httpcore
 import httpx
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+
+from anveshak.core.guard import robots
+from anveshak.core.retrieval.search import MAX_URL
 
 Reason = Literal[
     "scheme", "port", "host", "address", "redirects", "too_large", "type", "status", "timeout", "robots"
@@ -39,12 +41,17 @@ PAGE_TYPES = frozenset(
     }
 )
 MAX_BYTES = 2_000_000
-MAX_URL = 2048
 _REDIRECTS = 3
 _ROBOTS_BYTES = 500_000
 _ROBOTS_TTL_S = 86_400
 _FAILED_ROBOTS_TTL_S = 3_600  # a site that is briefly broken is asked again soon
 _SLOT_WAIT_S = 5.0
+_ROBOTS_WAIT_S = 3.0  # shorter than a whole fetch, so a stalling file is remembered as a no
+# decoding takes linear time for these; some others (punycode) take quadratic time, on the event loop
+_CHARSETS = frozenset(
+    ["utf-8", "utf-16", "utf-16-le", "utf-16-be", "ascii", "cp932", "shift_jis", "euc_jp", "gbk", "gb2312"]
+    + ["gb18030", "big5", "euc_kr", "koi8-r", "tis-620", "cp874"]
+)
 _GLOBAL_V6 = ipaddress.IPv6Network("2000::/3")
 
 
@@ -114,7 +121,7 @@ def _target(url: str) -> httpx.URL:
         raise FetchRefused("host") from error
     if parsed.scheme not in ("http", "https"):
         raise FetchRefused("scheme")
-    if not parsed.host or parsed.userinfo:
+    if not parsed.host or ".." in parsed.host or parsed.userinfo:
         raise FetchRefused("host")
     if parsed.port not in (None, 80, 443):
         raise FetchRefused("port")
@@ -128,7 +135,8 @@ def _decode(body: bytes, header: str) -> str:
         if name.lower() == "charset" and value:
             charset = value.strip("\"' ")
     try:
-        if not codecs.lookup(charset)._is_text_encoding:  # rot13 and base64 are not ways to read a page
+        known = codecs.lookup(charset).name
+        if not (known in _CHARSETS or known.startswith(("iso8859", "cp125"))):
             charset = "utf-8"
         return body.decode(charset, "replace")
     except (LookupError, ValueError):
@@ -172,13 +180,15 @@ class Fetcher:
             raise FetchRefused("timeout") from error
         except (httpcore.NetworkError, httpcore.ProtocolError, OSError) as error:
             raise FetchRefused("host") from error
+        except (ValueError, httpx.InvalidURL) as error:  # a name or a Location nothing can parse
+            raise FetchRefused("host") from error
 
     async def _hop(
         self, target: httpx.URL, url: str, accept: frozenset[str], max_bytes: int
     ) -> tuple[Page | None, str]:
         port = target.port or (443 if target.scheme == "https" else 80)
-        try:
-            addresses = await self.resolve(target.host, port)
+        try:  # the same spelling that is sent: the system would turn a Unicode name into another one
+            addresses = await self.resolve(target.raw_host.decode("ascii"), port)
         except OSError as error:
             raise FetchRefused("host") from error
         if not addresses or not all(public_address(address) for address in addresses):
@@ -253,9 +263,9 @@ class Polite:
 
     async def _allow(self, url: str) -> None:
         parsed = httpx.URL(url)
-        rules = RobotFileParser()
-        rules.parse((await self._robots(f"{parsed.scheme}://{parsed.netloc.decode('ascii')}")).splitlines())
-        if not rules.can_fetch(self.agent, url):
+        netloc = parsed.netloc.decode("ascii").replace(".:", ":").rstrip(".")
+        rules = await self._robots(f"{parsed.scheme}://{netloc}")
+        if not robots.allowed(rules, self.agent, parsed.raw_path.decode("ascii")):
             raise FetchRefused("robots")
         await self._slot(url)
 
@@ -269,13 +279,24 @@ class Polite:
                 pass  # read it again
         ttl = _ROBOTS_TTL_S
         await self._slot(origin)  # outside the try: a pace we cannot keep is not the site saying no
+        hops: list[str] = []
+
+        async def paced(url: str) -> None:  # the first hop's slot is taken above; a redirect takes its own
+            if hops:
+                await self._slot(url)
+            hops.append(url)
+
         try:
-            page = await self.fetcher.get(
-                f"{origin}/robots.txt",
-                accept=frozenset({"text/plain"}),
-                max_bytes=_ROBOTS_BYTES,
-            )
+            async with asyncio.timeout(_ROBOTS_WAIT_S):
+                page = await self.fetcher.get(
+                    f"{origin}/robots.txt",
+                    accept=frozenset({"text/plain"}),
+                    max_bytes=_ROBOTS_BYTES,
+                    before=paced,
+                )
             text = page.text
+        except TimeoutError:
+            text, ttl = "User-agent: *\nDisallow: /", _FAILED_ROBOTS_TTL_S
         except FetchRefused as refusal:
             if refusal.status in (404, 410):  # no file: nothing is forbidden
                 text = ""
@@ -289,7 +310,7 @@ class Polite:
         return text
 
     async def _slot(self, url: str) -> None:
-        key = f"polite:{httpx.URL(url).host}"
+        key = f"polite:{httpx.URL(url).host.rstrip('.')}"
         waited = 0.0
         try:
             while not await self.state.set(key, 1, nx=True, px=1000):

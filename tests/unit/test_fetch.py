@@ -1,5 +1,7 @@
 import asyncio
 import gzip
+import time
+import zlib
 
 import httpcore
 import pytest
@@ -178,3 +180,55 @@ async def test_each_hop_is_offered_to_the_caller_before_it_is_dialled():
     await fetcher(net).get("http://a.example/", before=before)
 
     assert seen == [("http://a.example/", 0), ("http://b.example/", 1)]
+
+
+async def test_a_charset_that_is_slow_to_decode_is_not_used():
+    body = b"a" * 150_000 + b"-" + b"b" * 150_000
+    started = time.perf_counter()
+
+    page = await fetcher(Net(reply(body, kind="text/html; charset=punycode"))).get("http://a.example/")
+
+    assert time.perf_counter() - started < 1 and len(page.text) == len(body)
+
+
+@pytest.mark.parametrize(
+    "target", ["http://[x", "//[", "http://xn--/", "http://xn--a.com/", "http://a..example/"]
+)
+async def test_a_hostile_redirect_is_a_refusal_not_a_crash(target):
+    with pytest.raises(FetchRefused):
+        await fetcher(Net(reply(status=302, location=target))).get("http://a.example/")
+
+
+async def test_a_name_that_cannot_be_resolved_is_a_refusal():
+    async def resolve(host, port):
+        raise UnicodeError("label too long")
+
+    assert await refused("http://a.example/", Net(), resolve) == "host"
+
+
+async def test_the_name_resolved_is_the_name_sent():
+    net, resolve = Net(reply()), resolver()
+
+    await fetcher(net, resolve).get("http://faß.example/")
+
+    assert resolve.asked == ["xn--fa-hia.example"]
+
+
+async def test_a_bomb_is_never_unpacked_past_the_cap(monkeypatch):
+    sizes: list[int] = []
+    real = zlib.decompressobj
+
+    class Watched:
+        def __init__(self, *args):
+            self.inner = real(*args)
+
+        def decompress(self, data, limit=0):
+            out = self.inner.decompress(data, limit)
+            sizes.append(len(out))
+            return out
+
+    monkeypatch.setattr("anveshak.core.guard.fetch.zlib.decompressobj", Watched)
+    bomb = reply(gzip.compress(b"0" * 10_000_000), content_encoding="gzip")
+
+    assert await refused("http://a.example/", Net(bomb)) == "too_large"
+    assert max(sizes) <= 2_000_001

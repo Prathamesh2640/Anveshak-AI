@@ -120,3 +120,56 @@ async def test_every_key_it_writes_expires(stores):
     (key,) = set(await cache.keys("robots:*")) - before
     assert 0 < await cache.ttl(key) <= 86_400
     assert 0 < await state.pttl(f"polite:{site.removeprefix('https://')}") <= 1000
+
+
+@pytest.mark.parametrize(
+    "robots, path, allowed",
+    [
+        ("\ufeffUser-agent: *\nDisallow: /\n", "/a", False),
+        ("User-agent: *\nAllow: /\nDisallow: /private\n", "/private/x", False),
+        ("User-agent: *\nDisallow: /a\nAllow: /a/open\n", "/a/open/x", True),
+        ("User-agent: *\nDisallow: /*.php$\n", "/x/y.php", False),
+        ("User-agent: *\nDisallow: /*.php$\n", "/x/y.php5", True),
+        ("User-agent: *\nDisallow: /*/draft*\n", "/b/drafts", False),
+        ("User-agent: AnveshakBot\nDisallow:\n\nUser-agent: *\nDisallow: /\n", "/a", True),
+        ("User-agent: *\nUser-agent: other\nDisallow: /a # note\n", "/a", False),
+        ("User-agent: *\nDisallow: /a\n", "/b?x=/a", True),
+    ],
+)
+async def test_the_rules_of_a_robots_file_are_read_as_sites_write_them(stores, robots, path, allowed):
+    web, url = Web(robots=robots), f"{host()}{path}"
+
+    if allowed:
+        assert (await Polite(web, *stores).get(url)).text == "page"
+    else:
+        with pytest.raises(FetchRefused, match="robots"):
+            await Polite(web, *stores).get(url)
+
+
+async def test_a_redirected_robots_file_keeps_the_pace_of_where_it_goes(stores):
+    other, held = host(), []
+    cache, state = stores
+
+    class Moved(Web):
+        async def get(self, url, *, before=None, **kwargs):
+            if url.endswith("/robots.txt") and not url.startswith(other):
+                await before(url)
+                await before(f"{other}/robots.txt")
+                held.append(await state.exists(f"polite:{other.removeprefix('https://')}"))
+                return Page(f"{other}/robots.txt", "text/plain", "")
+            return await super().get(url, before=before, **kwargs)
+
+    await Polite(Moved(), cache, state).get(f"{host()}/a")
+
+    assert held == [1]
+
+
+async def test_a_name_with_a_trailing_dot_shares_the_pace(stores):
+    web, site = Web(), host()
+    polite = Polite(web, *stores)
+
+    await polite.get(f"{site}/a")
+    await polite.get(f"{site}./b")
+
+    moments = [moment for _, moment in web.asked]
+    assert moments[-1] - moments[1] >= 0.9
