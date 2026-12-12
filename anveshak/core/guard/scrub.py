@@ -9,10 +9,15 @@ _HANDLE = re.compile(r"(?<![\w@])[\w.-]{2,}@[A-Za-z]{2,}(?![A-Za-z])")  # a paym
 _PAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{5}\d{4}[A-Z](?![A-Za-z0-9])", re.IGNORECASE)
 # ten or more digits, however they are spaced, dotted, dashed or bracketed
 _DIGITS = re.compile(r"(?<!\d)\+?\(?\d(?:[\s.\-\u2013\u2014()]{0,3}\d){9,}(?!\d)")
+_SPLIT_MOBILE = re.compile(r"(?<!\d)[6-9]\d{4}[/_]\d{5}(?!\d)")
+# "500000 - 800000" is a salary range in a search, not an account number
+_RANGE = re.compile(r"\d{2,}000\s*[-\u2013\u2014]\s*\d{2,}000")
 _MOBILE = re.compile(r"(?:91|0)?[6-9]\d{9}")
 
 
 def _number(match: re.Match[str]) -> str:
+    if _RANGE.fullmatch(match[0]):
+        return match[0]
     digits = "".join(str(int(char)) for char in match[0] if char.isdigit())  # int reads Devanagari digits too
     if _MOBILE.fullmatch(digits):
         return "[phone]"
@@ -25,4 +30,5 @@ def _number(match: re.Match[str]) -> str:
 def scrub(text: str) -> str:
     text = plain(text)  # full-width signs and invisible characters must not hide an identifier
     text = _HANDLE.sub("[id]", _EMAIL.sub("[email]", text))
-    return _DIGITS.sub(_number, _PAN.sub("[id]", text))
+    text = _SPLIT_MOBILE.sub("[phone]", _PAN.sub("[id]", text))
+    return _DIGITS.sub(_number, text)
