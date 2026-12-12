@@ -29,6 +29,10 @@ def test_the_committed_configs_load():
     for tier in router.tiers.values():  # a live run refuses an unpinned model or an unmeasured quota
         assert not any(model.id.startswith("<") for model in tier.models)
     assert all(quotas.llm["groq"].model_dump().values())
+    # what a person typed reaches these models, so none may train on it
+    models = [model for node in router.nodes.values() for model in router.tiers[node.default].models]
+    assert set(router.nodes) == {"summary", "scope"}
+    assert not any(router.providers[model.provider].trains_on_data for model in models)
     assert all(quota.credits and quota.window for quota in quotas.search.values())
 
 
