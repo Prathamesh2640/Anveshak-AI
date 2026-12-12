@@ -144,6 +144,8 @@ def test_a_quote_too_short_to_show_anything_supports_nothing(quote):
         "mailto:a@evil.example",
         "see //evil.example/x",
         "see evil.example/login",
+        "see EVIL.NET/login",
+        "Go...evil.example/login",
     ],
 )
 def test_nothing_that_hides_or_leads_elsewhere_reaches_a_person(text):
@@ -163,6 +165,7 @@ def test_ordinary_writing_keeps_its_bullet(text):
     [
         "Covers Node.js/Express from the basics",
         "Teaches ASP.NET/C# to complete beginners",
+        "Moves from VB.NET/ADO.NET/SQL to newer tools",
         "Warns \u26a0\ufe0f that the course is out of date",
     ],
 )

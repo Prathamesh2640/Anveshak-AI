@@ -26,7 +26,17 @@ def test_personal_identifiers_are_replaced(secret, label):
 
 @pytest.mark.parametrize(
     "text",
-    ["SQL 2025", "top 10", "30 min", "python3.12", "DSA in 90 days", "नौकरी के लिए एक्सेल", "error 404 500"],
+    [
+        "SQL 2025",
+        "top 10",
+        "30 min",
+        "python3.12",
+        "DSA in 90 days",
+        "नौकरी के लिए एक्सेल",
+        "error 404 500",
+        "batches 2023 2024 2025",
+        "2019 - 2023 2024",
+    ],
 )
 def test_ordinary_numbers_and_words_are_left_alone(text):
     assert scrub(text) == text
@@ -59,6 +69,8 @@ def test_no_address_or_mobile_number_is_left_and_scrubbing_twice_changes_nothing
         "name＠example.com",
         "ravi.kumar@okhdfcbank",
         "1234.5678.9012",
+        "9876543000 - 10000",
+        "234567890000-234567890000",
     ],
 )
 def test_identifiers_written_another_way_are_still_removed(text):
@@ -72,7 +84,7 @@ def test_identifiers_written_another_way_are_still_removed(text):
     ["jobs paying 500000 - 800000", "fees 100000-250000 a year", "salary 60000 \u2013 80000 rupees"],
 )
 def test_a_salary_range_is_left_alone(text):
-    assert scrub(text) == text.replace("\u2013", "\u2013")
+    assert scrub(text) == text
 
 
 @pytest.mark.parametrize("text", ["98765/43210", "98765_43210"])

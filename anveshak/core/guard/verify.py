@@ -18,7 +18,8 @@ _URLS = re.compile(
     r"|\b(?:javascript|data|mailto|vbscript|file|tel):(?=\S)\S*"
     r"|(?<![\w:/])//[\w-]+\.\S*"  # protocol-relative
     # a bare domain with a path; "Node.js/Express" and "ASP.NET/C#" are names, not addresses
-    r"|(?<![\w.-])[\w-]+(?:\.[\w-]+)*\.(?!(?-i:js|JS|ts|TS|NET)/)[a-z]{2,}/\S*",
+    # it may follow dots ("Go...evil.example") but never starts in the middle of a name
+    r"|(?<![\w-])(?<![\w-]\.)(?!(?-i:ASP|VB|ADO|ML)\.NET/)[\w-]+(?:\.[\w-]+)*\.(?!(?-i:js|JS|ts|TS)/)[a-z]{2,}/\S*",
     re.IGNORECASE,
 )
 _LEFTOVERS = re.compile(r"://|\]\(|[<>]")
