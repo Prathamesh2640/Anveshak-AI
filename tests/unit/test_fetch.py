@@ -232,3 +232,16 @@ async def test_a_bomb_is_never_unpacked_past_the_cap(monkeypatch):
 
     assert await refused("http://a.example/", Net(bomb)) == "too_large"
     assert max(sizes) <= 2_000_001
+
+
+async def test_nothing_is_read_after_the_end_of_a_compressed_page():
+    read: list[bytes] = []
+
+    class Response:
+        async def aiter_stream(self):
+            for part in (gzip.compress(b"ok"), b"junk", b"junk"):
+                read.append(part)
+                yield part
+
+    assert await fetcher(Net())._body(Response(), True, 1000) == b"ok"  # type: ignore[arg-type]
+    assert len(read) == 1
