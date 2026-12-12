@@ -26,6 +26,7 @@ class Node(_Strict):
     temperature: float = Field(ge=0, le=2)
     json_mode: bool = Field(alias="json")
     timeout_ms: int = Field(gt=0)
+    reasoning_effort: Literal["low", "medium", "high"] | None = None  # for reasoning models only
 
 
 class Provider(_Strict):

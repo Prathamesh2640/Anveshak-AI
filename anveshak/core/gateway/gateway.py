@@ -53,6 +53,8 @@ class Gateway:
             "temperature": config.temperature,
             "max_completion_tokens": tier.max_out_tokens,
         }
+        if config.reasoning_effort:
+            body["reasoning_effort"] = config.reasoning_effort
         if config.json_mode:
             body["response_format"] = {"type": "json_object"}
         reply = await post_json(
