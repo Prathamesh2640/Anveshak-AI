@@ -1,3 +1,5 @@
+import time
+
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -66,3 +68,55 @@ def test_plain_text_holds_nothing_invisible_and_cleaning_twice_changes_nothing(t
 
     assert not any(ord(c) in (0x200B, 0xFEFF, 0x202E, 0x2066, 0xE0041, 0) for c in cleaned)
     assert plain(cleaned) == cleaned
+
+
+def test_tabs_and_returns_separate_words():
+    assert plain("col1\tcol2\r\x0bcol3\x0cx") == "col1 col2 col3 x"
+    assert extract("<pre>a\tb</pre>").text == "a b"
+    found = extract("<title>My\nPage</title><h1>A\nhead</h1><p>x")
+    assert (found.title, found.headings) == ("My Page", ["A head"])
+
+
+BROWSER_HIDES = [
+    '<div style="display:none"/>SECRET</div>',
+    "<span hidden />SECRET</span>",
+    "<script/>SECRET</script>",
+    "<template/>SECRET</template>",
+    "<div hidden></body>SECRET</div>",
+    "<div hidden></html>SECRET</div>",
+    '<div style="position:absolute;left:-9999px">SECRET</div>',
+    '<div style="text-indent:-9999px">SECRET</div>',
+    '<div style="opacity:0">SECRET</div>',
+    '<div style="height:0;overflow:hidden">SECRET</div>',
+    '<div style="display:/**/none">SECRET</div>',
+    '<div style="di\\73play:none">SECRET</div>',
+    "<noembed>SECRET</noembed>",
+    "<noframes>SECRET</noframes>",
+    "<object>SECRET</object>",
+    "<video>SECRET</video>",
+    "<canvas>SECRET</canvas>",
+    "<dialog>SECRET</dialog>",
+    "<datalist><option>SECRET</datalist>",
+    '<div style="display:none" style="">SECRET</div>',
+]
+
+
+def test_what_a_browser_would_not_show_is_not_kept():
+    for body in BROWSER_HIDES:
+        assert "SECRET" not in extract(f"<body>{body}<p>seen</p></body>").text, body
+    assert extract('<dialog open>shown</dialog><div style="opacity:0.5">faint</div>').text == "shown\n\nfaint"
+    assert extract("<svg/><p>seen").text == "seen"
+
+
+def test_more_invisible_characters_are_removed():
+    assert plain("a\u061cb\u180ec\u206ad\ufff9e\u034ff\u3164g\uffa0h\U000e0100i") == "abcdefghi"
+
+
+def test_a_hostile_page_cannot_hold_the_server():
+    started = time.perf_counter()
+
+    plain("a" + "̖́" * 200_000)
+    found = extract("<title>" + "t" * 1_000_000 + "</title><h1>" + "h" * 1_000_000 + "</h1>")
+
+    assert time.perf_counter() - started < 3
+    assert len(found.title) <= 300 and len(found.headings[0]) <= 200
