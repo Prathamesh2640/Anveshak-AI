@@ -159,3 +159,16 @@ def test_a_negative_margin_that_is_not_off_screen_hides_nothing(style):
 )
 def test_more_ways_of_hiding_text_are_followed(html):
     assert "SECRET" not in extract(html).text
+
+
+def test_control_characters_between_marks_do_not_get_round_the_cap():
+    started = time.perf_counter()
+
+    once = plain("a" + "\u0301\x7f\u0316\x7f" * 40_000)
+
+    assert time.perf_counter() - started < 1 and len(once) <= 31 and plain(once) == once
+
+
+@pytest.mark.parametrize("html", ["<p>a &#{}; b</p>", '<p title="&#{};">a b</p>', "<p>a &#x{}; b</p>"])
+def test_an_overlong_character_number_does_not_stop_the_reading(html):
+    assert extract(html.format("9" * 5000)).text.startswith("a")

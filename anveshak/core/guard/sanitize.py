@@ -15,6 +15,7 @@ _INVISIBLE = re.compile(
 )
 _MAX_MARKS = 30  # a longer run of combining marks is an attack: normalising it takes quadratic time
 _MAX_TITLE, _MAX_DESCRIPTION, _MAX_HEADING = 300, 1000, 200
+_LONG_NUMBER = re.compile(r"&#[xX]?[0-9a-fA-F]{8,};?")
 _VOID = frozenset(
     ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]
 )
@@ -92,12 +93,12 @@ def _bounded(text: str) -> str:
 
 
 def plain(text: str) -> str:
-    text = unicodedata.normalize("NFKC", _bounded(_INVISIBLE.sub("", text)))
+    # everything that is removed goes first: a removed character must not split a run the cap has counted
+    text = _INVISIBLE.sub("", text)
     # a tab or a return parts two words as a space does, so it becomes one rather than vanishing
     text = "".join(" " if c.isspace() and c != "\n" else c for c in text)
     text = "".join(c for c in text if c == "\n" or unicodedata.category(c) not in ("Cc", "Cs"))
-    # removing a character can let two others compose, so normalise once more
-    return re.sub(r"[^\S\n]+", " ", unicodedata.normalize("NFKC", text)).strip()
+    return re.sub(r"[^\S\n]+", " ", unicodedata.normalize("NFKC", _bounded(text))).strip()
 
 
 def fenced(text: str) -> str:
@@ -192,6 +193,7 @@ def _line(text: str, limit: int) -> str:
 
 
 def extract(html: str) -> Extracted:
+    html = _LONG_NUMBER.sub("\ufffd", html)  # no such character exists, and the parser cannot read it
     reader = _Reader()
     reader.feed(html)
     reader.close()
