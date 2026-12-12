@@ -3,33 +3,43 @@
 The standard library's parser takes the first match and reads no wildcard, so it would fetch what a site forbids.
 """
 
+import re
 from urllib.parse import unquote
 
 _MAX_RULES = 2000
 
 
+def _token(name: str) -> str:
+    """The product name alone, as a group is matched: "AnveshakBot/0.1" is "anveshakbot"."""
+    return re.split(r"[^a-z_-]", name.lower(), maxsplit=1)[0]
+
+
 def _rules(text: str, agent: str) -> list[tuple[str, bool]]:
     """(pattern, allowed) for the groups that name the agent, else for `*`."""
+    ours = _token(agent)
     named: list[tuple[str, bool]] = []
     general: list[tuple[str, bool]] = []
-    agents: list[str] = []
-    in_rules, found = False, False
+    for_us = for_all = in_rules = found = False  # two flags, not a list: a file may name very many agents
     for raw in text.lstrip("\ufeff").splitlines():
         field, _, value = raw.split("#")[0].partition(":")
         field, value = field.strip().lower(), value.strip()
         if field == "user-agent":
             if in_rules:
-                agents, in_rules = [], False
-            agents.append(value.lower())
-            found = found or (value != "*" and value.lower() in agent.lower() and bool(value))
+                for_us = for_all = in_rules = False
+            if value == "*":
+                for_all = True
+            elif _token(value) == ours:
+                for_us = found = True
         elif field in ("allow", "disallow"):
             in_rules = True
             rule = (unquote(value), field == "allow")
-            if any(name and name != "*" and name in agent.lower() for name in agents):
+            if for_us:
                 named.append(rule)
-            elif "*" in agents:
+            elif for_all:
                 general.append(rule)
-    return (named if found else general)[:_MAX_RULES]
+    rules = named if found else general
+    # too many to check on every page: dropping some could drop a "no", so the whole site is left alone
+    return rules if len(rules) <= _MAX_RULES else [("/", False)]
 
 
 def _matches(pattern: str, path: str) -> bool:
