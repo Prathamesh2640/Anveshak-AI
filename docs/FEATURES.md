@@ -68,3 +68,14 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   stripped, every answer saved before the next question, so it can stop and resume.
 - Two eval sets with dataset cards: 100 retrieval queries and 120 answerable or unanswerable questions, in
   English, Hindi and Hinglish. Drafted, and still to be checked and graded by a person.
+
+## Scope gate
+
+Built and tested; the search endpoint that will call it does not exist yet.
+
+- Decides whether a request can be served before any search or summary is paid for. Empty text, greetings and bare
+  links are refused by rule at no cost; anything else gets one small model call.
+- A short follow-up can be judged together with the question before it.
+- A refusal shows a fixed message that says why. The model never writes text a person sees.
+- Verdicts are remembered for a day under a hash; the text of a request is not stored or logged by the gate.
+- When the model cannot answer, the request is served: the gate saves cost and is not a security control.
