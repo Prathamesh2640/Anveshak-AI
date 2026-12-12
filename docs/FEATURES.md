@@ -89,3 +89,4 @@ Building blocks for search. No endpoint uses them yet.
 - A summary bullet is kept only when its quote is found in the evidence it cites, with every number and
   negation unchanged, and it holds no link or markup.
 - E-mail addresses, phone numbers and id numbers can be removed from a request before it goes anywhere.
+- From a page, only the text a reader can see is kept: hidden elements and invisible characters are removed.
