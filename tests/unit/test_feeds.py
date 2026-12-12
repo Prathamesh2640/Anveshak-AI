@@ -1,3 +1,4 @@
+import time
 from datetime import date
 from pathlib import Path
 
@@ -73,3 +74,24 @@ def test_one_broken_date_does_not_lose_the_feed():
 )
 def test_a_link_with_spaces_or_hidden_characters_is_dropped(url):
     assert parse_feed(f"<rss><channel><item><title>t</title><link>{url}</link></item></channel></rss>") == []
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        '<rss xmlns="' + "u" * 200_000 + '">' + "<a/>" * 50_000 + "</rss>",
+        '<!DOCTYPE rss [<!ATTLIST rss xmlns CDATA "'
+        + "u" * 200_000
+        + '">]><rss>'
+        + "<a/>" * 50_000
+        + "</rss>",
+        '<!DOCTYPE rss [<!ATTLIST a x CDATA "' + "u" * 100_000 + '">]><rss>' + "<a/>" * 20_000 + "</rss>",
+    ],
+)
+def test_a_feed_built_to_blow_up_in_the_parser_is_refused_quickly(xml):
+    started = time.perf_counter()
+
+    with pytest.raises(ValueError):
+        parse_feed(xml)
+
+    assert time.perf_counter() - started < 1

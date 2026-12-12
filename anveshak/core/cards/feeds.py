@@ -6,6 +6,7 @@ from datetime import date
 from email.utils import parsedate_to_datetime
 from itertools import islice
 from xml.etree import ElementTree
+from xml.parsers import expat
 
 from anveshak.core.guard.sanitize import extract
 from anveshak.core.retrieval.search import usable_url
@@ -14,6 +15,7 @@ _ATOM = "{http://www.w3.org/2005/Atom}"
 _MEDIA = "{http://search.yahoo.com/mrss/}"
 _ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 _SUMMARY_CHARS = 4000
+_MAX_NAMESPACE = 200
 
 
 @dataclass(frozen=True)
@@ -76,13 +78,32 @@ def _entry(node: ElementTree.Element) -> Entry | None:
     )
 
 
+def _declared(prefix: str, uri: str) -> None:
+    if len(uri or "") > _MAX_NAMESPACE:
+        raise ValueError("a feed with an overlong namespace is refused")
+
+
+def _check(xml: str) -> None:
+    """A first pass: the parser copies a namespace into the name of every element under it."""
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.StartNamespaceDeclHandler = _declared
+    try:
+        parser.Parse(xml, True)
+    except expat.ExpatError as error:
+        raise ValueError(f"not a feed: {error}") from error
+
+
 def parse_feed(xml: str, max_entries: int = 20) -> list[Entry]:
     """ValueError when this is not a feed we will read."""
     # a null byte means another encoding in disguise, which the parser would detect and the check would miss
-    if "\x00" in xml or "<!ENTITY" in xml.upper():
-        raise ValueError("a feed that declares entities is refused")
-    try:  # the text is already decoded, so a declaration naming another encoding must go
-        root = ElementTree.fromstring(re.sub(r"^\s*<\?xml[^>]*\?>", "", xml))
+    # an entity or a default attribute value is written once and copied into every place it is used
+    if "\x00" in xml or "<!ENTITY" in xml.upper() or "<!ATTLIST" in xml.upper():
+        raise ValueError("a feed that declares entities or attributes is refused")
+    # the text is already decoded, so a declaration naming another encoding must go
+    xml = re.sub(r"^\s*<\?xml[^>]*\?>", "", xml)
+    _check(xml)
+    try:
+        root = ElementTree.fromstring(xml)
     except ElementTree.ParseError as error:
         raise ValueError(f"not a feed: {error}") from error
     nodes = root.findall("channel/item") or root.findall(f"{_ATOM}entry")
