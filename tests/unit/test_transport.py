@@ -81,6 +81,19 @@ async def test_a_refused_request_is_kept_so_a_replay_refuses_it_too(tmp_path):
     assert (provider.calls, second.status_code) == (1, 400)
 
 
+async def test_a_replayed_body_is_byte_for_byte_what_arrived(tmp_path):
+    raw = b'{"title": "caf\xe9 \xff"}'  # not valid UTF-8
+
+    class Latin(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, content=raw)
+
+    recorder = Recorder(Latin(), tmp_path, live=True)
+    await post(recorder, {"q": "a"})
+
+    assert (await post(recorder, {"q": "a"})).content == raw
+
+
 async def test_the_cap_stops_the_request_before_it_leaves():
     provider = Provider()
     capped = Capped(provider, {"api.example": 2})

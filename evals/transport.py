@@ -3,6 +3,7 @@
 A live run is Recorder(Capped(network)): a replayed request never reaches the cap, so only real ones count.
 """
 
+import base64
 import hashlib
 import json
 import time
@@ -59,7 +60,9 @@ class Recorder(httpx.AsyncBaseTransport):
         if self.replayed:
             saved = json.loads(path.read_text(encoding="utf-8"))
             self.timings.append((request.url.host, saved["elapsed_ms"], True))
-            return httpx.Response(saved["status"], headers=saved["headers"], content=saved["body"].encode())
+            return httpx.Response(
+                saved["status"], headers=saved["headers"], content=base64.b64decode(saved["body_base64"])
+            )
         if not self.live:
             raise ReplayMiss(request.method, request.url)
 
@@ -78,7 +81,7 @@ class Recorder(httpx.AsyncBaseTransport):
                 "request": {"method": request.method, "url": str(request.url), "body": _body(request)},
                 "status": response.status_code,
                 "headers": headers,
-                "body": content.decode("utf-8", "replace"),
+                "body_base64": base64.b64encode(content).decode(),  # exactly what arrived
                 "elapsed_ms": elapsed,
             }
             self.directory.mkdir(parents=True, exist_ok=True)

@@ -165,6 +165,8 @@ class Runner:
                     planned[HOSTS[miss.host]] += 1
                     if item.suite == "d3" and HOSTS[miss.host] != "groq":
                         planned["groq"] += 1  # the summary that follows this search
+                except ProviderError as error:  # nothing was sent: the gateway cannot use the router
+                    raise Refused(f"{error}: check config/router.yaml") from error
         return planned
 
     async def _allow(self, suites: list[str], items: list[Item], planned: Counter[str], yes: bool) -> None:
@@ -256,7 +258,8 @@ class Runner:
                                 continue
                             if error.kind in ("auth", "config") or error.status in (402, 432, 433):
                                 raise _Stop(f"{error} (status {error.status})") from error
-                            self.say(f"{item.row['id']} {error}: left for the next run")
+                            status = f" (status {error.status})" if error.status else ""
+                            self.say(f"{item.row['id']} {error}{status}: left for the next run")
                             failed, limited = failed + 1, 0
                             break
                         limited = 0
@@ -268,10 +271,22 @@ class Runner:
                 stopped = str(stop)
 
         self._write_pool(answers)
+        # per provider: one that fails on every query must not hide behind another that works
         for suite in suites:
-            states = [a.state for item, a in answers if item.suite == suite]
-            if states.count("ERROR") * 2 > len(states):
-                stopped = f"{states.count('ERROR')} of {len(states)} {suite} answers failed: check config/router.yaml"
+            for adapter in SUITES[suite][1]:
+                asked = [
+                    (item.row["id"], a.state)
+                    for item, a in answers
+                    if (item.suite, item.adapter) == (suite, adapter)
+                ]
+                bad = [row_id for row_id, state in asked if state == "ERROR"]
+                if bad:
+                    summary = (
+                        f"{suite} {adapter}: {len(bad)} of {len(asked)} answers failed: {', '.join(bad)}"
+                    )
+                    self.say(summary)
+                    if len(bad) * 2 > len(asked):
+                        stopped = summary
         if stopped or failed:
             self.say(f"No report yet: {stopped or f'{failed} requests failed'}. Run again to continue.")
             return 1
