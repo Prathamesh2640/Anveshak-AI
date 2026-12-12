@@ -1,10 +1,13 @@
+import unicodedata
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from anveshak.core.guard.verify import Bullet, clean_text, quote_found, verified
 
-WORD = st.text(alphabet="abcdefghij" + "कखगघचछजझ", min_size=1, max_size=8)
+# "a" is an article, the one word a quote may lose
+WORD = st.text(alphabet="abcdefghij" + "कखगघचछजझ", min_size=1, max_size=8).filter(lambda word: word != "a")
 WORDS = st.lists(WORD, min_size=1, max_size=60)
 
 
@@ -58,9 +61,9 @@ def test_only_a_bullet_whose_quote_is_in_the_evidence_it_cites_survives():
         bullet(text=""),
     ]
 
-    assert verified([bullet(), *bad, bullet(text="Never null.", quote="never null")], chunks) == [
+    assert verified([bullet(), *bad, bullet(text="Never null.", quote="it is never null")], chunks) == [
         bullet(),
-        bullet(text="Never null.", quote="never null"),
+        bullet(text="Never null.", quote="it is never null"),
     ]
 
 
@@ -75,7 +78,7 @@ def test_cleaned_text_holds_no_link_or_markup(text):
 
     assert not any(piece in cleaned.lower() for piece in ("://", "www.", "<", ">", "]("))
     assert clean_text(cleaned) == cleaned
-    assert all(char.isprintable() or char in "\u200c\u200d" or not char.isascii() for char in cleaned)
+    assert all(unicodedata.category(char) not in ("Cc", "Cf") or char in "\u200c\u200d" for char in cleaned)
 
 
 @pytest.mark.parametrize(
@@ -83,3 +86,72 @@ def test_cleaned_text_holds_no_link_or_markup(text):
 )
 def test_cleaned_text_is_one_line_of_at_most_the_words_asked(text, words, expected):
     assert clean_text(text, words) == expected
+
+
+@pytest.mark.parametrize(
+    "chunk, quote",
+    [
+        (
+            "This certificate isn't accepted by most employers in India today.",
+            "this certificate is accepted by most employers in India today",
+        ),
+        (
+            "This certificate isn’t accepted by most employers in India today.",
+            "this certificate is accepted by most employers in India today",
+        ),
+        (
+            "You can’t skip the final exam of this course at all.",
+            "you can skip the final exam of this course at all",
+        ),
+        (
+            "Salaries for this role will increase over the next few years.",
+            "salaries for this role will decrease over the next few years",
+        ),
+        (
+            "The course fee is refundable if you cancel in the first week.",
+            "the course fee is nonrefundable if you cancel in the first week",
+        ),
+        (
+            "Attendance at the live sessions is optional for every student.",
+            "attendance at the live sessions is essential for every student",
+        ),
+        (
+            "The company's revenue grew -5% during the whole of last year.",
+            "the company's revenue grew 5% during the whole of last year",
+        ),
+        ("इस कोर्स की पूरी पढ़ाई मुफ्त नही है और कभी नहीं थी।", "इस कोर्स की पूरी पढ़ाई मुफ्त है"),
+    ],
+)
+def test_a_quote_that_changes_a_word_is_not_found(chunk, quote):
+    assert not quote_found(quote, chunk)
+
+
+@pytest.mark.parametrize("quote", ["the", "a table and", "primary key"])
+def test_a_quote_too_short_to_show_anything_supports_nothing(quote):
+    assert verified([bullet(text="This course guarantees a job.", quote=quote)], {"c1": CHUNK}) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ok\u202egpj.exe",
+        "x\U000e0041y",
+        "www\u200b.evil.example",
+        "ｈｔｔｐ：／／evil.example",
+        "javascript:alert(1)",
+        "data:text/html,hi",
+        "mailto:a@evil.example",
+        "see //evil.example/x",
+        "see evil.example/login",
+    ],
+)
+def test_nothing_that_hides_or_leads_elsewhere_reaches_a_person(text):
+    assert clean_text(text) != " ".join(text.split())
+    assert verified([bullet(text=text)], {"c1": CHUNK}) == []
+
+
+@pytest.mark.parametrize(
+    "text", ["Big data: an introduction", "Use and/or skip it.", "Takes 5 min… maybe ² more"]
+)
+def test_ordinary_writing_keeps_its_bullet(text):
+    assert verified([bullet(text=text)], {"c1": CHUNK}) == [bullet(text=text)]

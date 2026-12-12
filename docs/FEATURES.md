@@ -86,8 +86,8 @@ Built and tested; the search endpoint that will call it does not exist yet.
 
 Building blocks for search. No endpoint uses them yet.
 
-- A summary bullet is kept only when its quote is found in the evidence it cites, with every number and
-  negation unchanged, and it holds no link or markup.
+- A summary bullet is kept only when its quote (4 to 25 words) is in the evidence it cites, word for word
+  with only "a", "an" and "the" allowed to differ, and it holds no link, markup or hidden character.
 - E-mail addresses, phone numbers and id numbers can be removed from a request before it goes anywhere.
 - From a page, only the text a reader can see is kept: hidden elements and invisible characters are removed.
 - RSS, Atom, YouTube and podcast feeds are read, refusing XML entities, and text is cut into overlapping pieces.
