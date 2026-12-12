@@ -93,3 +93,4 @@ Building blocks for search. No endpoint uses them yet.
 - RSS, Atom, YouTube and podcast feeds are read, refusing XML entities, and text is cut into overlapping pieces.
 - One fetcher for every page: public http and https addresses only, the checked address is the one dialled,
   every redirect is checked again, and size, type and time are capped.
+- Each site's robots.txt is obeyed, redirect targets included, and a site is asked at most once a second.
