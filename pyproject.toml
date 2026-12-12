@@ -20,7 +20,17 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "pytest-asyncio", "pytest-cov", "types-pyyaml", "ruff", "mypy", "pip-audit", "pre-commit"]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "types-pyyaml",
+    "ruff",
+    "mypy",
+    "pip-audit",
+    "pre-commit",
+    "hypothesis>=6.173.2",
+]
 
 [tool.uv]
 default-groups = ["dev"]
