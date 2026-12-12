@@ -1,0 +1,44 @@
+import re
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from anveshak.core.guard.scrub import scrub
+
+
+@pytest.mark.parametrize(
+    "secret, label",
+    [
+        ("a.b@c.in", "[email]"),
+        ("+91 98765 43210", "[phone]"),
+        ("9876543210", "[phone]"),
+        ("098765-43210", "[phone]"),
+        ("९८७६५४३२१०", "[phone]"),
+        ("1234 5678 9012", "[number]"),
+        ("4111111111111111", "[number]"),
+        ("ABCDE1234F", "[id]"),
+    ],
+)
+def test_personal_identifiers_are_replaced(secret, label):
+    assert scrub(f"my detail is {secret} ok") == f"my detail is {label} ok"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["SQL 2025", "top 10", "30 min", "python3.12", "DSA in 90 days", "नौकरी के लिए एक्सेल", "error 404 500"],
+)
+def test_ordinary_numbers_and_words_are_left_alone(text):
+    assert scrub(text) == text
+
+
+PIECES = st.sampled_from(["9876543210", "+91", " ", "-", "a@b.co", "word", "12", "@", "."])
+
+
+@given(st.lists(PIECES).map("".join))
+def test_no_address_or_mobile_number_is_left_and_scrubbing_twice_changes_nothing(text):
+    cleaned = scrub(text)
+
+    assert not re.search(r"[\w.+-]+@[\w-]+\.\w+", cleaned)
+    assert not re.search(r"(?<!\d)[6-9]\d{9}(?!\d)", cleaned)
+    assert scrub(cleaned) == cleaned
