@@ -42,3 +42,26 @@ def test_no_address_or_mobile_number_is_left_and_scrubbing_twice_changes_nothing
     assert not re.search(r"[\w.+-]+@[\w-]+\.\w+", cleaned)
     assert not re.search(r"(?<!\d)[6-9]\d{9}(?!\d)", cleaned)
     assert scrub(cleaned) == cleaned
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "call 9876543210 1 week",
+        "option 2 9876543210",
+        "98765.43210",
+        "987.654.3210",
+        "98765  43210",
+        "98765 43210",
+        "98765–43210",
+        "(+91) (98765) 43210",
+        "98765\u200b43210",
+        "name＠example.com",
+        "ravi.kumar@okhdfcbank",
+        "1234.5678.9012",
+    ],
+)
+def test_identifiers_written_another_way_are_still_removed(text):
+    cleaned = scrub(text)
+
+    assert not re.search(r"\d{4}[\s.–-]*\d{4}", cleaned) and "@" not in cleaned and "＠" not in cleaned
