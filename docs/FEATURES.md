@@ -90,3 +90,4 @@ Building blocks for search. No endpoint uses them yet.
   negation unchanged, and it holds no link or markup.
 - E-mail addresses, phone numbers and id numbers can be removed from a request before it goes anywhere.
 - From a page, only the text a reader can see is kept: hidden elements and invisible characters are removed.
+- RSS, Atom, YouTube and podcast feeds are read, refusing XML entities, and text is cut into overlapping pieces.

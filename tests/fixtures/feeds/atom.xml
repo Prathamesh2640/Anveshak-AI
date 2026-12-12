@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Invented</title>
+<entry><title>Joins</title><link rel="self" href="https://blog.example/feed"/>
+<link rel="alternate" href="https://blog.example/joins"/><summary>About joins.</summary>
+<published>2026-02-10T08:00:00Z</published></entry></feed>

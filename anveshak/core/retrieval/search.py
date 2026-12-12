@@ -29,7 +29,7 @@ class WebSearch(Protocol):
     async def search(self, query: str, n: int) -> list[SearchHit]: ...
 
 
-def _usable(url: str) -> bool:
+def usable_url(url: str) -> bool:
     if len(url) > MAX_URL:
         return False
     try:
@@ -92,7 +92,7 @@ class _Search:
                 _text(item.get(self.text_field))[:SNIPPET_CHARS],
             )
             for item in results
-            if isinstance(item, dict) and isinstance(item.get("url"), str) and _usable(item["url"])
+            if isinstance(item, dict) and isinstance(item.get("url"), str) and usable_url(item["url"])
         ]
         return hits[:n]
 
