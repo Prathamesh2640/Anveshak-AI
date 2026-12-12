@@ -64,6 +64,24 @@ async def test_the_request_follows_the_node(settings):
     }
 
 
+async def test_a_reasoning_effort_is_sent_only_when_the_node_names_one(settings):
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json=OK)
+
+    thrifty = router().model_dump(by_alias=True)
+    thrifty["nodes"]["summary"]["reasoning_effort"] = "low"
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        for config in (RouterConfig.model_validate(thrifty), router()):
+            await Gateway(config, keyed, client, MemoryLedger()).complete("summary", "rules", "question")
+
+    assert sent[0]["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in sent[1]
+
+
 async def test_a_node_without_json_mode_asks_for_plain_text(settings):
     _, (request,), _ = await run(httpx.Response(200, json=OK), settings, json_mode=False)
 
