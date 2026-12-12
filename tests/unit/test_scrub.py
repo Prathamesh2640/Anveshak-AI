@@ -65,3 +65,16 @@ def test_identifiers_written_another_way_are_still_removed(text):
     cleaned = scrub(text)
 
     assert not re.search(r"\d{4}[\s.–-]*\d{4}", cleaned) and "@" not in cleaned and "＠" not in cleaned
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["jobs paying 500000 - 800000", "fees 100000-250000 a year", "salary 60000 \u2013 80000 rupees"],
+)
+def test_a_salary_range_is_left_alone(text):
+    assert scrub(text) == text.replace("\u2013", "\u2013")
+
+
+@pytest.mark.parametrize("text", ["98765/43210", "98765_43210"])
+def test_a_mobile_number_split_by_a_slash_or_underscore_is_removed(text):
+    assert scrub(f"ring {text} now") == "ring [phone] now"
