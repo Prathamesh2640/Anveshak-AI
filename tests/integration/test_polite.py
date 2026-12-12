@@ -1,5 +1,6 @@
 """robots.txt and the one-second slot, against the real cache and state Redis."""
 
+import asyncio
 import hashlib
 import itertools
 import time
@@ -239,5 +240,27 @@ async def test_a_timeout_after_a_long_queue_is_not_remembered(stores):
 
     with pytest.raises(FetchRefused, match="timeout"):
         await Polite(Slow(), cache, state).get(f"{site}/a")
+
+    assert await cache.get("robots:" + hashlib.sha256(site.encode()).hexdigest()) is None
+
+
+async def test_a_fetcher_that_gives_up_while_we_queue_is_not_remembered(stores):
+    cache, state = stores
+    site, other = host(), host()
+
+    class Impatient(Web):
+        async def get(self, url, *, before=None, **kwargs):
+            await before(url)
+            try:
+                async with asyncio.timeout(3.1):  # the fetcher's own time, run out while we wait
+                    await before(f"{other}/robots.txt")
+            except TimeoutError as error:
+                raise FetchRefused("timeout") from error
+            raise AssertionError("the slot was never free")
+
+    await state.set(f"polite:{other.removeprefix('https://')}", 1, px=10_000)
+
+    with pytest.raises(FetchRefused, match="timeout"):
+        await Polite(Impatient(), cache, state).get(f"{site}/a")
 
     assert await cache.get("robots:" + hashlib.sha256(site.encode()).hexdigest()) is None

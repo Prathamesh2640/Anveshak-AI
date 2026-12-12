@@ -238,6 +238,8 @@ class Fetcher:
             body += part
             if received > max_bytes or len(body) > max_bytes:
                 raise FetchRefused("too_large")
+            if inflate and inflate.eof:  # what follows the end of the stream is not part of the page
+                break
         return bytes(body)
 
 
@@ -296,9 +298,9 @@ class Polite:
                     await self._slot(url)
                 except FetchRefused as refusal:
                     raise _NoSlotError from refusal
-                waited = loop.time() - started
-                queued += waited
-                deadline.reschedule(end + waited)
+                finally:  # counted even when the fetcher's own time runs out while we wait
+                    queued += loop.time() - started
+                deadline.reschedule(end + loop.time() - started)
             hops.append(url)
 
         try:
