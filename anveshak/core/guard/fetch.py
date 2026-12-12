@@ -1,0 +1,223 @@
+"""The only way a page is fetched. It reaches public addresses only, however the address is written.
+
+Each hop is resolved once, every address it names must be public, and the connection goes to the checked address
+while the certificate is still verified against the name: a second, different DNS answer cannot redirect it.
+"""
+
+import asyncio
+import codecs
+import ipaddress
+import socket
+import ssl
+import zlib
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass
+from typing import Any, Literal
+from urllib.parse import urljoin
+
+import httpcore
+import httpx
+
+Reason = Literal[
+    "scheme", "port", "host", "address", "redirects", "too_large", "type", "status", "timeout", "robots"
+]
+Resolve = Callable[[str, int], Awaitable[list[str]]]
+Before = Callable[[str], Awaitable[None]]
+PAGE_TYPES = frozenset(
+    {
+        "text/html",
+        "application/xhtml+xml",
+        "application/rss+xml",
+        "application/atom+xml",
+        "application/xml",
+        "text/xml",
+        "text/plain",
+    }
+)
+MAX_BYTES = 2_000_000
+MAX_URL = 2048
+_REDIRECTS = 3
+_GLOBAL_V6 = ipaddress.IPv6Network("2000::/3")
+
+
+class FetchRefused(Exception):
+    def __init__(self, reason: Reason, status: int | None = None) -> None:
+        super().__init__(f"fetch refused: {reason}")
+        self.reason, self.status = reason, status
+
+
+@dataclass(frozen=True)
+class Page:
+    url: str  # after redirects
+    content_type: str
+    text: str
+
+
+def public_address(ip: str) -> bool:
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped:
+            return public_address(str(address.ipv4_mapped))
+        # outside the global range sit loopback, link-local, the old IPv4-compatible form and NAT64
+        if address.scope_id or address not in _GLOBAL_V6:
+            return False
+        for inner in (address.sixtofour, address.teredo and address.teredo[1]):
+            if inner:
+                return public_address(str(inner))
+    return address.is_global and not address.is_multicast
+
+
+async def system_resolve(host: str, port: int) -> list[str]:
+    found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(entry[4][0]) for entry in found))
+
+
+class _Pinned(httpcore.AsyncNetworkBackend):
+    """Connects to the address that was checked, whatever the name says by now."""
+
+    def __init__(self, inner: httpcore.AsyncNetworkBackend, address: str) -> None:
+        self.inner, self.address = inner, address
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[Any] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        return await self.inner.connect_tcp(
+            self.address, port, timeout=timeout, local_address=local_address, socket_options=socket_options
+        )
+
+    async def sleep(self, seconds: float) -> None:
+        await self.inner.sleep(seconds)
+
+
+def _target(url: str) -> httpx.URL:
+    if len(url) > MAX_URL:
+        raise FetchRefused("host")
+    try:
+        parsed = httpx.URL(url)
+    except (httpx.InvalidURL, ValueError) as error:
+        raise FetchRefused("host") from error
+    if parsed.scheme not in ("http", "https"):
+        raise FetchRefused("scheme")
+    if not parsed.host or parsed.userinfo:
+        raise FetchRefused("host")
+    if parsed.port not in (None, 80, 443):
+        raise FetchRefused("port")
+    return parsed
+
+
+def _decode(body: bytes, header: str) -> str:
+    charset = "utf-8"
+    for part in header.split(";")[1:]:
+        name, _, value = part.strip().partition("=")
+        if name.lower() == "charset" and value:
+            charset = value.strip("\"' ")
+    try:
+        if not codecs.lookup(charset)._is_text_encoding:  # rot13 and base64 are not ways to read a page
+            charset = "utf-8"
+        return body.decode(charset, "replace")
+    except (LookupError, ValueError):
+        return body.decode("utf-8", "replace")
+
+
+class Fetcher:
+    def __init__(
+        self,
+        user_agent: str,
+        resolve: Resolve = system_resolve,
+        backend: httpcore.AsyncNetworkBackend | None = None,
+        connect_s: float = 2.0,
+        total_s: float = 6.0,
+    ) -> None:
+        self.user_agent, self.resolve = user_agent, resolve
+        self.backend = backend or httpcore.AnyIOBackend()
+        self.connect_s, self.total_s = connect_s, total_s
+
+    async def get(
+        self,
+        url: str,
+        *,
+        accept: frozenset[str] = PAGE_TYPES,
+        max_bytes: int = MAX_BYTES,
+        before: Before | None = None,
+    ) -> Page:
+        """`before` is asked about every address, redirects included, before it is connected to."""
+        try:
+            async with asyncio.timeout(self.total_s):
+                for _ in range(_REDIRECTS + 1):
+                    target = _target(url)
+                    if before:
+                        await before(url)
+                    page, location = await self._hop(target, url, accept, max_bytes)
+                    if page:
+                        return page
+                    url = urljoin(url, location)
+                raise FetchRefused("redirects")
+        except (TimeoutError, httpcore.TimeoutException) as error:
+            raise FetchRefused("timeout") from error
+        except (httpcore.NetworkError, httpcore.ProtocolError, OSError) as error:
+            raise FetchRefused("host") from error
+
+    async def _hop(
+        self, target: httpx.URL, url: str, accept: frozenset[str], max_bytes: int
+    ) -> tuple[Page | None, str]:
+        port = target.port or (443 if target.scheme == "https" else 80)
+        try:
+            addresses = await self.resolve(target.host, port)
+        except OSError as error:
+            raise FetchRefused("host") from error
+        if not addresses or not all(public_address(address) for address in addresses):
+            raise FetchRefused("address")
+
+        request_url = httpcore.URL(
+            scheme=target.raw_scheme, host=target.raw_host, port=target.port, target=target.raw_path
+        )
+        headers = [
+            (b"Host", target.netloc),
+            (b"User-Agent", self.user_agent.encode("ascii", "replace")),
+            (b"Accept-Encoding", b"gzip, identity"),
+        ]
+        timeouts = dict.fromkeys(("connect", "read", "write", "pool"), self.total_s) | {
+            "connect": self.connect_s
+        }
+        # a pool per hop: nothing is kept between hops, so no connection or cookie carries over
+        async with (
+            httpcore.AsyncConnectionPool(
+                ssl_context=ssl.create_default_context(),
+                network_backend=_Pinned(self.backend, addresses[0]),
+            ) as pool,
+            pool.stream("GET", request_url, headers=headers, extensions={"timeout": timeouts}) as response,
+        ):
+            fields = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in response.headers}
+            if response.status in (301, 302, 303, 307, 308) and fields.get("location"):
+                return None, fields["location"]
+            if response.status != 200:
+                raise FetchRefused("status", response.status)
+            kind = fields.get("content-type", "").split(";")[0].strip().lower()
+            encoding = fields.get("content-encoding", "identity").strip().lower()
+            if kind not in accept or encoding not in ("identity", "gzip", ""):
+                raise FetchRefused("type")
+            body = await self._body(response, encoding == "gzip", max_bytes)
+        return Page(url, kind, _decode(body, fields.get("content-type", ""))), ""
+
+    async def _body(self, response: httpcore.Response, gzipped: bool, max_bytes: int) -> bytes:
+        inflate = zlib.decompressobj(16 + zlib.MAX_WBITS) if gzipped else None
+        body, received = bytearray(), 0
+        async for part in response.aiter_stream():
+            received += len(part)
+            if inflate:  # asked for no more than would break the cap, so a bomb is never unpacked
+                try:
+                    part = inflate.decompress(part, max_bytes - len(body) + 1)
+                except zlib.error as error:
+                    raise FetchRefused("type") from error
+            body += part
+            if received > max_bytes or len(body) > max_bytes:
+                raise FetchRefused("too_large")
+        return bytes(body)

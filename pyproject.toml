@@ -17,6 +17,7 @@ dependencies = [
   "prometheus-client",
   "httpx",
   "pyyaml",
+  "httpcore>=1.0.9",
 ]
 
 [dependency-groups]
