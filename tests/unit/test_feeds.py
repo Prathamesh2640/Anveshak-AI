@@ -31,6 +31,8 @@ def test_the_four_kinds_of_feed_are_read():
     )
     assert video.summary == "Tables and queries, explained."
     assert (long.duration_min, short.duration_min) == (62, 45)
+    seconds = '<rss><channel><item><link>https://a.example/s</link><i:duration xmlns:i="http://www.itunes.com/dtds/podcast-1.0.dtd">2700</i:duration></item></channel></rss>'
+    assert parse_feed(seconds)[0].duration_min == 45
 
 
 @pytest.mark.parametrize("xml", ["entities", "not xml <", ""])
@@ -47,3 +49,27 @@ def test_at_most_the_entries_asked_for_and_no_overlong_link():
 
     assert len(parse_feed(f"<rss><channel>{items}</channel></rss>", max_entries=20)) == 20
     assert len(parse_feed(f"<rss><channel>{item.format('x' * 3000)}</channel></rss>")) == 0
+
+
+def test_a_feed_in_disguise_is_refused():
+    hidden = '<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaa">]><rss/>'.encode("utf-16-le").decode(
+        "utf-8"
+    )
+
+    with pytest.raises(ValueError):
+        parse_feed(hidden)
+
+
+def test_one_broken_date_does_not_lose_the_feed():
+    item = "<item><title>t</title><link>https://a.example/x</link><pubDate>1 Jan 99999999999999999999 00:00:00 GMT</pubDate></item>"
+
+    (entry,) = parse_feed(f"<rss><channel>{item}</channel></rss>")
+
+    assert entry.published is None
+
+
+@pytest.mark.parametrize(
+    "url", ["https://a.example/x\ny", "https://a.example/x y", "https://a.example/\u202ex"]
+)
+def test_a_link_with_spaces_or_hidden_characters_is_dropped(url):
+    assert parse_feed(f"<rss><channel><item><title>t</title><link>{url}</link></item></channel></rss>") == []

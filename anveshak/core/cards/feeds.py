@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from email.utils import parsedate_to_datetime
+from itertools import islice
 from xml.etree import ElementTree
 
 from anveshak.core.guard.sanitize import extract
@@ -32,7 +33,7 @@ def _date(value: str | None) -> date | None:
     except ValueError:
         try:
             return parsedate_to_datetime(value).date()
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None
 
 
@@ -77,11 +78,12 @@ def _entry(node: ElementTree.Element) -> Entry | None:
 
 def parse_feed(xml: str, max_entries: int = 20) -> list[Entry]:
     """ValueError when this is not a feed we will read."""
-    if "<!ENTITY" in xml.upper():
+    # a null byte means another encoding in disguise, which the parser would detect and the check would miss
+    if "\x00" in xml or "<!ENTITY" in xml.upper():
         raise ValueError("a feed that declares entities is refused")
     try:  # the text is already decoded, so a declaration naming another encoding must go
         root = ElementTree.fromstring(re.sub(r"^\s*<\?xml[^>]*\?>", "", xml))
     except ElementTree.ParseError as error:
         raise ValueError(f"not a feed: {error}") from error
     nodes = root.findall("channel/item") or root.findall(f"{_ATOM}entry")
-    return [entry for node in nodes if (entry := _entry(node))][:max_entries]
+    return list(islice((entry for node in nodes if (entry := _entry(node))), max_entries))

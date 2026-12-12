@@ -30,7 +30,7 @@ class WebSearch(Protocol):
 
 
 def usable_url(url: str) -> bool:
-    if len(url) > MAX_URL:
+    if len(url) > MAX_URL or not url.isprintable() or " " in url:
         return False
     try:
         url.encode()  # a lone surrogate in a page's JSON would fail later, far from here
