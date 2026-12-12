@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).parents[2]
 
 
-@pytest.mark.parametrize("module", ["scripts.providers", "evals.run", "evals.grade"])
+@pytest.mark.parametrize("module", ["scripts.providers", "evals.run", "evals.grade", "evals.scope"])
 def test_the_command_starts(module):
     done = subprocess.run(
         [sys.executable, "-m", module, "--help"], cwd=ROOT, capture_output=True, timeout=60, check=False

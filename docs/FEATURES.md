@@ -79,3 +79,5 @@ Built and tested; the search endpoint that will call it does not exist yet.
 - A refusal shows a fixed message that says why. The model never writes text a person sees.
 - Verdicts are remembered for a day under a hash; the text of a request is not stored or logged by the gate.
 - When the model cannot answer, the request is served: the gate saves cost and is not a security control.
+- A set of 60 labelled prompts and a measuring command, with the same spend checks as the baseline. Still to be
+  checked by a person and measured.

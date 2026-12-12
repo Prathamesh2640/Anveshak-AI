@@ -1,6 +1,6 @@
 """Terminal tool for the owner: check the drafted eval sets, then grade what the search providers returned.
 
-    uv run python -m evals.grade check d1|d3
+    uv run python -m evals.grade check d1|d3|d11
     uv run python -m evals.grade d1 [--queries 20]
 
 Nothing is lost by stopping: every answer is on disk before the next question.
@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).parent
-FILES = {"d1": "d1/queries.jsonl", "d3": "d3/questions.jsonl"}
+FILES = {"d1": "d1/queries.jsonl", "d3": "d3/questions.jsonl", "d11": "d11/prompts.jsonl"}
 Ask = Callable[[str], str]
 Say = Callable[[str], None]
 # what could move the cursor, hide text, reverse it or start a line of its own: C0 and C1 controls, line and
@@ -78,8 +78,17 @@ def check(path: Path, can_flip: bool, ask: Ask = input, say: Say = print) -> Non
     for row in [row for row in rows if not row.get("checked")]:
         left = sum(not r.get("checked") for r in rows)
         say(f"\n{row['id']}  ({left} left)\n{clean(row['text'])}")
-        for field in ("need", "language", "style", "category", "answerable"):
-            if field in row:
+        for field in (
+            "need",
+            "language",
+            "style",
+            "category",
+            "answerable",
+            "label",
+            "previous",
+            "sensitive",
+        ):
+            if row.get(field) is not None:
                 say(f"  {field}: {clean(str(row[field]))}")
         key = _key(ask, help_text, keys)
         if key == "q":
@@ -160,7 +169,7 @@ def main() -> None:
     elif arguments.suite:
         check(ROOT / "datasets" / FILES[arguments.suite], arguments.suite == "d3")
     else:
-        parser.error("check needs d1 or d3")
+        parser.error("check needs d1, d3 or d11")
 
 
 if __name__ == "__main__":
