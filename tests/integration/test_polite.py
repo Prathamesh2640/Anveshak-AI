@@ -1,5 +1,6 @@
 """robots.txt and the one-second slot, against the real cache and state Redis."""
 
+import hashlib
 import itertools
 import time
 from uuid import uuid4
@@ -8,6 +9,7 @@ import pytest
 from pydantic import SecretStr
 
 from anveshak.core.common.redis import connect as redis_connect
+from anveshak.core.guard import robots as rules
 from anveshak.core.guard.fetch import FetchRefused, Page, Polite
 from tests.integration.conftest import ENV
 
@@ -173,3 +175,69 @@ async def test_a_name_with_a_trailing_dot_shares_the_pace(stores):
 
     moments = [moment for _, moment in web.asked]
     assert moments[-1] - moments[1] >= 0.9
+
+
+@pytest.mark.parametrize(
+    "robots, allowed",
+    [
+        ("User-agent: bot\nAllow: /\n\nUser-agent: *\nDisallow: /\n", False),
+        ("User-agent: AnveshakBot/1.0\nAllow: /\n\nUser-agent: *\nDisallow: /\n", True),
+        ("User-agent: *\n" + "Allow: /x\n" * 2000 + "Disallow: /\n", False),
+    ],
+)
+def test_only_our_own_group_applies_and_no_rule_is_silently_lost(robots, allowed):
+    assert rules.allowed(robots, "AnveshakBot/0.1", "/a") is allowed
+
+
+def test_a_robots_file_of_many_names_is_read_quickly():
+    started = time.perf_counter()
+
+    rules.allowed("user-agent:q\n" * 6000 + "allow:\n" * 12_000, "AnveshakBot/0.1", "/a")
+
+    assert time.perf_counter() - started < 1
+
+
+async def test_our_own_queue_is_not_remembered_as_the_site_saying_no(stores):
+    cache, state = stores
+    site, other = host(), host()
+    busy = f"polite:{other.removeprefix('https://')}"
+
+    class Moved(Web):
+        async def get(self, url, *, before=None, **kwargs):
+            if url == f"{site}/robots.txt":
+                await before(url)
+                await before(f"{other}/robots.txt")
+                return Page(f"{other}/robots.txt", "text/plain", "")
+            return await super().get(url, before=before, **kwargs)
+
+    async def no_wait(seconds):
+        pass
+
+    polite = Polite(Moved(), cache, state, sleep=no_wait)
+    await state.set(busy, 1, px=60_000)
+
+    with pytest.raises(FetchRefused, match="timeout"):
+        await polite.get(f"{site}/a")
+
+    await state.delete(busy)
+    assert (await Polite(Moved(), cache, state).get(f"{site}/a")).text == "page"
+
+
+async def test_a_timeout_after_a_long_queue_is_not_remembered(stores):
+    cache, state = stores
+    site, other = host(), host()
+
+    class Slow(Web):
+        async def get(self, url, *, before=None, **kwargs):
+            if url == f"{site}/robots.txt":
+                await before(url)
+                await before(f"{other}/robots.txt")
+                raise FetchRefused("timeout")  # the fetcher's whole time, most of it spent queueing
+            return await super().get(url, before=before, **kwargs)
+
+    await state.set(f"polite:{other.removeprefix('https://')}", 1, px=3100)
+
+    with pytest.raises(FetchRefused, match="timeout"):
+        await Polite(Slow(), cache, state).get(f"{site}/a")
+
+    assert await cache.get("robots:" + hashlib.sha256(site.encode()).hexdigest()) is None

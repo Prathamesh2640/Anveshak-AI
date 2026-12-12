@@ -13,7 +13,7 @@ import ssl
 import zlib
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from urllib.parse import urljoin
 
 import httpcore
@@ -241,6 +241,10 @@ class Fetcher:
         return bytes(body)
 
 
+class _NoSlotError(Exception):
+    """Our own pace could not be kept, which says nothing about the site."""
+
+
 class Polite:
     """Every page goes through here: the site's robots.txt first, then its one-second slot.
 
@@ -279,15 +283,26 @@ class Polite:
                 pass  # read it again
         ttl = _ROBOTS_TTL_S
         await self._slot(origin)  # outside the try: a pace we cannot keep is not the site saying no
+        loop = asyncio.get_running_loop()
         hops: list[str] = []
+        queued = 0.0
 
         async def paced(url: str) -> None:  # the first hop's slot is taken above; a redirect takes its own
+            nonlocal queued
             if hops:
-                await self._slot(url)
+                started, end = loop.time(), cast(float, deadline.when())
+                deadline.reschedule(None)  # waiting our turn is not the site being slow
+                try:
+                    await self._slot(url)
+                except FetchRefused as refusal:
+                    raise _NoSlotError from refusal
+                waited = loop.time() - started
+                queued += waited
+                deadline.reschedule(end + waited)
             hops.append(url)
 
         try:
-            async with asyncio.timeout(_ROBOTS_WAIT_S):
+            async with asyncio.timeout(_ROBOTS_WAIT_S) as deadline:
                 page = await self.fetcher.get(
                     f"{origin}/robots.txt",
                     accept=frozenset({"text/plain"}),
@@ -295,9 +310,14 @@ class Polite:
                     before=paced,
                 )
             text = page.text
+        except _NoSlotError as error:
+            raise FetchRefused("timeout") from error
         except TimeoutError:
             text, ttl = "User-agent: *\nDisallow: /", _FAILED_ROBOTS_TTL_S
         except FetchRefused as refusal:
+            # after this long in our own queue, the fetcher's time ran out because of us
+            if refusal.reason == "timeout" and queued >= _ROBOTS_WAIT_S:
+                raise
             if refusal.status in (404, 410):  # no file: nothing is forbidden
                 text = ""
             else:  # refused, broken or unreadable: assume the site says no
