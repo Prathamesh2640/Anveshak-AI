@@ -25,7 +25,11 @@ class Providers(httpx.AsyncBaseTransport):
         failing: str = "",
         html_from: str = "",
         odd: httpx.Response | None = None,
+        model_statuses: list[int] | None = None,
+        html_query: str = "",
     ) -> None:
+        self.html_query = html_query  # empty: every query to html_from
+        self.model_statuses = list(model_statuses or [])  # one per summary request, then normal
         self.rate_limited, self.failing, self.html_from = rate_limited, failing, html_from
         self.odd = odd or httpx.Response(200, text="<html>sorry</html>")
         self.hosts: list[str] = []
@@ -35,6 +39,9 @@ class Providers(httpx.AsyncBaseTransport):
         self.hosts.append(host)
         if "groq" in host:
             question = body["messages"][1]["content"].split("\n")[0].removeprefix("Question: ")
+            if self.model_statuses:
+                status = self.model_statuses.pop(0)
+                return httpx.Response(status, headers={"retry-after": "1"})
             if self.rate_limited:
                 self.rate_limited -= 1
                 return httpx.Response(429, headers={"retry-after": "120"})
@@ -46,7 +53,7 @@ class Providers(httpx.AsyncBaseTransport):
                 },
             )
         name = "tavily" if "tavily" in host else "exa"
-        if name == self.html_from:
+        if name == self.html_from and body["query"] in (self.html_query or body["query"]):
             return self.odd
         if body["query"] == self.failing:
             return httpx.Response(500)
@@ -245,7 +252,7 @@ async def test_three_rate_limits_in_a_row_end_the_run(evals, settings):
 
 @pytest.mark.parametrize("odd", [httpx.Response(200, text="<html>x</html>"), httpx.Response(204)])
 async def test_an_answer_that_is_not_json_is_kept_as_an_error_and_replays(evals, settings, odd):
-    network = Providers(html_from="exa", odd=odd)
+    network = Providers(html_from="exa", odd=odd, html_query="learn sql free")
     assert await runner(evals, settings, network).run(["d1"], live=True) == 0
     sent = len(network.hosts)
 
@@ -265,3 +272,35 @@ async def test_a_failed_request_leaves_no_report_and_is_asked_again(evals, setti
     network = Providers()
     assert await runner(evals, settings, network).run(["d1"], live=True) == 0
     assert len(network.hosts) == 2  # the two that failed
+
+
+async def test_another_failure_ends_the_run_of_rate_limits(evals, settings):
+    live = runner(evals, settings, Providers(model_statuses=[429, 429, 500, 429]))
+
+    assert await live.run(["d3"], live=True) == 1
+
+    said = "\n".join(live.said)
+    assert "three rate limits" not in said
+    assert "ok" in [call.status for call in live.ledger.llm_calls]  # the run went on after the fourth 429
+    assert "(status 500): left for the next run" in said
+
+
+async def test_one_provider_failing_everywhere_makes_no_baseline(evals, settings):
+    network = Providers(html_from="exa")  # half of all d1 answers, all of exa's
+    live = runner(evals, settings, network)
+
+    assert await live.run(["d1"], live=True) == 1
+
+    said = "\n".join(live.said)
+    assert not (evals / "reports" / "b0.json").exists()
+    assert "d1 exa: 2 of 2 answers failed: " in said
+
+
+async def test_a_router_the_gateway_cannot_use_is_a_refusal_not_a_crash(evals, settings):
+    tier = router().tiers["T1"]
+    other = tier.models[0].model_copy(update={"provider": "elsewhere"})
+    broken = router().model_copy(update={"tiers": {"T1": tier.model_copy(update={"models": [other]})}})
+    await runner(evals, settings, Providers()).run(["d3"], live=True)  # searches get recorded
+
+    with pytest.raises(Refused, match="router.yaml"):
+        await runner(evals, settings, Providers(), router=broken).run(["d3"], live=True)
