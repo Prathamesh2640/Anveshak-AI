@@ -49,14 +49,15 @@ _SIBLINGS = frozenset({"p", "li", "tr", "td", "option"})  # opening one closes t
 # inline styles that keep text off the screen. A stylesheet class is not seen (stage 4's scanner covers it).
 _HIDING = re.compile(
     r"display\s*:\s*none|visibility\s*:\s*hidden|(?:font-size|opacity)\s*:\s*0(?![.\d]*[1-9])"
-    r"|(?:left|right|top|bottom|text-indent|margin-left)\s*:\s*-\d{3,}",
+    r"|(?<![-\w])(?:left|right|top|bottom|text-indent|margin-left)\s*:\s*-\d{3,}",
     re.IGNORECASE,
 )
-_COLLAPSED = re.compile(r"(?<![-\w])(?:height|width)\s*:\s*0(?![.\d]*[1-9])", re.IGNORECASE)
+_COLLAPSED = re.compile(r"(?<![-\w])(?:max-)?(?:height|width)\s*:\s*0(?![.\d]*[1-9])", re.IGNORECASE)
 
 
 def _hides(style: str) -> bool:
-    style = re.sub(r"/\*.*?\*/", "", style, flags=re.DOTALL)  # a browser ignores comments and reads escapes
+    # a browser ignores comments, an unclosed one to the end, and reads escapes
+    style = re.sub(r"/\*.*?(?:\*/|\Z)", "", style, flags=re.DOTALL)
     style = re.sub(
         r"\\([0-9a-fA-F]{1,6})\s?|\\(.)",
         lambda m: chr(min(int(m[1], 16), 0x10FFFF)) if m[1] else m[2],
@@ -83,7 +84,8 @@ def _bounded(text: str) -> str:
     kept: list[str] = []
     run = 0
     for char in text:
-        run = run + 1 if unicodedata.category(char)[0] == "M" else 0
+        parts = unicodedata.normalize("NFKD", char)  # U+FF9E is a letter until it is normalised into a mark
+        run = run + len(parts) if unicodedata.category(parts[0])[0] == "M" else 0
         if run <= _MAX_MARKS:
             kept.append(char)
     return "".join(kept)
@@ -150,6 +152,8 @@ class _Reader(HTMLParser):
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # a browser ignores the slash on an HTML element: <div hidden/> stays open and keeps hiding
         self.handle_starttag(tag, attrs)
+        if tag in self.CDATA_CONTENT_ELEMENTS:
+            self.set_cdata_mode(tag)  # its text is not markup, slash or no slash
         if tag in ("svg", "math"):
             self.handle_endtag(tag)
 

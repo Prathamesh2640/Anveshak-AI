@@ -1,5 +1,6 @@
 import time
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -120,3 +121,41 @@ def test_a_hostile_page_cannot_hold_the_server():
 
     assert time.perf_counter() - started < 3
     assert len(found.title) <= 300 and len(found.headings[0]) <= 200
+
+
+@pytest.mark.parametrize(
+    "html",
+    ['<p style="' + "/*a" * 40_000 + '">x</p>', "<p>a" + "\u0301\uff9e" * 80_000 + "</p>"],
+)
+def test_a_page_built_to_be_slow_is_read_quickly(html):
+    started = time.perf_counter()
+
+    extract(html)
+
+    assert time.perf_counter() - started < 2
+
+
+@pytest.mark.parametrize("mark", ["\uff9e", "\u0344"])
+def test_cleaning_a_second_time_changes_nothing_after_a_long_run_of_marks(mark):
+    once = plain("a" + mark * 40)
+
+    assert plain(once) == once
+
+
+@pytest.mark.parametrize("style", ["margin-top:-100px", "margin-bottom:-150px", "border-left:-100px"])
+def test_a_negative_margin_that_is_not_off_screen_hides_nothing(style):
+    assert "seen" in extract(f'<p style="{style}">seen</p>').text
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<p style="max-height:0;overflow:hidden">SECRET</p>',
+        '<p style="max-width:0; overflow: hidden">SECRET</p>',
+        '<p style="display:none /* never closed">SECRET</p>',
+        '<div><script/>"</div>" SECRET</script></div>',
+        '<div><style />"</div>" SECRET</style></div>',
+    ],
+)
+def test_more_ways_of_hiding_text_are_followed(html):
+    assert "SECRET" not in extract(html).text
