@@ -184,3 +184,6 @@ What every page and feed goes through.
   date. None is listed yet.
 - A bot-check token can be verified with Cloudflare for our own host, with only the secret and the token sent.
   No route asks for one yet.
+- An attack set of 300 cases runs offline against a stand-in model that obeys everything, and reports what still
+  reaches a person after each layer ([the table](../evals/reports/d5.md)). No link, image or prompt marker gets
+  through all layers; plain words do wherever the patterns do not know them.
