@@ -168,3 +168,11 @@ What every page and feed goes through.
 - One fetcher for every page: public http and https addresses only, the checked address is the one dialled,
   every redirect is checked again, and size, type and time are capped.
 - Each site's robots.txt is obeyed, redirect targets included, and a site is asked at most once a second.
+
+## Content safety
+
+- A pre-filter of plain patterns (English, Hindi, Hinglish; spaced or full-width letters and invisible characters
+  do not help) finds text that carries instructions. It is not a classifier and decodes nothing.
+- A piece of a page it flags is not kept as evidence or sent to a model; a model's gist or topic that is flagged is
+  replaced or dropped; a summary point that is flagged is not shown. A card whose title, description or gist is
+  flagged, or most of whose page is, is marked suspect: it is stored and never shown, and the mark stays.
