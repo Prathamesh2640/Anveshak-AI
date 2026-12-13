@@ -4,7 +4,10 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# these read what a person typed: never on a provider that trains on what it is sent
+USER_TEXT_NODES = frozenset({"scope", "intent", "summary"})
 
 
 class _Strict(BaseModel):
@@ -26,7 +29,7 @@ class Node(_Strict):
     temperature: float = Field(ge=0, le=2)
     json_mode: bool = Field(alias="json")
     timeout_ms: int = Field(gt=0)
-    reasoning_effort: Literal["low", "medium", "high"] | None = None  # for reasoning models only
+    reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = None  # for reasoning models only
 
 
 class Provider(_Strict):
@@ -37,6 +40,19 @@ class RouterConfig(_Strict):
     tiers: dict[str, Tier]
     nodes: dict[str, Node]
     providers: dict[str, Provider]
+
+    @model_validator(mode="after")
+    def _every_name_resolves(self) -> "RouterConfig":
+        for name, node in self.nodes.items():
+            if node.default not in self.tiers:
+                raise ValueError(f"node {name}: no tier {node.default}")
+            for model in self.tiers[node.default].models:
+                provider = self.providers.get(model.provider)
+                if provider is None:
+                    raise ValueError(f"node {name}: no provider {model.provider}")
+                if name in USER_TEXT_NODES and provider.trains_on_data:
+                    raise ValueError(f"node {name}: {model.provider} trains on what it is sent")
+        return self
 
 
 class LLMQuota(_Strict):

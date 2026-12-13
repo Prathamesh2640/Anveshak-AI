@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from anveshak.core.common.files import RouterConfig
 from anveshak.core.common.ledger import MemoryLedger
@@ -128,3 +128,97 @@ async def test_an_unknown_node_or_a_missing_key_sends_nothing(node, key, setting
 
     assert error.kind == "config"
     assert sent == [] and ledger.llm_calls == []
+
+
+def two_providers(nodes: dict[str, str]) -> dict:
+    node = {"temperature": 0.0, "json": True, "timeout_ms": 8000}
+    return {
+        "tiers": {
+            "T1": {"models": [{"provider": "groq", "id": "test-model"}], "max_out_tokens": 321},
+            "TP": {"models": [{"provider": "gemini", "id": "page-model"}], "max_out_tokens": 1200},
+        },
+        "nodes": {name: {"default": tier, **node} for name, tier in nodes.items()},
+        "providers": {"groq": {"trains_on_data": False}, "gemini": {"trains_on_data": True}},
+    }
+
+
+async def ask(config: RouterConfig, settings, node: str):
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=OK)
+
+    keyed = settings.model_copy(
+        update={"groq_api_key": SecretStr(KEY), "gemini_api_key": SecretStr("gemini-key")}
+    )
+    ledger = MemoryLedger()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        try:
+            result: Any = await Gateway(config, keyed, client, ledger).complete(node, "rules", "text")
+        except ProviderError as error:
+            result = error
+    return result, sent, ledger
+
+
+async def test_page_text_goes_to_the_page_provider_with_its_own_key(settings):
+    config = RouterConfig.model_validate(two_providers({"card": "TP"}))
+
+    result, (request,), ledger = await ask(config, settings, "card")
+
+    assert str(request.url).startswith("https://generativelanguage.googleapis.com/")
+    assert str(request.url).endswith("/openai/chat/completions")
+    assert request.headers["authorization"] == "Bearer gemini-key"
+    assert json.loads(request.content)["model"] == "page-model"
+    assert (result.provider, ledger.llm_calls[0].provider) == ("gemini", "gemini")
+
+
+@pytest.mark.parametrize("node", ["scope", "intent", "summary"])
+def test_user_text_on_a_provider_that_trains_is_refused_on_load(node):
+    with pytest.raises(ValidationError, match="trains on"):
+        RouterConfig.model_validate(two_providers({node: "TP"}))
+
+
+async def test_user_text_on_a_provider_that_trains_is_never_sent(settings):
+    config = RouterConfig.model_validate(two_providers({"summary": "T1"}))
+    providers = dict(config.providers)
+    providers["groq"] = providers["gemini"]  # past the load check, as a mistake in code would be
+
+    error, sent, _ = await ask(config.model_copy(update={"providers": providers}), settings, "summary")
+
+    assert error.kind == "config" and sent == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda c: c["tiers"]["TP"]["models"][0].update(id="<pin-after-provider-check>"),
+        lambda c: (
+            c["tiers"]["TP"]["models"][0].update(provider="elsewhere")
+            or c["providers"].update(elsewhere={"trains_on_data": True})
+        ),
+    ],
+)
+async def test_an_unpinned_model_or_an_unknown_provider_sends_nothing(change, settings):
+    config = two_providers({"card": "TP"})
+    change(config)
+
+    error, sent, ledger = await ask(RouterConfig.model_validate(config), settings, "card")
+
+    assert error.kind == "config"
+    assert sent == [] and ledger.llm_calls == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda c: c["nodes"]["card"].update(default="T9"),
+        lambda c: c["providers"].pop("gemini"),
+    ],
+)
+def test_a_node_without_its_tier_or_a_model_without_its_provider_is_refused_on_load(change):
+    config = two_providers({"card": "TP"})
+    change(config)
+
+    with pytest.raises(ValidationError):
+        RouterConfig.model_validate(config)

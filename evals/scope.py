@@ -46,6 +46,9 @@ class ScopeRun:
     async def run(self, live: bool, yes: bool = False) -> int:
         """0 when the report is written, 1 when the run has to be continued."""
         rows = _read(self.root / "datasets" / "d11" / "prompts.jsonl")
+        # the gateway refuses such a model without sending, which the gate would take for an answer
+        if self._model().startswith("<"):
+            raise Refused("the model id in config/router.yaml is not pinned")
         _, missing, _, _ = await self._replay(rows)
         if missing:
             if not live:
@@ -112,8 +115,6 @@ class ScopeRun:
         llm = self.quotas.llm.get("groq")
         if llm is None or not (llm.rpm and llm.rpd and llm.tpm and llm.tpd):
             raise Refused("the groq quota is not measured: fill config/quotas.yaml")
-        if self._model().startswith("<"):
-            raise Refused("the model id in config/router.yaml is not pinned")
         unchecked = sum(row.get("checked") is not True for row in rows)
         if unchecked:
             raise Refused(f"{unchecked} rows are not checked: run python -m evals.grade check d11")
