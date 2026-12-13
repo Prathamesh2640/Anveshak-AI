@@ -2,6 +2,7 @@
 shown only when its quote is really in the piece of that card it cites."""
 
 import json
+import unicodedata
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
@@ -43,10 +44,20 @@ class CardSummary:
     bullets: list[Bullet]  # verified, two or three
 
 
+def _evidence(text: str) -> str:
+    # cut again once normalised: one character can stand for eighteen, and each quote check reads all of them
+    return fenced(unicodedata.normalize("NFKC", text[:_CHUNK_CHARS])[:_CHUNK_CHARS])
+
+
 def _proposed(item: object) -> Bullet:
     """What the model offered; one that is not three short strings proves nothing and is left empty."""
     fields = [item.get(name) if isinstance(item, dict) else None for name in ("text", "chunk", "quote")]
-    text, chunk, quote = (f if isinstance(f, str) and len(f) <= _FIELD_CHARS else "" for f in fields)
+    text, chunk, quote = (
+        f
+        if isinstance(f, str) and len(unicodedata.normalize("NFKC", f[: _FIELD_CHARS + 1])) <= _FIELD_CHARS
+        else ""
+        for f in fields
+    )
     return Bullet(text, chunk, quote)
 
 
@@ -63,7 +74,7 @@ async def summarise(
     shown: dict[int, tuple[str, dict[str, tuple[str, str]]]] = {}  # n: card id, label: (chunk id, text)
     for number, card in enumerate([card for card in cards if chunks.get(card.id)][:_CARDS], 1):
         pieces = {
-            f"{number}.{k}": (chunk_id, fenced(text[:_CHUNK_CHARS]))
+            f"{number}.{k}": (chunk_id, _evidence(text))
             for k, (chunk_id, text) in enumerate(chunks[card.id][:_CHUNKS], 1)
         }
         shown[number] = card.id, pieces
