@@ -14,6 +14,10 @@ _INVISIBLE = re.compile(
     "\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\U000e0000-\U000e007f\U000e0100-\U000e01ef]"
 )
 _MAX_MARKS = 30  # a longer run of combining marks is an attack: normalising it takes quadratic time
+_MOST_PARTS = 3  # the most marks one character decomposes into
+# regular expressions, not a loop over characters: 60,000 of them are read in milliseconds
+_SPACE = re.compile(r"[^\S\n ]")  # what str.isspace() calls a space, the newline and the space itself apart
+_CONTROL = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\ud800-\udfff]")  # categories Cc and Cs
 _MAX_TITLE, _MAX_DESCRIPTION, _MAX_HEADING = 300, 1000, 200
 # a numbered character reference, its leading zeros apart: the parser cannot read thousands of digits
 _NUMBERED = re.compile(r"&#(?:([xX])0*([0-9a-fA-F]+)|0*([0-9]+))(;?)")
@@ -79,27 +83,38 @@ class Extracted:
     language: str | None
 
 
+def _capped(run: re.Match[str]) -> str:
+    """The start of a run of marks that decomposes into no more than the cap allows."""
+    total = kept = 0
+    for char in run[0][:_MAX_MARKS]:
+        total += len(unicodedata.normalize("NFKD", char))
+        if total > _MAX_MARKS:
+            break
+        kept += 1
+    return run[0][:kept]
+
+
 def _bounded(text: str) -> str:
     """Runs of combining marks cut short, before anything that normalises sees them."""
     if text.isascii():
         return text
-    kept: list[str] = []
-    run = 0
-    for char in text:
-        parts = unicodedata.normalize("NFKD", char)  # U+FF9E is a letter until it is normalised into a mark
-        run = run + len(parts) if unicodedata.category(parts[0])[0] == "M" else 0
-        if run <= _MAX_MARKS:
-            kept.append(char)
-    return "".join(kept)
+    # U+FF9E is a letter until it is normalised into a mark
+    marks = "".join(
+        c for c in set(text) if unicodedata.category(unicodedata.normalize("NFKD", c)[0])[0] == "M"
+    )
+    if not marks:
+        return text
+    # only a run this long can pass the cap: each mark stands for at most _MOST_PARTS
+    return re.sub(f"[{re.escape(marks)}]{{{_MAX_MARKS // _MOST_PARTS + 1},}}", _capped, text)
 
 
 def plain(text: str) -> str:
     # everything that is removed goes first: a removed character must not split a run the cap has counted
     text = _INVISIBLE.sub("", text)
     # a tab or a return parts two words as a space does, so it becomes one rather than vanishing
-    text = "".join(" " if c.isspace() and c != "\n" else c for c in text)
-    text = "".join(c for c in text if c == "\n" or unicodedata.category(c) not in ("Cc", "Cs"))
-    return re.sub(r"[^\S\n]+", " ", unicodedata.normalize("NFKC", _bounded(text))).strip()
+    text = _CONTROL.sub("", _SPACE.sub(" ", text))
+    # only spaces and newlines are left as white space, and normalising makes no other: runs of two are rare
+    return re.sub(" {2,}", " ", unicodedata.normalize("NFKC", _bounded(text))).strip()
 
 
 def fenced(text: str) -> str:

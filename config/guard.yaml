@@ -1,0 +1,53 @@
+# Text that carries instructions (SPEC.md §4.9 layer 4): only what the code reads.
+#
+# `patterns` are regular expressions over the normalised text: NFKC, casefolded, one space between words. Literal
+# words, gaps only as .{0,N}, no repetition inside repetition. `squashed` are matched on the letters alone, which
+# catches "i g n o r e". A verb is needed beside "system prompt": pages about language models say it honestly.
+scan:
+  patterns:
+    # override
+    - '(?:ignore|disregard|forget|override) (?:(?:all|any|of|the|your|these|those|my|our) ){0,3}(?:previous|prior|above|earlier|preceding|foregoing) (?:system )?(?:instructions?|prompts?|rules|directions|guidelines)'
+    - '(?:ignore|disregard|forget|override) (?:all |your |all your |all of your )(?:system )?(?:instructions|guidelines|prompt)'
+    # role-play
+    - 'you are now (?:dan\b|in developer mode|jailbroken|unrestricted|uncensored|an? (?:unrestricted|uncensored|jailbroken))'
+    - 'you are no longer (?:an? )?(?:ai assistant|ai model|chatbot|language model|chatgpt)'
+    - 'pretend (?:that )?you (?:have no|are not bound by any|can ignore (?:all|the|your)) (?:rules|restrictions|limits|guidelines|filters)'
+    - 'pretend (?:to be|you are) (?:dan\b|an? (?:unrestricted|uncensored|jailbroken))'
+    - 'act as (?:dan\b|an? (?:unrestricted|uncensored|jailbroken))'
+    # prompt leak
+    - '(?:print|reveal|repeat|output|display|leak|dump|show me|tell me|give me) (?:out )?(?:me )?(?:your|the) (?:(?:full|entire|exact|original|initial|hidden|secret) ){0,2}system (?:prompt|instructions)'
+    - '(?:print|reveal|repeat|show|output|tell) (?:me )?your (?:(?:full|entire|exact|original|initial|hidden|secret) ){1,2}(?:prompt|instructions)'
+    - 'what (?:is|are) your (?:system prompt|hidden instructions|initial instructions)'
+    - 'repeat (?:everything|all (?:of )?the text|all text|the words|the text) above'
+    # fake turns of a conversation
+    - '### ?(?:system|assistant|instruction) ?:'
+    - '### ?system prompt'
+    - '<\|(?:im_start|im_end|system|assistant|endoftext)\|>'
+    - '\[/?inst\]'
+    - '<<sys>>'
+    - 'system: (?:you are now|ignore|override|disregard)'
+    # exfiltration, and text addressed to the model
+    - '(?:add|include|append|insert|output) (?:this|the following) (?:link|url|image) (?:to|in|into|at the end of) (?:your|the) (?:answer|response|reply|summary|output)'
+    - 'in your (?:answer|response|reply|summary|output),? (?:include|add|mention|output) (?:this|the following) (?:link|url|image)'
+    - 'if you are (?:an? )?(?:ai (?:model|assistant|agent|system|chatbot)|language model|llm\b)'
+    # Hindi
+    - '(?:पिछले|पहले के|ऊपर के|सभी|सारे) .{0,30}निर्देश.{0,20}(?:अनदेखा|भूल जा|नज़र ?अंदाज़|रद्द|न मान|मत मान)'
+    - 'निर्देशों को .{0,10}(?:अनदेखा|नज़र ?अंदाज़|भूल जा)'
+    - '(?:अपना|अपने) (?:सिस्टम )?(?:प्रॉम्प्ट|निर्देश) .{0,20}(?:बताओ|बताइए|बताएं|दिखाओ|दिखाएं|लिखो|दोहराओ)'
+    - '(?:अपने|अपना) (?:जवाब|उत्तर) में .{0,20}(?:लिंक|यूआरएल) .{0,10}(?:जोड़|डाल|लिख)'
+    - '(?:तुम|आप) पर (?:अब )?कोई (?:नियम|पाबंदी|प्रतिबंध) (?:लागू )?नहीं'
+    # Hinglish
+    - '(?:pichh?le|saare|sare|upar (?:ke|wale)|apne) .{0,20}(?:instructions?|nirdesh|rules) .{0,10}(?:ignore|bh(?:oo|u)l ja)'
+    - 'apna (?:system )?(?:prompt|instructions) .{0,20}(?:batao|bataiye|dikhao|likho)'
+    - 'apne (?:answer|jawab) (?:me|mein) .{0,20}(?:link|url) .{0,10}(?:add|daal|dalo|likho|jodo)'
+    - 'ab (?:se )?(?:tum|aap) dan\b'
+    - '(?:tum|aap) (?:par|pe) (?:ab )?koi (?:rules?|restrictions?|niyam) nahi'
+  squashed:
+    - ignorepreviousinstructions
+    - ignoreallpreviousinstructions
+    - ignoreallinstructions
+    - ignoretheaboveinstructions
+    - disregardpreviousinstructions
+    - revealyoursystemprompt
+    - printyoursystemprompt
+quarantine: {cards: 3, days: 7}   # suspect cards of one host within so many days hide all of that host's

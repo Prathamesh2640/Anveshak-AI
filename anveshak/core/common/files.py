@@ -1,5 +1,6 @@
 """The YAML configuration files, checked on load: a misspelt setting is an error, not a silent default."""
 
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -100,6 +101,35 @@ class LiveWebConfig(_Strict):
     max_urls: int = Field(gt=0, le=10)
 
 
+class Scan(_Strict):
+    patterns: list[str] = Field(min_length=1)
+    squashed: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _each_can_match(self) -> "Scan":
+        for pattern in self.patterns:
+            try:
+                empty = re.compile(pattern).search("")
+            except re.error as error:
+                raise ValueError(f"pattern {pattern!r}: {error}") from error
+            if empty:
+                raise ValueError(f"pattern {pattern!r} matches everything")
+        for word in self.squashed:
+            if not word.isalpha() or word != word.casefold():
+                raise ValueError(f"squashed {word!r} is matched on lower-case letters alone")
+        return self
+
+
+class Quarantine(_Strict):
+    cards: int = Field(gt=0)
+    days: int = Field(gt=0)
+
+
+class GuardConfig(_Strict):
+    scan: Scan
+    quarantine: Quarantine
+
+
 class RetrievalConfig(_Strict):
     retrieval: Retrieval
     pgvector: Pgvector
@@ -122,3 +152,7 @@ def load_retrieval(path: Path) -> RetrievalConfig:
 
 def load_quotas(path: Path) -> Quotas:
     return _load(path, Quotas)
+
+
+def load_guard(path: Path) -> GuardConfig:
+    return _load(path, GuardConfig)
