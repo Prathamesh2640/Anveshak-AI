@@ -49,15 +49,15 @@ def _evidence(text: str) -> str:
     return fenced(unicodedata.normalize("NFKC", text[:_CHUNK_CHARS])[:_CHUNK_CHARS])
 
 
+def _short(field: str) -> bool:
+    # both lengths: normalising can stretch a string eighteen times, and can also shrink it
+    return len(field) <= _FIELD_CHARS and len(unicodedata.normalize("NFKC", field)) <= _FIELD_CHARS
+
+
 def _proposed(item: object) -> Bullet:
     """What the model offered; one that is not three short strings proves nothing and is left empty."""
     fields = [item.get(name) if isinstance(item, dict) else None for name in ("text", "chunk", "quote")]
-    text, chunk, quote = (
-        f
-        if isinstance(f, str) and len(unicodedata.normalize("NFKC", f[: _FIELD_CHARS + 1])) <= _FIELD_CHARS
-        else ""
-        for f in fields
-    )
+    text, chunk, quote = (f if isinstance(f, str) and _short(f) else "" for f in fields)
     return Bullet(text, chunk, quote)
 
 
