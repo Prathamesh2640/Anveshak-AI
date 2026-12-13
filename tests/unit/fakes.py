@@ -88,11 +88,15 @@ DOWN = ProviderError("groq", "timeout")
 class Index:
     def __init__(self, cards: list[CardRow]) -> None:
         self.found = list(cards)
+        self.more: dict[str, CardRow] = {}  # what a live lookup stored
         self.searched: list[tuple[str, bool, Any]] = []
 
     async def hybrid(self, query: str, vector: np.ndarray | None, filters: Any, n: int) -> list[CardRow]:
         self.searched.append((query, vector is not None, filters))
         return self.found[:n]
+
+    async def cards(self, ids: list[str]) -> dict[str, CardRow]:
+        return {i: self.more[i] for i in ids if i in self.more}
 
     async def chunks(self, card_ids: list[str], per_card: int = 3) -> dict[str, list[tuple[str, str]]]:
         return {i: [(f"{i}:{k}", text) for k, text in enumerate(EVIDENCE)] for i in card_ids}

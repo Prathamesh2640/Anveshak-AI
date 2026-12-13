@@ -1,0 +1,131 @@
+"""When our index answers weakly: one search, a few pages read and kept, and the topic noted if nothing did.
+
+Only the addresses a provider returns are used. What it says about them is thrown away, and every page is read by
+our own fetcher. Cards made here come from the page's own words, without a model: a person is waiting.
+"""
+
+import asyncio
+import hashlib
+from dataclasses import dataclass
+from datetime import date
+from typing import Protocol
+
+import structlog
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from anveshak.core import PIPELINE_VERSION
+from anveshak.core.cards.card import Source, make_cards
+from anveshak.core.cards.store import held, store_cards
+from anveshak.core.common.db import Database
+from anveshak.core.common.providers import ProviderError
+from anveshak.core.guard.fetch import FetchRefused, Page
+from anveshak.core.guard.sanitize import extract
+from anveshak.core.guard.scrub import scrub
+from anveshak.core.guard.verify import clean_text
+from anveshak.core.intent.scope import normalise
+from anveshak.core.retrieval.embed import Embedder
+from anveshak.core.retrieval.search import WebSearch, canonical_url
+
+_HTML = frozenset({"text/html", "application/xhtml+xml"})
+_QUERY_CHARS, _TOPIC_CHARS = 400, 120
+_SLOT_TTL_S = 2 * 86_400
+log = structlog.get_logger(__name__)
+
+
+class Reader(Protocol):
+    async def get(self, url: str, *, accept: frozenset[str]) -> Page: ...
+
+
+async def take_live_slot(state: Redis, cap: int, today: date) -> bool:
+    """One of the day's live lookups. No slot when the count cannot be kept."""
+    key = f"live:{today.isoformat()}"
+    try:
+        used = await state.incr(key)
+        if used == 1:
+            await state.expire(key, _SLOT_TTL_S)
+    except RedisError:
+        return False
+    return used <= cap
+
+
+@dataclass(frozen=True)
+class LiveWeb:
+    searches: list[WebSearch]  # the next is asked only when the one before fails
+    fetcher: Reader
+    db: Database
+    embedder: Embedder | None
+    search_s: float = 1.5
+    fetch_s: float = 2.5  # for all the pages together
+
+    async def look_up(self, query: str, max_urls: int) -> list[str]:
+        """Ids of the cards newly made. An address in the query is never searched for or fetched."""
+        wanted = clean_text(query[:_QUERY_CHARS])
+        if not wanted:
+            return []
+        addresses = await self._search(wanted, max_urls)
+        already = await held(self.db, [canonical_url(url) for url in addresses], fetched_only=True)
+        new = [url for url in addresses if canonical_url(url) not in already]
+        if not new:
+            return []
+
+        reads = [asyncio.create_task(self._read(url)) for url in new]
+        done, late = await asyncio.wait(reads, timeout=self.fetch_s)
+        for read in late:
+            read.cancel()
+        sources = [source for read in reads if read in done and (source := read.result())]
+        cards = await make_cards(sources, None)
+        await store_cards(self.db, cards, self.embedder, PIPELINE_VERSION)
+        return [card.id for card in cards]
+
+    async def _search(self, query: str, n: int) -> list[str]:
+        try:
+            async with asyncio.timeout(self.search_s):
+                for search in self.searches:
+                    try:
+                        hits = await search.search(query, n)
+                    except ProviderError as error:
+                        log.warning("live_search_failed", provider=search.name, error=error.kind)
+                        continue
+                    return list({canonical_url(hit.url): hit.url for hit in hits}.values())[:n]
+        except TimeoutError:
+            log.warning("live_search_slow")
+        return []
+
+    async def _read(self, url: str) -> Source | None:
+        try:
+            page = await self.fetcher.get(url, accept=_HTML)
+        except FetchRefused:
+            return None
+        seen = await asyncio.to_thread(extract, page.text)
+        return Source(
+            url=page.url,
+            kind="web",
+            adapter="web",
+            title=seen.title,
+            description=seen.description,
+            headings=seen.headings,
+            text=seen.text,
+            published=None,
+            duration_min=None,
+            language=seen.language,
+        )
+
+
+async def record_missing(db: Database, topic: str) -> None:
+    """Count a topic nothing answered, so it can be crawled later. Losing the count loses nothing else."""
+    topic = " ".join(scrub(topic).split())[:_TOPIC_CHARS]
+    if not topic:
+        return
+    values = {"hash": hashlib.sha256(normalise(topic).encode()).hexdigest(), "topic": topic}
+    statement = text(
+        "INSERT INTO index_requests (topic_hash, topic_scrubbed) VALUES (:hash, :topic)"
+        " ON CONFLICT (topic_hash) DO UPDATE SET hits = index_requests.hits + 1, last_seen = now()"
+    )
+    try:
+        async with db.tx() as connection:
+            await connection.execute(statement, values)
+    except SQLAlchemyError as error:
+        log.warning("missing_topic_not_recorded", error=type(error).__name__)

@@ -56,6 +56,16 @@ _CHUNK = text(
 )
 
 
+async def held(db: Database, urls: list[str], *, fetched_only: bool) -> set[str]:
+    """The canonical addresses with a live card. With `fetched_only`, only cards read from the page count."""
+    statement = text(
+        "SELECT canonical_url FROM cards WHERE canonical_url = ANY(:urls) AND expires_at > now()"
+        " AND (NOT CAST(:fetched AS boolean) OR type = 'article')"
+    )
+    async with db.tx() as connection:
+        return set((await connection.execute(statement, {"urls": urls, "fetched": fetched_only})).scalars())
+
+
 async def store_cards(
     db: Database, cards: list[NewCard], embedder: Embedder | None, pipeline_version: str
 ) -> None:
