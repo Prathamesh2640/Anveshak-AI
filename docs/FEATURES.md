@@ -90,6 +90,18 @@ The search engine's core. No endpoint uses it yet.
   two cards per site. Expired cards are never returned.
 - The search models run on this machine from checksummed files; without them search uses words only.
 
+## Filling the index
+
+Built and tested; the seed lists are drafts and nothing has been ingested yet.
+
+- A queue reads the feeds listed in `config/seeds`. Blog pages are fetched; video and podcast cards come from the
+  feed's own title and description. Running it again skips what is already there.
+- The model that reads page text has no tools, secrets or memory, returns a few fields that code checks, and sees
+  one site at a time. Without it, or over its measured limits, a card is built from the source's own words.
+- Page text goes only to the card model. What a person types never goes to a provider that trains on it.
+- A feed can refresh only its own cards; it cannot replace a card read from the page or made by another feed.
+- A status command counts the cards and says whether ingestion is healthy.
+
 ## Reading the web safely
 
 Building blocks for search. No endpoint uses them yet.

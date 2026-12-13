@@ -101,3 +101,11 @@ async def test_a_feed_refreshes_its_own_card_and_a_fetched_page_takes_it_over(da
     await store_cards(database, await make_cards([page(url, 10)], None), None, "v1")
 
     assert (await kept(maint, url))[0] == "A title"
+
+
+async def test_a_page_read_from_its_address_is_not_replaced_by_the_same_feeds_notes(database, url, maint):
+    await store_cards(database, await make_cards([page(url, 10)], None), None, "v1")
+
+    await store_cards(database, await make_cards([told(url, "rss", "Notes")], None), None, "v1")
+
+    assert (await kept(maint, url))[0] == "A title"

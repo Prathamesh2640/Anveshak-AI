@@ -1,0 +1,71 @@
+# DRAFT
+# Blog feeds for learning and careers, one address a line. These have not been fetched yet: run
+# `uv run python -m anveshak.workers.seed --kind blog --check` and delete what fails or what you do not want.
+# Removing the first line approves the list.
+
+# programming and the web
+https://www.freecodecamp.org/news/rss/
+https://realpython.com/atom.xml
+https://martinfowler.com/feed.atom
+https://jvns.ca/atom.xml
+https://simonwillison.net/atom/everything/
+https://blog.pragmaticengineer.com/rss/
+https://www.joshwcomeau.com/rss.xml
+https://css-tricks.com/feed/
+https://www.smashingmagazine.com/feed/
+https://developer.mozilla.org/en-US/blog/rss.xml
+https://blog.codinghorror.com/rss/
+https://www.joelonsoftware.com/feed/
+https://danluu.com/atom.xml
+https://eli.thegreenplace.net/feeds/all.atom.xml
+https://lucumr.pocoo.org/feed.atom
+https://nedbatchelder.com/blog/rss.xml
+https://blog.miguelgrinberg.com/feed
+https://pythonspeed.com/atom.xml
+https://overreacted.io/rss.xml
+https://www.baeldung.com/feed
+https://dev.to/feed
+
+# systems, data and operations
+https://www.brendangregg.com/blog/rss.xml
+https://brandur.org/articles.atom
+https://randomascii.wordpress.com/feed/
+https://blog.cloudflare.com/rss/
+https://github.blog/feed/
+https://stackoverflow.blog/feed/
+https://netflixtechblog.com/feed
+https://engineering.fb.com/feed/
+https://kubernetes.io/feed.xml
+https://go.dev/blog/feed.atom
+https://blog.rust-lang.org/feed.xml
+https://nodejs.org/en/feed/blog.xml
+https://use-the-index-luke.com/blog/feed
+https://blog.jooq.org/feed/
+https://www.crunchydata.com/blog/rss.xml
+https://www.postgresql.org/news.rss
+
+# security
+https://www.schneier.com/feed/atom/
+https://krebsonsecurity.com/feed/
+https://blog.trailofbits.com/feed/
+https://portswigger.net/research/rss
+
+# machine learning
+https://huyenchip.com/feed.xml
+https://lilianweng.github.io/index.xml
+https://karpathy.github.io/feed.xml
+https://magazine.sebastianraschka.com/feed
+https://machinelearningmastery.com/blog/feed/
+https://towardsdatascience.com/feed
+https://www.kdnuggets.com/feed
+https://www.analyticsvidhya.com/feed/
+
+# careers and ways of working
+https://www.kalzumeus.com/feed/articles/
+https://www.askamanager.org/feed
+https://interviewing.io/blog/feed
+https://www.lennysnewsletter.com/feed
+https://www.geeksforgeeks.org/feed/
+
+# Hindi
+https://www.hindime.net/feed/
