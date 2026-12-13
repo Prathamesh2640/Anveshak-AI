@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from anveshak.core.common.config import Settings
-from anveshak.core.common.files import load_quotas, load_router
+from anveshak.core.common.files import load_quotas, load_retrieval, load_router
 
 ROOT = Path(__file__).parents[2]
 
@@ -36,7 +36,10 @@ def test_the_committed_configs_load():
     assert all(quota.credits and quota.window for quota in quotas.search.values())
 
 
-@pytest.mark.parametrize("load, name", [(load_router, "router.yaml"), (load_quotas, "quotas.yaml")])
+@pytest.mark.parametrize(
+    "load, name",
+    [(load_router, "router.yaml"), (load_quotas, "quotas.yaml"), (load_retrieval, "retrieval.yaml")],
+)
 def test_an_unknown_setting_is_refused_rather_than_ignored(tmp_path, load, name):
     changed = tmp_path / name
     changed.write_text(

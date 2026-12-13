@@ -1,0 +1,6 @@
+# Own-index retrieval. `rerank` is how many fused candidates the cross-encoder reads: 20 take about 0.2 to 0.3 s
+# on a laptop CPU, 50 about twice the budget (evals/reports/model-bench.md).
+retrieval: {rrf_k: 60, candidates: 60, rerank: 20, max_per_domain: 2}
+pgvector: {ef_search: 100}
+calibration: {a: 1.0, b: 0.0}
+sufficiency: {t_low: 0.35, t_mid: 0.55, min_good_items: 2}

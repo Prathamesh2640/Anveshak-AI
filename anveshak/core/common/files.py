@@ -56,12 +56,45 @@ class Quotas(_Strict):
     search: dict[str, SearchQuota]
 
 
+class Retrieval(_Strict):
+    rrf_k: int = Field(gt=0)
+    candidates: int = Field(gt=0)
+    rerank: int = Field(gt=0)
+    max_per_domain: int = Field(gt=0)
+
+
+class Pgvector(_Strict):
+    ef_search: int = Field(gt=0)
+
+
+class Calibration(_Strict):
+    a: float
+    b: float
+
+
+class Sufficiency(_Strict):
+    t_low: float = Field(ge=0, le=1)
+    t_mid: float = Field(ge=0, le=1)
+    min_good_items: int = Field(gt=0)
+
+
+class RetrievalConfig(_Strict):
+    retrieval: Retrieval
+    pgvector: Pgvector
+    calibration: Calibration
+    sufficiency: Sufficiency
+
+
 def _load[Config: BaseModel](path: Path, model: type[Config]) -> Config:
     return model.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
 def load_router(path: Path) -> RouterConfig:
     return _load(path, RouterConfig)
+
+
+def load_retrieval(path: Path) -> RetrievalConfig:
+    return _load(path, RetrievalConfig)
 
 
 def load_quotas(path: Path) -> Quotas:

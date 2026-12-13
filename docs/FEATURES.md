@@ -82,6 +82,14 @@ Built and tested; the search endpoint that will call it does not exist yet.
 - A set of 60 labelled prompts and a measuring command, with the same spend checks as the baseline. Still to be
   checked by a person and measured.
 
+## Our own index
+
+The search engine's core. No endpoint uses it yet.
+
+- Cards are searched by words (English and Devanagari) and by meaning, and the two rankings are fused; at most
+  two cards per site. Expired cards are never returned.
+- The search models run on this machine from checksummed files; without them search uses words only.
+
 ## Reading the web safely
 
 Building blocks for search. No endpoint uses them yet.
