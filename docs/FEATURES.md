@@ -98,6 +98,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - `GET /v1/sessions/export` downloads everything the session holds as one JSON file: its dates, searches with their
   results, and feedback. A very large history is cut to the newest 2,000 searches and says so.
 - Without a valid session these are refused; reading never creates one.
+- `POST /v1/feedback` records thumbs up, thumbs down or "not what I meant" for one of the session's searches or
+  one of its results, with an optional reason of up to 200 characters, cleaned of personal details like a query.
+  Sending the same thing again changes only the reason.
 
 ## Scope gate
 
