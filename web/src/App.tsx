@@ -1,8 +1,9 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import mark from "../../brand/icon-192.png";
-import { cancel, type Format, type Level, search } from "./api";
+import { cancel, type Format, type Level, pastRun, search } from "./api";
+import History from "./History";
 import Results from "./Results";
-import { announce, apply, blank, failure, type View } from "./view";
+import { announce, apply, blank, failure, reopened, type View } from "./view";
 
 const TYPES: [string, Format | ""][] = [
   ["All", ""],
@@ -14,11 +15,15 @@ const LEVELS: Level[] = ["beginner", "intermediate", "advanced"];
 
 type Running = { controller: AbortController; runId?: string };
 
+/** A saved search takes the focus when it appears: the button that opened it is gone. */
+const focusHeading = (heading: HTMLElement | null) => heading?.focus();
+
 export default function App() {
   const [text, setText] = useState("");
   const [type, setType] = useState<Format | "">("");
   const [level, setLevel] = useState<Level | "">("");
   const [view, setView] = useState<View | null>(null);
+  const [notice, setNotice] = useState(""); // said when there is no search on the page
   const running = useRef<Running | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -47,6 +52,7 @@ export default function App() {
     halt();
     const mine: Running = { controller: new AbortController() };
     running.current = mine;
+    setNotice("");
     setView(blank(query));
     try {
       await search(
@@ -73,6 +79,37 @@ export default function App() {
     }
   }
 
+  /** Reopening uses the same slot as a search, so whichever a person asked for last is what they see. */
+  async function openRun(runId: string) {
+    halt();
+    const mine: Running = { controller: new AbortController() };
+    running.current = mine;
+    setView(null);
+    setNotice("Opening the saved search…");
+    try {
+      const run = await pastRun(runId, mine.controller.signal);
+      if (running.current !== mine) return;
+      running.current = null;
+      setType("");
+      setLevel("");
+      setView(reopened(run));
+    } catch (error) {
+      if (running.current !== mine) return;
+      running.current = null;
+      setView(failure(blank(""), error));
+    }
+  }
+
+  function clearAll() {
+    halt();
+    setText("");
+    setType("");
+    setLevel("");
+    setView(null);
+    setNotice("Your data was deleted.");
+    box.current?.focus();
+  }
+
   function submit(event?: FormEvent) {
     event?.preventDefault();
     const query = text.trim();
@@ -94,13 +131,13 @@ export default function App() {
   function chooseType(chosen: Format | "") {
     if (chosen === type) return;
     setType(chosen);
-    if (view) void run(view.query, chosen, level, view.threadId);
+    if (view?.query) void run(view.query, chosen, level, view.threadId);
   }
 
   function chooseLevel(chosen: Level | "") {
     if (chosen === level) return;
     setLevel(chosen);
-    if (view) void run(view.query, type, chosen, view.threadId);
+    if (view?.query) void run(view.query, type, chosen, view.threadId);
   }
 
   const guess = view?.assumed.audience_level;
@@ -109,6 +146,12 @@ export default function App() {
 
   return (
     <main className={view ? undefined : "start"}>
+      <History
+        latest={view?.phase === "done" && !view.saved ? view.runId : undefined}
+        onOpen={openRun}
+        onDeleted={clearAll}
+      />
+
       <header>
         <h1>
           <img src={mark} alt="" width="40" height="40" />
@@ -149,7 +192,11 @@ export default function App() {
         </div>
       </form>
 
-      {view && <h2 className="query">{view.query}</h2>}
+      {view?.query && (
+        <h2 key={view.saved ? view.runId : "live"} tabIndex={-1} ref={view.saved ? focusHeading : undefined}>
+          {view.query}
+        </h2>
+      )}
 
       {(guess !== undefined || level) && answered && (
         <div className="row chip">
@@ -171,7 +218,7 @@ export default function App() {
       {!!formats?.length && answered && <p className="chip">Assuming you want: {formats.join(", ")}</p>}
 
       <p role="status" aria-live="polite" className={view?.refusal ? "banner" : "status"}>
-        {view ? announce(view) : ""}
+        {view ? announce(view) : notice}
       </p>
 
       {view?.error && (
@@ -196,7 +243,9 @@ export default function App() {
           </p>
         </>
       )}
-      {!!view?.cards.length && <Results cards={view.cards} />}
+      {!!view?.cards.length && (
+        <Results cards={view.cards} runId={view.phase === "done" || view.saved ? view.runId : undefined} />
+      )}
     </main>
   );
 }
