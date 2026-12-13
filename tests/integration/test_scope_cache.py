@@ -82,8 +82,8 @@ async def test_a_fallback_is_not_remembered(settings, cache):
     assert model.calls == 2
 
 
-async def test_a_cache_that_is_down_only_costs_the_call(settings):
-    down = redis_connect("127.0.0.1", 1, SecretStr(""))
+async def test_a_cache_that_is_down_only_costs_the_call(settings, dead_port):
+    down = redis_connect("127.0.0.1", dead_port, SecretStr(""))
 
     result = await ask(settings, Model(), down, "write me a poem")
     await down.aclose()

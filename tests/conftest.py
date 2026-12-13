@@ -2,6 +2,7 @@ import asyncio.proactor_events
 import asyncio.selector_events
 import base64
 import socket
+import threading
 from contextlib import asynccontextmanager
 
 import httpx
@@ -62,6 +63,26 @@ def no_network(monkeypatch):
         asyncio.selector_events.BaseSelectorEventLoop,
     ):
         monkeypatch.setattr(loop, "sock_connect", _guarded_async(loop.sock_connect))
+
+
+@pytest.fixture(scope="session")
+def dead_port():
+    """A service that is down: it hangs up at once. Windows takes seconds to give up on a closed port."""
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen()
+
+    def hang_up():
+        while True:
+            try:
+                connection, _ = server.accept()
+            except OSError:
+                return
+            connection.close()
+
+    threading.Thread(target=hang_up, daemon=True).start()
+    yield server.getsockname()[1]
+    server.close()
 
 
 @pytest.fixture

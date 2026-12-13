@@ -16,8 +16,8 @@ async def test_alive_and_ready_with_all_services():
     assert ready.json() == {"status": "ready"}
 
 
-async def test_not_ready_names_the_failed_service():
-    async with client_for(create_app(Settings(redis_cache_port=1))) as client:
+async def test_not_ready_names_the_failed_service(dead_port):
+    async with client_for(create_app(Settings(redis_cache_port=dead_port))) as client:
         response = await client.get("/readyz")
 
     assert response.status_code == 503

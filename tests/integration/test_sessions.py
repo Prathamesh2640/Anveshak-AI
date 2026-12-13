@@ -236,11 +236,11 @@ async def test_a_cookie_delete_from_our_own_page_clears_the_cookie(client, maint
     assert await count(maint, sid) == 0
 
 
-async def test_without_the_denylist_nothing_passes_unchecked_and_nothing_is_deleted(client, maint):
+async def test_without_the_denylist_nothing_passes_unchecked_and_nothing_is_deleted(client, maint, dead_port):
     token, sid = await api_session(client)
     headers = {"X-Session-Token": token}
 
-    async with client_for(build(redis_state_port=1)) as broken:
+    async with client_for(build(redis_state_port=dead_port)) as broken:
         checked = await broken.get("/whoami", headers=headers)
         deleted = await broken.delete("/v1/sessions/me", headers=headers)
 
@@ -298,8 +298,8 @@ async def test_asking_for_a_session_again_keeps_the_one_the_browser_has(client, 
     assert await count(maint) == before
 
 
-async def test_creating_a_session_without_a_database_is_unavailable_not_a_crash():
-    async with client_for(build(db_port=1)) as broken:
+async def test_creating_a_session_without_a_database_is_unavailable_not_a_crash(dead_port):
+    async with client_for(build(db_port=dead_port)) as broken:
         response = await broken.post("/v1/sessions")
 
     assert response.status_code == 503
