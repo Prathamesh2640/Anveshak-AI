@@ -4,8 +4,12 @@ import re
 
 from anveshak.core.guard.sanitize import plain
 
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_HANDLE = re.compile(r"(?<![\w@])[\w.-]{2,}@[A-Za-z]{2,}(?![A-Za-z])")  # a payment address such as name@bank
+_PASSES = 5  # a real request settles in two or three
+# both start only where a run starts and give none of it back: a long run costs time in proportion to its length
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]++@[\w-]+(?:\.[\w-]+)+")
+_HANDLE = re.compile(
+    r"(?<![\w@.-])[\w.-]{2,}+@[A-Za-z]{2,}(?![A-Za-z])"
+)  # a payment address such as name@bank
 _PAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{5}\d{4}[A-Z](?![A-Za-z0-9])", re.IGNORECASE)
 # ten or more digits, however they are spaced, dotted, dashed or bracketed
 _DIGITS = re.compile(r"(?<!\d)\+?\(?\d(?:[\s.\-\u2013\u2014()]{0,3}\d){9,}(?!\d)")
@@ -43,6 +47,15 @@ def _once(text: str) -> str:
 
 def scrub(text: str) -> str:
     text = plain(text)  # full-width signs and invisible characters must not hide an identifier
-    while (cleaned := _once(text)) != text:  # taking one identifier out can uncover the next
+    for _ in range(_PASSES):  # taking one identifier out can uncover the next
+        cleaned = _once(text)
+        if cleaned == text:
+            return text
         text = cleaned
-    return text
+    # only a text built to be slow goes on changing: none of it is kept, rather than a pass for every link
+    return "[removed]"
+
+
+def scrub_cut(text: str, limit: int) -> str:
+    """Scrubbed whole and again once cut: either alone can leave an identifier standing."""
+    return scrub(scrub(text)[:limit])[:limit].strip()

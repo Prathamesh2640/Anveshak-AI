@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 import unicodedata
 from dataclasses import replace
 from uuid import uuid4
@@ -11,6 +12,8 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 
 from anveshak.api.app import create_app
+from anveshak.api.search import clean_query
+from anveshak.core.common.errors import AppError
 from tests.conftest import client_for
 from tests.unit.fakes import DOWN, Embedder, Gateway, Index, Reranker, card
 
@@ -216,3 +219,50 @@ async def test_a_follow_up_is_not_answered_with_another_conversations_answer(api
         return _cache_key(Ask("for beginners", Filters(), Overrides(), None, previous, uuid4()))
 
     assert key("sql joins") != key(None) != key("write my essay")
+
+
+@pytest.mark.parametrize("piece", ["\u3316", "\ufdfa", "a.", "a@", "1.111 ", "-", ".", "_ab@cd"])
+def test_no_text_under_the_limit_keeps_the_server_busy(piece):
+    # NFKC turns one character into as many as eighteen, and the patterns that scrub must not see them all
+    typed = (piece * 2000)[:2000]
+    started = time.perf_counter()
+
+    try:
+        query = clean_query(typed)
+    except AppError:
+        query = ""  # refused is as good as quick
+
+    assert time.perf_counter() - started < 0.4 and len(query) <= 2000
+
+
+@pytest.mark.parametrize("detail", ["98765 43210", "ravi.kumar@mail.example"])
+def test_a_detail_that_straddles_the_cut_is_removed_whole(detail):
+    # "\u2026" becomes three characters, so the limit falls inside the detail that follows
+    typed = "\u2026" * 663 + " " + detail
+
+    query = clean_query(typed)
+
+    assert "98765" not in query and "ravi" not in query
+
+
+def test_the_limit_falling_after_a_tax_id_does_not_uncover_it():
+    # 1,990 characters before it once "\u2026" is three, so the cut falls just behind the id
+    typed = "\u2026" * 500 + " " + "a " * 245 + "ABCDE1234FXYZ"
+
+    assert "ABCDE1234F" not in clean_query(typed)
+
+
+def test_a_chain_beside_text_that_grows_is_quick():
+    typed = "_ab@cd" * 100 + " " + "\u2026" * 1399
+    started = time.perf_counter()
+
+    clean_query(typed)
+
+    assert time.perf_counter() - started < 0.4
+
+
+def test_text_that_grows_far_past_the_limit_is_413():
+    with pytest.raises(AppError) as error:
+        clean_query("\ufdfa" * 2000)
+
+    assert error.value.status == 413

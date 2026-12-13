@@ -1,37 +1,48 @@
-"""POST /v1/search: the discovery pipeline over HTTP, a day's result cache and a session's run history."""
+"""POST /v1/search: the discovery pipeline over HTTP, as one answer or a stream of events that can be
+cancelled, with a day's result cache and a session's run history."""
 
 import asyncio
 import hashlib
 import json
 import time
 import unicodedata
+from collections.abc import AsyncGenerator
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+import anyio
 import structlog
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import StreamingResponse
 from prometheus_client import Counter
 from pydantic import BaseModel, ConfigDict, Field
 from redis.exceptions import RedisError
 from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from anveshak.api.sessions import current_principal
+from anveshak.api.sessions import Caller, current_principal
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.common.errors import AppError
 from anveshak.core.common.ids import uuid7
 from anveshak.core.graph.discover import MAX_RESULTS, Ask, Deps, Event, discover
 from anveshak.core.graph.runs import previous_query, save_run
-from anveshak.core.guard.scrub import scrub
+from anveshak.core.guard.sanitize import plain
+from anveshak.core.guard.scrub import scrub_cut
 from anveshak.core.intent.intent import Format, Level, Overrides
 from anveshak.core.intent.scope import normalise
 from anveshak.core.retrieval.index import Filters
 
 MAX_BODY_BYTES = 8 * 1024
 MAX_TEXT = 2000
+MAX_PLAIN = 3 * MAX_TEXT  # what the text may grow to when normalised, before anything reads it
 CACHE_TTL_S = 86_400
+POLL_S = 0.2  # how soon a cancel is noticed
+KEEPALIVE_S = 15.0
+STREAM_S = 120.0
+RUN_TTL_S = 130  # longer than any stream lives
 _STORES_DOWN = (RedisError, OSError, InterfaceError, OperationalError, PoolTimeoutError)
 
+CANCELLED = Counter("anv_cancelled_total", "Searches stopped by their caller")
 CACHE_HITS = Counter("anv_cache_hits_total", "Answers served from a cache", ["layer"])
 log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["search"])
@@ -138,6 +149,10 @@ def fold(events: list[Event]) -> dict[str, Any]:
     return answer
 
 
+class CancelOut(BaseModel):
+    cancelled: bool = True
+
+
 async def _small_body(request: Request) -> None:
     if len(await request.body()) > MAX_BODY_BYTES:
         raise AppError("payload_too_large", "The request body is too large.", 413)
@@ -151,8 +166,11 @@ def clean_query(typed: str) -> str:
         raise AppError("invalid_request", "The text holds a control character.", 422)
     if len(typed) > MAX_TEXT:
         raise AppError("payload_too_large", f"The text is longer than {MAX_TEXT} characters.", 413)
-    # scrubbing can lengthen text, so it is cut again: safety is judged on all that anything else reads
-    query = scrub(typed)[:MAX_TEXT].strip()
+    # NFKC turns one character into up to eighteen: refuse what grows too far, so no pattern sees a huge string
+    typed = plain(typed)
+    if len(typed) > MAX_PLAIN:
+        raise AppError("payload_too_large", f"The text is longer than {MAX_TEXT} characters.", 413)
+    query = scrub_cut(typed, MAX_TEXT)  # safety is judged on all that anything else reads
     if not query:
         raise AppError("invalid_request", "Say what you are looking for.", 422)
     return query
@@ -210,21 +228,163 @@ async def _previous(request: Request, principal: UUID | None, thread: UUID | Non
         return None
 
 
+async def _save(request: Request, ask: Ask, thread: UUID, answer: dict[str, Any]) -> None:
+    """Sessions keep their searches. A refusal is not a search, and neither is text stopped before its safety
+    was judged."""
+    if ask.principal is None or answer["refusal"] is not None or answer["intent"] is None:
+        return
+    try:
+        await save_run(request.app.state.db, ask.principal, ask.run_id, thread, ask.text, answer)
+    except (SQLAlchemyError, OSError) as error:
+        log.warning("run_not_saved", error=type(error).__name__)
+
+
+async def _feed(ask: Ask, deps: Deps, kept: list[Event] | None, queue: asyncio.Queue) -> None:
+    """The events of one search into `queue`, from the cache or from the pipeline."""
+    if kept is None:
+        async for event in discover(ask, deps):
+            queue.put_nowait(event)
+        return
+    for name, data in kept:
+        queue.put_nowait((name, data | {"run_id": str(ask.run_id)} if name == "done" else data))
+
+
+async def _announce(deps: Deps, run: str, principal: UUID | None) -> None:
+    """Who may cancel this run, for as long as it can be running."""
+    if deps.state is None:
+        return
+    try:
+        await deps.state.set(f"run:{run}", str(principal or "-"), ex=RUN_TTL_S)
+    except RedisError:
+        log.warning("run_cannot_be_cancelled", run_id=run)
+
+
+async def _stop_asked(deps: Deps, run: str) -> bool:
+    if deps.state is None:
+        return False
+    try:
+        return await deps.state.get(f"cancel:{run}") is not None
+    except RedisError:
+        return False
+
+
+async def _forget(deps: Deps, run: str) -> None:
+    if deps.state is None:
+        return
+    try:
+        await deps.state.delete(f"run:{run}", f"cancel:{run}")
+    except RedisError:
+        pass  # they expire on their own
+
+
+def _failure(error: BaseException, run: str, trace_id: str) -> dict[str, Any]:
+    """What a stream says once it has started. Never what went wrong inside."""
+    log.error("search_failed", run_id=run, error=type(error).__name__)
+    if isinstance(error, _STORES_DOWN):
+        return {"code": "upstream_unavailable", "trace_id": trace_id, "recoverable": True}
+    return {"code": "internal", "trace_id": trace_id, "recoverable": False}
+
+
+async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str) -> AsyncGenerator[str]:
+    loop = asyncio.get_running_loop()
+    run, number = str(ask.run_id), 0
+
+    def frame(name: str, data: dict[str, Any]) -> str:
+        nonlocal number
+        number += 1
+        return f"id: {number}\nevent: {name}\ndata: {json.dumps(data)}\n\n"
+
+    kept = await _cached(deps, key)
+    await _announce(deps, run, ask.principal)
+    queue: asyncio.Queue = asyncio.Queue()
+    work = asyncio.create_task(_feed(ask, deps, kept, queue))
+    work.add_done_callback(lambda _: queue.put_nowait(None))  # the end, however it ended
+    events: list[Event] = []
+    last: Event | None = None  # held back until the run is saved
+    try:
+        yield frame("ack", {"run_id": run, "thread_id": str(thread)})
+        started = spoke = checked = loop.time()
+        while True:
+            now = loop.time()
+            if now - checked >= POLL_S:
+                checked = now
+                if await _stop_asked(deps, run):
+                    CANCELLED.inc()
+                    last = "done", {"run_id": run, "cancelled": True}
+                    break
+            if now - started >= STREAM_S:
+                last = "error", {"code": "timeout", "recoverable": True}
+                break
+            try:
+                event = await asyncio.wait_for(queue.get(), POLL_S)
+            except TimeoutError:
+                if loop.time() - spoke >= KEEPALIVE_S:
+                    spoke = loop.time()
+                    yield ": keep-alive\n\n"
+                continue
+            if event is None:
+                error = work.exception()
+                if error is not None:
+                    last = "error", _failure(error, run, request.state.request_id)
+                break
+            events.append(event)
+            if event[0] == "done":
+                took = {"latency_ms": round((loop.time() - started) * 1000)} if kept else {}
+                last = "done", event[1] | took
+                continue
+            spoke = loop.time()
+            yield frame(*event)
+
+        work.cancel()
+        answer = fold(events)
+        if last and last[1].get("cancelled"):
+            answer["state"] = "CANCELLED"
+        elif kept is None:
+            await _keep(deps, key, events)
+        await _save(request, ask, thread, answer)
+        if last:
+            yield frame(*last)
+    finally:
+        work.cancel()
+        with anyio.CancelScope(shield=True):  # a client that left has cancelled us; still clean up
+            await _forget(deps, run)
+
+
+class _EventStream(StreamingResponse):
+    """A stream that is closed when its client goes, so the work behind it stops then and not later."""
+
+    body_iterator: AsyncGenerator[str]
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self.body_iterator.aclose()
+
+
 @router.post(
     "/search",
     summary="Find the few best sources for a need",
     dependencies=[Depends(_small_body)],
     openapi_extra={"x-rate-limit-class": "search"},
+    response_model=SearchOut,
     responses={
+        200: {"content": {"text/event-stream": {}}, "description": "One answer, or with `stream` its events"},
         403: {"description": "A session cookie was sent from outside our web page"},
         413: {"description": "The body is over 8 KB or the text over 2,000 characters"},
         503: {"description": "A store cannot be reached"},
     },
 )
 async def search(
-    request: Request, body: SearchIn, principal: Annotated[UUID | None, Depends(current_principal)]
-) -> SearchOut:
-    """A browser or a session gets five results and keeps a history; an anonymous call gets three."""
+    request: Request,
+    response: Response,
+    body: SearchIn,
+    principal: Annotated[UUID | None, Depends(current_principal)],
+) -> Any:
+    """A browser or a session gets five results and keeps a history; an anonymous call gets three.
+
+    With `stream` (the default) the events are `ack`, `intent`, `assumptions`, `state`, `card`, `summary` and
+    `done`, or `refusal`; `error` when something fails after the start."""
     started = time.perf_counter()
     deps: Deps = request.app.state.deps
     query = clean_query(body.text)
@@ -240,6 +400,16 @@ async def search(
     )
 
     key = _cache_key(ask)
+    if body.stream:
+        stream = _EventStream(
+            _stream(request, ask, deps, thread, key),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+        # a new browser session's cookie was set on `response`, which is not what is sent
+        stream.raw_headers.extend(h for h in response.headers.raw if h[0] != b"cache-control")
+        return stream
+
     events = await _cached(deps, key)
     if events is None:
         events = []
@@ -254,10 +424,32 @@ async def search(
         await _keep(deps, key, events)
 
     answer = fold(events)
-    if principal is not None and answer["refusal"] is None:
-        try:
-            await save_run(request.app.state.db, principal, ask.run_id, thread, query, answer)
-        except (SQLAlchemyError, OSError) as error:
-            log.warning("run_not_saved", error=type(error).__name__)
+    await _save(request, ask, thread, answer)
     latency_ms = round((time.perf_counter() - started) * 1000)
     return SearchOut(run_id=ask.run_id, thread_id=thread, latency_ms=latency_ms, **answer)
+
+
+@router.post(
+    "/search/{run_id}/cancel",
+    status_code=202,
+    summary="Stop a running search",
+    openapi_extra={"x-rate-limit-class": "write"},
+    responses={
+        403: {"description": "The run belongs to another session"},
+        404: {"description": "No such run is running"},
+        503: {"description": "A store cannot be reached"},
+    },
+)
+async def cancel(request: Request, run_id: UUID, found: Caller) -> CancelOut:
+    """A session stops its own runs. A keyless run is stopped by whoever holds its id, which is unguessable."""
+    state = request.app.state.deps.state
+    try:
+        owner = await state.get(f"run:{run_id}")
+        if owner is None:
+            raise AppError("not_found", "No such search is running.", 404)
+        if owner != "-" and (found is None or str(found[0].sid) != owner):
+            raise AppError("forbidden", "This search belongs to another session.", 403)
+        await state.set(f"cancel:{run_id}", "1", ex=RUN_TTL_S)
+    except RedisError as error:
+        raise AppError("upstream_unavailable", "Cancel is unavailable. Try again.", 503) from error
+    return CancelOut()

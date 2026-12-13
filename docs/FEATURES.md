@@ -83,6 +83,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - E-mail addresses, phone numbers, id numbers and coordinates are removed from a request before anything else reads
   it.
 - A whole answer is cached for a day. A slow request returns what is ready, marked degraded.
+- By default the answer arrives as a stream of events, cards before summaries. It is kept alive while quiet, closed
+  after two minutes, and stops when the client goes away.
+- `POST /v1/search/{run_id}/cancel` stops a running search within a second; only its own session can.
 - A topic nothing answered is counted, so it can be indexed later.
 
 ## Scope gate
