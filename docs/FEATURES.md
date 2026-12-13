@@ -69,9 +69,23 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Two eval sets with dataset cards: 100 retrieval queries and 120 answerable or unanswerable questions, in
   English, Hindi and Hinglish. Drafted, and still to be checked and graded by a person.
 
-## Scope gate
+## Search
 
-Built and tested; the search endpoint that will call it does not exist yet.
+- `POST /v1/search` takes a need in English, Hindi or Hinglish and answers with a few ranked sources, each with why
+  it matched and two or three summary points, and says how good the match is: found, partial or not found.
+- One model call reads the need, its language, any time limit and whether it is safe to serve. A request in crisis
+  gets a supportive message and no results; what was assumed about level and format is shown and can be overridden.
+- A summary point is shown only when its quote is really in that source's own text.
+- Our own index answers first. Only when it answers weakly, and at most 40 times a day, the web is searched and a
+  few pages are read by our own fetcher; what the search provider says about them is not kept.
+- A browser or a session gets five results, and its searches are stored for it alone. An anonymous call gets three
+  and nothing is stored. A follow-up in the same thread is read with the question before it.
+- E-mail addresses, phone numbers, id numbers and coordinates are removed from a request before anything else reads
+  it.
+- A whole answer is cached for a day. A slow request returns what is ready, marked degraded.
+- A topic nothing answered is counted, so it can be indexed later.
+
+## Scope gate
 
 - Decides whether a request can be served before any search or summary is paid for. Empty text, greetings and bare
   links are refused by rule at no cost; anything else gets one small model call.
@@ -84,7 +98,7 @@ Built and tested; the search endpoint that will call it does not exist yet.
 
 ## Our own index
 
-The search engine's core. No endpoint uses it yet.
+The search engine's core.
 
 - Cards are searched by words (English and Devanagari) and by meaning, and the two rankings are fused; at most
   two cards per site. Expired cards are never returned.
@@ -105,11 +119,10 @@ Built and tested; the seed lists are drafts and nothing has been ingested yet.
 
 ## Reading the web safely
 
-Building blocks for search. No endpoint uses them yet.
+What every page and feed goes through.
 
 - A summary bullet is kept only when its quote (4 to 25 words) is in the evidence it cites, word for word
   with only "a", "an" and "the" allowed to differ, and it holds no link, markup or hidden character.
-- E-mail addresses, phone numbers and id numbers can be removed from a request before it goes anywhere.
 - From a page, only the text a reader can see is kept: hidden elements and invisible characters are removed.
 - RSS, Atom, YouTube and podcast feeds are read, refusing XML entities, and text is cut into overlapping pieces.
 - One fetcher for every page: public http and https addresses only, the checked address is the one dialled,

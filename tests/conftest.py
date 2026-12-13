@@ -65,6 +65,12 @@ def no_network(monkeypatch):
         monkeypatch.setattr(loop, "sock_connect", _guarded_async(loop.sock_connect))
 
 
+@pytest.fixture(autouse=True)
+def no_local_models(monkeypatch):
+    """Loading the real models takes seconds; only their own tests do."""
+    monkeypatch.setenv("MODEL_DIR", "no-models-in-tests")
+
+
 @pytest.fixture(scope="session")
 def dead_port():
     """A service that is down: it hangs up at once. Windows takes seconds to give up on a closed port."""

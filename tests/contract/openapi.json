@@ -1,6 +1,444 @@
 {
   "components": {
     "schemas": {
+      "BulletOut": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "quote"
+        ],
+        "title": "BulletOut",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IntentOut": {
+        "properties": {
+          "audience_level": {
+            "title": "Audience Level",
+            "type": "string"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "freshness": {
+            "title": "Freshness",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "max_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Minutes"
+          },
+          "task_type": {
+            "title": "Task Type",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_type",
+          "topic",
+          "audience_level",
+          "formats",
+          "freshness",
+          "language",
+          "max_minutes"
+        ],
+        "title": "IntentOut",
+        "type": "object"
+      },
+      "Overrides": {
+        "additionalProperties": false,
+        "description": "What the caller chose. The model does not get to change it.",
+        "properties": {
+          "audience_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Level"
+          },
+          "formats": {
+            "default": [],
+            "items": {
+              "enum": [
+                "article",
+                "video",
+                "podcast"
+              ],
+              "type": "string"
+            },
+            "title": "Formats",
+            "type": "array"
+          }
+        },
+        "title": "Overrides",
+        "type": "object"
+      },
+      "Refusal": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "Refusal",
+        "type": "object"
+      },
+      "ResultOut": {
+        "properties": {
+          "duration_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Min"
+          },
+          "evidence_basis": {
+            "title": "Evidence Basis",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "relevance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relevance"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BulletOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "why_matched": {
+            "title": "Why Matched",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "id",
+          "url",
+          "title",
+          "source",
+          "type",
+          "duration_min",
+          "level",
+          "published",
+          "evidence_basis",
+          "relevance",
+          "why_matched",
+          "summary"
+        ],
+        "title": "ResultOut",
+        "type": "object"
+      },
+      "SearchFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "max_minutes": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Minutes"
+          },
+          "types": {
+            "default": [],
+            "items": {
+              "enum": [
+                "article",
+                "video",
+                "podcast"
+              ],
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "title": "SearchFilters",
+        "type": "object"
+      },
+      "SearchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "assumptions_override": {
+            "$ref": "#/components/schemas/Overrides",
+            "default": {
+              "formats": []
+            }
+          },
+          "filters": {
+            "$ref": "#/components/schemas/SearchFilters",
+            "default": {
+              "types": []
+            }
+          },
+          "max_wait_ms": {
+            "default": 15000,
+            "maximum": 15000.0,
+            "minimum": 1000.0,
+            "title": "Max Wait Ms",
+            "type": "integer"
+          },
+          "stream": {
+            "default": true,
+            "title": "Stream",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "What you need, in English, Hindi or Hinglish. At most 2,000 characters.",
+            "title": "Text",
+            "type": "string"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SearchIn",
+        "type": "object"
+      },
+      "SearchOut": {
+        "properties": {
+          "assumed": {
+            "additionalProperties": true,
+            "title": "Assumed",
+            "type": "object"
+          },
+          "caution": {
+            "title": "Caution",
+            "type": "boolean"
+          },
+          "degraded": {
+            "title": "Degraded",
+            "type": "boolean"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "FOUND",
+                  "PARTIAL",
+                  "NOT_FOUND"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "thread_id": {
+            "format": "uuid",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "thread_id",
+          "refusal",
+          "intent",
+          "assumed",
+          "state",
+          "degraded",
+          "caution",
+          "results",
+          "latency_ms"
+        ],
+        "title": "SearchOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "expires_at": {
@@ -24,6 +462,46 @@
           "expires_at"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
         "type": "object"
       }
     },
@@ -101,6 +579,66 @@
         ]
       }
     },
+    "/v1/search": {
+      "post": {
+        "description": "A browser or a session gets five results and keeps a history; an anonymous call gets three.",
+        "operationId": "search_v1_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "A session cookie was sent from outside our web page"
+          },
+          "413": {
+            "description": "The body is over 8 KB or the text over 2,000 characters"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "A store cannot be reached"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Find the few best sources for a need",
+        "tags": [
+          "search"
+        ],
+        "x-rate-limit-class": "search"
+      }
+    },
     "/v1/sessions": {
       "post": {
         "description": "A browser (`X-Anv-Client: web`) receives a cookie. Any other caller receives a token to send as\n`X-Session-Token`.",
@@ -134,7 +672,8 @@
         "summary": "Start an anonymous session",
         "tags": [
           "sessions"
-        ]
+        ],
+        "x-rate-limit-class": "session"
       }
     },
     "/v1/sessions/me": {
@@ -162,7 +701,8 @@
         "summary": "Delete this session and everything it owns",
         "tags": [
           "sessions"
-        ]
+        ],
+        "x-rate-limit-class": "session"
       }
     }
   }

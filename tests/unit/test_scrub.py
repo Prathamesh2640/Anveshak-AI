@@ -90,3 +90,23 @@ def test_a_salary_range_is_left_alone(text):
 @pytest.mark.parametrize("text", ["98765/43210", "98765_43210"])
 def test_a_mobile_number_split_by_a_slash_or_underscore_is_removed(text):
     assert scrub(f"ring {text} now") == "ring [phone] now"
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        "12.9716, 77.5946",
+        "12.9716,77.5946",
+        "12.9716 77.5946",
+        "-33.8688, 151.2093",
+        "12.9716° N, 77.5946° E",
+        "१२.९७१६, ७७.५९४६",
+    ],
+)
+def test_coordinates_are_replaced(place):
+    assert scrub(f"cafes near {place} please") == "cafes near [location] please"
+
+
+@pytest.mark.parametrize("text", ["python 3.12 vs 3.13", "gpa 8.75, 9.1", "version 1.2.345 and 2.0"])
+def test_ordinary_decimals_are_not_places(text):
+    assert scrub(text) == text

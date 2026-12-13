@@ -9,6 +9,13 @@ _HANDLE = re.compile(r"(?<![\w@])[\w.-]{2,}@[A-Za-z]{2,}(?![A-Za-z])")  # a paym
 _PAN = re.compile(r"(?<![A-Za-z0-9])[A-Z]{5}\d{4}[A-Z](?![A-Za-z0-9])", re.IGNORECASE)
 # ten or more digits, however they are spaced, dotted, dashed or bracketed
 _DIGITS = re.compile(r"(?<!\d)\+?\(?\d(?:[\s.\-\u2013\u2014()]{0,3}\d){9,}(?!\d)")
+# two decimals of three places or more, side by side: latitude and longitude as a map gives them
+# ponytail: degrees-minutes-seconds and geohashes pass; the interface never asks a person to type a place
+_PLACE = re.compile(
+    r"(?<![\w.])[-+]?\d{1,3}\.\d{3,}(?:\s{0,2}°)?(?:\s{0,2}[NSns](?![A-Za-z]))?"
+    r"(?:\s{0,3}[,;/]\s{0,3}|\s{1,3})"
+    r"[-+]?\d{1,3}\.\d{3,}(?:\s{0,2}°)?(?:\s{0,2}[EWew](?![A-Za-z]))?(?![\d.]*\d)"
+)
 _SPLIT_MOBILE = re.compile(r"(?<!\d)[6-9]\d{4}[/_]\d{5}(?!\d)")
 # "500000 - 800000" is a salary range in a search, not an account number
 _RANGE = re.compile(r"\d{2,6}000\s*[-\u2013\u2014]\s*\d{2,6}000")
@@ -29,6 +36,7 @@ def _number(match: re.Match[str]) -> str:
 
 def _once(text: str) -> str:
     text = _HANDLE.sub("[id]", _EMAIL.sub("[email]", text))
+    text = _PLACE.sub("[location]", text)  # before the digit runs, which would call a place a number
     text = _SPLIT_MOBILE.sub("[phone]", _PAN.sub("[id]", text))
     return _DIGITS.sub(_number, text)
 

@@ -41,7 +41,7 @@ MESSAGES = {  # fixed text: a model never writes what a person is told
     "crisis": "It sounds like you may be going through something hard. You deserve support: please talk to "
     "someone you trust, or contact your local emergency number.",  # verified helplines: stage 4
 } | scope_module.MESSAGES
-_PROMPTS = {
+PROMPTS = {
     "scope": scope_module.PROMPT,
     "intent": intent_module.PROMPT,
     "summary": summary_module.PROMPT,
@@ -123,8 +123,8 @@ def _manifest(deps: Deps) -> dict[str, Any]:
     return {
         "pipeline": PIPELINE_VERSION,
         "app_tag": deps.settings.app_tag,
-        "models": {node: router.tiers[router.nodes[node].default].models[0].id for node in _PROMPTS},
-        "prompts": {node: _digest(path) for node, path in _PROMPTS.items()},
+        "models": {node: router.tiers[router.nodes[node].default].models[0].id for node in PROMPTS},
+        "prompts": {node: _digest(path) for node, path in PROMPTS.items()},
         "embedder": deps.embedder.version if deps.embedder else None,
         "reranker": deps.reranker.version if deps.reranker else None,
     }

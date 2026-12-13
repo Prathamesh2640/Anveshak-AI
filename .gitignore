@@ -1,7 +1,9 @@
-# Claude Code tooling, local to this machine
+# Claude Code tooling and editor settings, local to this machine
 .claude/
 CLAUDE.md
 .headroom/
+.vscode/
+.worktrees/
 
 # secrets
 .env
@@ -34,3 +36,10 @@ htmlcov/
 # downloaded models; only the pinned list of files is kept
 /models/*
 !/models/manifest.json
+
+# web page
+node_modules/
+/web/dist/
+/web/coverage/
+/web/test-results/
+/web/playwright-report/
