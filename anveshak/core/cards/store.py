@@ -1,0 +1,72 @@
+"""Cards and their evidence, written one card to a transaction. Writing the same page again refreshes it."""
+
+from datetime import timedelta
+
+from sqlalchemy import text
+
+from anveshak.core.cards.card import NewCard
+from anveshak.core.common.db import Database
+from anveshak.core.rerank.rerank import card_text
+from anveshak.core.retrieval.embed import Embedder
+from anveshak.core.retrieval.index import vector_literal
+
+TTL = timedelta(days=30)
+
+_REFRESHED = (
+    "url",
+    "source",
+    "type",
+    "title",
+    "gist",
+    "audience_level",
+    "topics",
+    "duration_min",
+    "published",
+    "language",
+    "evidence_basis",
+    "source_adapter",
+)
+_COLUMNS = ("id", "canonical_url", *_REFRESHED)
+_UPSERT = text(
+    f"INSERT INTO cards ({', '.join(_COLUMNS)}, pipeline_version, fetched_at, expires_at, embedding,"
+    f" embedding_version) VALUES ({', '.join(f':{name}' for name in _COLUMNS)}, :pipeline_version, now(),"
+    " now() + CAST(:ttl AS interval), CAST(:embedding AS halfvec(384)), :embedding_version)"
+    " ON CONFLICT (id) DO UPDATE SET "
+    + ", ".join(
+        f"{name} = EXCLUDED.{name}"
+        for name in (
+            *_REFRESHED,
+            "pipeline_version",
+            "fetched_at",
+            "expires_at",
+            "embedding",
+            "embedding_version",
+        )
+    )
+)
+_CHUNK = text(
+    "INSERT INTO chunks (id, card_id, ord, text, expires_at)"
+    " VALUES (:id, :card_id, :ord, :text, now() + CAST(:ttl AS interval))"
+)
+
+
+async def store_cards(
+    db: Database, cards: list[NewCard], embedder: Embedder | None, pipeline_version: str
+) -> None:
+    vectors = await embedder.passages([card_text(card) for card in cards]) if embedder and cards else None
+    for number, card in enumerate(cards):
+        values = {name: getattr(card, name) for name in _COLUMNS} | {
+            "pipeline_version": pipeline_version,
+            "ttl": TTL,
+            "embedding": None if vectors is None else vector_literal(vectors[number]),
+            "embedding_version": None if vectors is None or embedder is None else embedder.version,
+        }
+        pieces = [
+            {"id": f"{card.id}:{c.ord}", "card_id": card.id, "ord": c.ord, "text": c.text, "ttl": TTL}
+            for c in card.chunks
+        ]
+        async with db.tx() as connection:
+            await connection.execute(_UPSERT, values)
+            await connection.execute(text("DELETE FROM chunks WHERE card_id = :id"), {"id": card.id})
+            if pieces:
+                await connection.execute(_CHUNK, pieces)

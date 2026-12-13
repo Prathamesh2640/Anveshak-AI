@@ -84,6 +84,11 @@ _WANTED = (
 )
 
 
+def vector_literal(vector: np.ndarray) -> str:
+    """A vector as pgvector reads one from text."""
+    return "[" + ",".join(f"{value:.6f}" for value in vector.tolist()) + "]"
+
+
 class Index:
     def __init__(self, db: Database, config: RetrievalConfig) -> None:
         self.db, self.config = db, config
@@ -105,7 +110,6 @@ class Index:
             f" FROM cards WHERE embedding IS NOT NULL AND {where} ORDER BY distance LIMIT :n)"
             " SELECT id FROM near ORDER BY distance, id"
         )
-        literal = "[" + ",".join(f"{value:.6f}" for value in vector.tolist()) + "]"
         async with self.db.tx() as connection:
             await connection.execute(
                 text(
@@ -114,7 +118,11 @@ class Index:
                 ),
                 {"ef": str(self.config.pgvector.ef_search)},
             )
-            return list((await connection.execute(statement, values | {"v": literal, "n": n})).scalars())
+            return list(
+                (
+                    await connection.execute(statement, values | {"v": vector_literal(vector), "n": n})
+                ).scalars()
+            )
 
     async def hybrid(self, query: str, vector: np.ndarray | None, filters: Filters, n: int) -> list[CardRow]:
         ranked = [await self.lexical(query, filters, n)]
