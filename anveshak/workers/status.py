@@ -44,7 +44,7 @@ async def report(db: Database, queue: Any) -> list[str]:
     known = counts.known / counts.cards if counts.cards else 1.0
     return [
         *(f"{g.type:8} {g.language:3} {g.evidence_basis:13} {g.cards}" for g in groups),
-        f"live cards: {counts.cards}",
+        _verdict(counts.cards > 0, f"live cards: {counts.cards}"),
         f"without embedding: {counts.unembedded}",
         f"expiring in 7 days: {counts.expiring}",
         f"queue depth: {await queue.zcard(queue.default_queue_name)}",
