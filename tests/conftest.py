@@ -102,6 +102,8 @@ def settings():
         anv_app_password="unit-test-only",
         jwt_private_key_b64=base64.b64encode(pem).decode(),
         jwt_kid="test",
+        ip_hash_secret="unit-test-only-address-hash-secret",
+        canary_token_seed="unit-test-only-canary-token-seed!",
     )
 
 

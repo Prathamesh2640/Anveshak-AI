@@ -66,6 +66,23 @@ def test_recordings_and_working_files_never_reach_git():
     assert result.stdout.split() == paths
 
 
+@pytest.mark.parametrize("name", ["ip_hash_secret", "canary_token_seed"])
+@pytest.mark.parametrize("value", [None, "", "x" * 31])
+def test_the_hashing_secrets_are_required_and_long(name, value):
+    given = {"anv_app_password": "p", "jwt_private_key_b64": "k", "jwt_kid": "k"}
+    given |= {"ip_hash_secret": "a" * 32, "canary_token_seed": "b" * 32}
+    given.pop(name) if value is None else given.update({name: value})
+
+    with pytest.raises(ValidationError) as refused:
+        Settings(_env_file=None, **given)  # type: ignore[arg-type]
+
+    assert name in str(refused.value) and "a" * 32 not in str(refused.value)
+
+
+def test_the_admin_token_is_not_a_setting_of_the_application():
+    assert not [name for name in Settings.model_fields if "admin" in name]  # SEC-A12
+
+
 def test_a_missing_setting_does_not_print_the_secrets_beside_it():
     with pytest.raises(ValidationError) as refused:
         Settings(_env_file=None, anv_app_password="fake-secret-value-0123456789")  # type: ignore[call-arg]
