@@ -67,3 +67,37 @@ async def test_without_an_embedder_the_card_is_still_stored(database, url, maint
         "SELECT embedding IS NULL AS blank, embedding_version FROM cards WHERE canonical_url = $1", url
     )
     assert (row["blank"], row["embedding_version"]) == (True, None)
+
+
+def told(url: str, feed: str, title: str) -> Source:
+    return Source(url, "podcast", feed, title, "What the feed says.", [], "", None, None, "en")
+
+
+async def kept(maint, url: str) -> tuple[str, list[str]]:
+    row = await maint.fetchrow("SELECT id, title FROM cards WHERE canonical_url = $1", url)
+    chunks = await maint.fetch("SELECT text FROM chunks WHERE card_id = $1 ORDER BY ord", row["id"])
+    return row["title"], [c["text"] for c in chunks]
+
+
+async def test_a_feed_cannot_rewrite_a_card_it_did_not_make(database, url, maint):
+    await store_cards(database, await make_cards([page(url, 10)], None), None, "v1")
+    before = await kept(maint, url)
+
+    await store_cards(
+        database, await make_cards([told(url, "https://bad.example/f", "Mine")], None), None, "v1"
+    )
+
+    assert await kept(maint, url) == before
+
+
+async def test_a_feed_refreshes_its_own_card_and_a_fetched_page_takes_it_over(database, url, maint):
+    for title, feed in (("First", "https://a.example/f"), ("Second", "https://a.example/f")):
+        await store_cards(database, await make_cards([told(url, feed, title)], None), None, "v1")
+    await store_cards(
+        database, await make_cards([told(url, "https://b.example/f", "Other")], None), None, "v1"
+    )
+    assert (await kept(maint, url))[0] == "Second"
+
+    await store_cards(database, await make_cards([page(url, 10)], None), None, "v1")
+
+    assert (await kept(maint, url))[0] == "A title"
