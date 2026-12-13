@@ -106,6 +106,7 @@ async def current_principal(request: Request, response: Response, found: Caller)
 @router.post(
     "/sessions",
     summary="Start an anonymous session",
+    openapi_extra={"x-rate-limit-class": "session"},
     response_model_exclude_none=True,
     responses={403: {"description": "A session cookie was sent from outside our web page"}, **_UNAVAILABLE},
 )
@@ -128,6 +129,7 @@ async def create_session(request: Request, response: Response, found: Caller) ->
     "/sessions/me",
     status_code=204,
     summary="Delete this session and everything it owns",
+    openapi_extra={"x-rate-limit-class": "session"},
     responses={403: {"description": "No valid session, or not sent by our web page"}, **_UNAVAILABLE},
 )
 async def delete_session(

@@ -1,6 +1,7 @@
 """Text to vectors with multilingual-e5-small on ONNX Runtime. No PyTorch, and no text leaves the machine."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol
 
 import numpy as np
@@ -8,6 +9,7 @@ from tokenizers import Tokenizer
 
 DIMENSIONS = 384
 _BATCH = 32
+MODEL_CALLS = 2  # at once in one model: more would only slow each of them
 
 
 class Embedder(Protocol):
@@ -39,12 +41,17 @@ class OnnxEmbedder:
     def __init__(self, session: Any, tokenizer: Tokenizer, version: str) -> None:
         prepare(tokenizer, 512)
         self.session, self.tokenizer, self.version = session, tokenizer, version
+        # its own threads: a caller who gives up does not stop the thread, so the limit is on threads
+        self._threads = ThreadPoolExecutor(MODEL_CALLS)
 
     async def queries(self, texts: list[str]) -> np.ndarray:
-        return await asyncio.to_thread(self._embed, [f"query: {text}" for text in texts])
+        return await self._in_thread([f"query: {text}" for text in texts])
 
     async def passages(self, texts: list[str]) -> np.ndarray:
-        return await asyncio.to_thread(self._embed, [f"passage: {text}" for text in texts])
+        return await self._in_thread([f"passage: {text}" for text in texts])
+
+    async def _in_thread(self, texts: list[str]) -> np.ndarray:
+        return await asyncio.get_running_loop().run_in_executor(self._threads, self._embed, texts)
 
     def _embed(self, texts: list[str]) -> np.ndarray:
         vectors = [np.zeros((0, DIMENSIONS), dtype=np.float32)]

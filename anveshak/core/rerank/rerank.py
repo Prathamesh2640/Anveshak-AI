@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -12,7 +13,7 @@ from prometheus_client import Gauge
 from tokenizers import Tokenizer
 
 from anveshak.core.common.files import Calibration
-from anveshak.core.retrieval.embed import OnnxEmbedder, feed, prepare
+from anveshak.core.retrieval.embed import MODEL_CALLS, OnnxEmbedder, feed, prepare
 from anveshak.core.retrieval.index import CardRow
 
 _BATCH = 32
@@ -30,10 +31,12 @@ class OnnxReranker:
     def __init__(self, session: Any, tokenizer: Tokenizer, version: str) -> None:
         prepare(tokenizer, 256)
         self.session, self.tokenizer, self.version = session, tokenizer, version
+        self._threads = ThreadPoolExecutor(MODEL_CALLS)  # see OnnxEmbedder
 
     async def scores(self, query: str, passages: list[str]) -> list[float]:
         """One logit per passage, in the order given."""
-        return await asyncio.to_thread(self._score, [(query, passage) for passage in passages])
+        pairs = [(query, passage) for passage in passages]
+        return await asyncio.get_running_loop().run_in_executor(self._threads, self._score, pairs)
 
     def _score(self, pairs: list[tuple[str, str]]) -> list[float]:
         scores: list[float] = []

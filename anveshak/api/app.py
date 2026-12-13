@@ -1,18 +1,34 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
+from functools import partial
+from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from anveshak.api import health, sessions
+from anveshak.api import health, search, sessions
 from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import register_error_handlers
+from anveshak.core.common.files import load_retrieval, load_router
+from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
+from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.graph.discover import PROMPTS, Deps
+from anveshak.core.graph.live import LiveWeb, record_missing
+from anveshak.core.guard.fetch import Fetcher, Polite
+from anveshak.core.rerank.rerank import load_models
+from anveshak.core.retrieval.index import Index
+from anveshak.core.retrieval.search import Exa, Tavily, WebSearch
 from anveshak.core.tenancy.sessions import Sessions
 from anveshak.core.tenancy.tokens import load_keys
+
+ROOT = Path(__file__).parents[2]
 
 
 async def _metrics() -> Response:
@@ -32,9 +48,46 @@ def create_app(settings: Settings) -> FastAPI:
         settings.jwt_kid_previous,
     )
 
+    # a config or prompt file that is missing or wrong stops the process here, not at the first search
+    for prompt in PROMPTS.values():
+        prompt.read_text(encoding="utf-8")
+    router = load_router(ROOT / "config" / "router.yaml")
+    retrieval = load_retrieval(ROOT / "config" / "retrieval.yaml")
+    client, ledger = httpx.AsyncClient(), DbLedger(db)
+    keyed = {"exa": (Exa, settings.exa_api_key), "tavily": (Tavily, settings.tavily_api_key)}
+    searches: list[WebSearch] = [
+        adapter(key, client, ledger)
+        for adapter, key in (keyed[name] for name in retrieval.live_web.adapters)
+        if key.get_secret_value()
+    ]
+    agent = settings.fetch_user_agent
+    reader = Polite(Fetcher(agent), redis_cache, redis_state, agent=agent)
+    live = LiveWeb(searches, reader, db, None) if searches else None  # no key: no slot is ever spent
+    deps = Deps(
+        gateway=Gateway(router, settings, client, ledger),
+        index=Index(db, retrieval),
+        embedder=None,
+        reranker=None,
+        cache=redis_cache,
+        config=retrieval,
+        settings=settings,
+        state=redis_state,
+        live=live,
+        missing=partial(record_missing, db),
+    )
+
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        manifest = ROOT / "models" / "manifest.json"
+        embedder, reranker = await asyncio.to_thread(load_models, settings.model_dir, manifest)
+        app.state.deps = replace(
+            app.state.deps,
+            embedder=embedder,
+            reranker=reranker,
+            live=replace(live, embedder=embedder) if live else None,
+        )
         yield
+        await client.aclose()
         await db.close()
         await redis_state.aclose()
         await redis_cache.aclose()
@@ -48,10 +101,12 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.db, app.state.redis_state, app.state.redis_cache = db, redis_state, redis_cache
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
+    app.state.deps = deps
     app.add_middleware(RequestMiddleware)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(sessions.router)
+    app.include_router(search.router)
     # internal only: the public proxy must not forward this path
     app.add_api_route("/metrics", _metrics, include_in_schema=False)
     return app
