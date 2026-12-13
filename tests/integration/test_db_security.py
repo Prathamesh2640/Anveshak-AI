@@ -11,13 +11,23 @@ from anveshak.core.common.ids import uuid7
 
 from .conftest import connect, migrate
 
-OWNED = ("runs", "feedback", "session_memory", "usage_daily")
+OWNED = ("runs", "feedback", "session_memory", "usage_daily", "run_results")
+NEW_TABLES = ("cards", "chunks", "run_results", "index_requests")
+
+CARD = (
+    "INSERT INTO cards (id, canonical_url, url, source, type, title, gist, evidence_basis, pipeline_version,"
+    " source_adapter, fetched_at, expires_at, embedding) VALUES ($1, $1, $1, 'site.example', 'article', $2, 'g',"
+    " 'full_text', 'v1', 'blog', now(), now() + interval '1 day', $3::halfvec)"
+)
+VECTOR = "[" + ",".join(["0.5"] * 384) + "]"
 
 
 @pytest.fixture
 async def two_principals(maint):
     """Two sessions, each owning one row in every protected table and one API key."""
     ids = (uuid7(), uuid7())
+    card = f"test-{uuid7()}"
+    await maint.execute(CARD, card, "a title", VECTOR)
     for pid in ids:
         await maint.execute(
             "INSERT INTO principals (id, kind, expires_at) VALUES ($1, 'session', now() + interval '1 day')",
@@ -38,8 +48,16 @@ async def two_principals(maint):
         )
         await maint.execute("INSERT INTO session_memory VALUES ($1, 'language', '\"en\"')", pid)
         await maint.execute("INSERT INTO usage_daily (principal_id, day) VALUES ($1, current_date)", pid)
+        await maint.execute(
+            "INSERT INTO run_results (run_id, principal_id, card_id, rank, relevance)"
+            " VALUES ($1, $2, $3, 1, 0.5)",
+            run,
+            pid,
+            card,
+        )
     yield ids
     await maint.execute("DELETE FROM principals WHERE id = ANY($1)", list(ids))
+    await maint.execute("DELETE FROM cards WHERE id = $1", card)
 
 
 @pytest.fixture
@@ -335,3 +353,90 @@ async def test_the_application_cannot_lower_what_a_provider_has_cost(statement, 
             await connection.execute(statement)
     finally:
         await connection.close()
+
+
+async def test_a_result_cannot_be_attached_to_another_principals_run(db, maint, two_principals):
+    a, b = two_principals
+    run_of_b = await maint.fetchval("SELECT id FROM runs WHERE principal_id = $1", b)
+    card = await maint.fetchval("DELETE FROM run_results WHERE run_id = $1 RETURNING card_id", run_of_b)
+
+    with pytest.raises(DBAPIError, match="foreign key"):
+        async with db.principal_tx(a) as connection:
+            await connection.execute(
+                text(
+                    "INSERT INTO run_results (run_id, principal_id, card_id, rank, relevance)"
+                    " VALUES (:run, :a, :card, 2, 0.1)"
+                ),
+                {"run": run_of_b, "a": a, "card": card},
+            )
+
+
+async def test_the_application_adds_cards_and_cannot_remove_them():
+    connection = await connect("anv_app")
+    try:
+        transaction = connection.transaction()
+        await transaction.start()
+        card = f"test-{uuid7()}"
+        await connection.execute(CARD, card, "नौकरी के लिए एक्सेल", VECTOR)
+        found = "SELECT count(*) FROM cards WHERE id = $1 AND fts @@ plainto_tsquery('simple', 'एक्सेल')"
+        assert await connection.fetchval(found, card) == 1
+        assert (
+            await connection.fetchval("SELECT vector_dims(embedding) FROM cards WHERE id = $1", card) == 384
+        )
+        await transaction.rollback()
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute("DELETE FROM cards")
+    finally:
+        await connection.close()
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "DELETE FROM runs",
+        "UPDATE run_results SET rank = 1",
+        "DELETE FROM run_results",
+        "SELECT topic_scrubbed FROM index_requests",
+        "UPDATE index_requests SET topic_scrubbed = 'x'",
+        "DELETE FROM index_requests",
+    ],
+)
+async def test_the_application_cannot_change_what_a_search_left_behind(statement):
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+async def test_a_missing_topic_is_counted_again_without_being_readable(maint):
+    upsert = (
+        "INSERT INTO index_requests (topic_hash, topic_scrubbed) VALUES ($1, 'a topic')"
+        " ON CONFLICT (topic_hash) DO UPDATE SET hits = index_requests.hits + 1, last_seen = now()"
+    )
+    topic = f"test-{uuid7()}"
+    connection = await connect("anv_app")
+    try:
+        await connection.execute(upsert, topic)
+        await connection.execute(upsert, topic)
+        assert await maint.fetchval("SELECT hits FROM index_requests WHERE topic_hash = $1", topic) == 2
+    finally:
+        await connection.close()
+        await maint.execute("DELETE FROM index_requests WHERE topic_hash = $1", topic)
+
+
+@pytest.mark.parametrize("table", NEW_TABLES)
+async def test_the_admin_sql_role_cannot_read_the_index_tables(table):
+    connection = await connect("anv_pub_ro")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(f"SELECT * FROM public.{table}")
+    finally:
+        await connection.close()
+
+
+async def test_the_vector_extension_can_scan_iteratively(maint):
+    version = await maint.fetchval("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+
+    assert tuple(int(part) for part in version.split(".")[:2]) >= (0, 8)
