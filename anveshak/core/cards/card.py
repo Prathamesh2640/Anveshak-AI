@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 from urllib.parse import urlsplit
 
 import structlog
@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from anveshak.core.cards.chunk import Chunk, chunk
 from anveshak.core.common.providers import ProviderError
-from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.gateway.gateway import LLMResult
 from anveshak.core.guard.sanitize import fenced
 from anveshak.core.guard.verify import clean_text
 from anveshak.core.retrieval.search import canonical_url
@@ -31,6 +31,10 @@ _LEVELS = frozenset({"beginner", "intermediate", "advanced"})
 _TYPES = {"blog": "article", "web": "article", "youtube": "video", "podcast": "podcast"}
 
 log = structlog.get_logger(__name__)
+
+
+class CardWriter(Protocol):
+    async def complete(self, node: str, system: str, user: str) -> LLMResult: ...
 
 
 @dataclass(frozen=True)
@@ -139,7 +143,7 @@ def _card(source: Source, entry: _Entry | None) -> NewCard:
     )
 
 
-async def make_cards(sources: list[Source], gateway: Gateway | None) -> list[NewCard]:
+async def make_cards(sources: list[Source], gateway: CardWriter | None) -> list[NewCard]:
     """One card per source, in order. Five sources share a model call; without one, cards are still built."""
     system = PROMPT.read_text(encoding="utf-8")
     cards: list[NewCard] = []

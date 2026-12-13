@@ -45,10 +45,10 @@ _UPSERT = text(
             "embedding_version",
         )
     )
-    # A feed only says what is at an address. It may refresh the card it made itself, but not one made from
-    # the page or by another feed; a page read from the address replaces anything.
-    + " WHERE EXCLUDED.type = 'article' OR cards.source_adapter = EXCLUDED.source_adapter"
-    " OR cards.expires_at <= now() RETURNING id"
+    # An article is read from its address and replaces anything. Video and podcast cards only repeat what a
+    # feed says is there: such a feed may refresh its own, never an article or another feed's card.
+    + " WHERE EXCLUDED.type = 'article' OR cards.expires_at <= now()"
+    " OR (cards.type <> 'article' AND cards.source_adapter = EXCLUDED.source_adapter) RETURNING id"
 )
 _CHUNK = text(
     "INSERT INTO chunks (id, card_id, ord, text, expires_at)"

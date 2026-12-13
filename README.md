@@ -29,3 +29,15 @@ Windows with WSL2 (`Ubuntu-24.04` with Docker) and [uv](https://docs.astral.sh/u
 uv run uvicorn anveshak.api.main:app
 uv run pytest
 ```
+
+## Filling the index
+
+Fetch the search models once with `uv run python -m scripts.models fetch`, read the lists in `config/seeds` and
+remove the `# DRAFT` line from those you approve. Then:
+
+```powershell
+uv run python -m anveshak.workers.seed --check   # fetch each feed once and report
+uv run python -m anveshak.workers.seed           # queue them
+uv run arq anveshak.workers.main.WorkerSettings  # work through the queue
+uv run python -m anveshak.workers.status         # what is in the index
+```

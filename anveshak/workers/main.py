@@ -1,0 +1,70 @@
+"""The ingestion worker: `uv run arq anveshak.workers.main.WorkerSettings`."""
+
+from pathlib import Path
+from typing import ClassVar
+
+import httpx
+from arq import func
+from arq.connections import RedisSettings
+
+from anveshak.core.common.config import Settings
+from anveshak.core.common.db import Database
+from anveshak.core.common.files import load_quotas, load_router
+from anveshak.core.common.ledger import DbLedger
+from anveshak.core.common.logging import setup_logging
+from anveshak.core.common.redis import connect
+from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.guard.fetch import Fetcher, Polite
+from anveshak.core.rerank.rerank import load_models
+from anveshak.workers.ingest import CardBudget, ingest_feed
+
+ROOT = Path(__file__).parents[2]
+
+
+def redis_settings(settings: Settings) -> RedisSettings:
+    """The queue lives in the store that never evicts."""
+    return RedisSettings(
+        host=settings.redis_state_host,
+        port=settings.redis_state_port,
+        password=settings.redis_password.get_secret_value() or None,
+        conn_retries=1,
+    )
+
+
+async def startup(ctx: dict) -> None:
+    settings = Settings()
+    setup_logging(settings.log_level)
+    database = Database(settings)
+    state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
+    cache = connect(settings.redis_cache_host, settings.redis_cache_port, settings.redis_password)
+    client = httpx.AsyncClient()
+    gateway = Gateway(load_router(ROOT / "config" / "router.yaml"), settings, client, DbLedger(database))
+    quota = load_quotas(ROOT / "config" / "quotas.yaml").llm.get("gemini")
+    agent = settings.fetch_user_agent
+    ctx.update(
+        db=database,
+        state=state,
+        cache=cache,
+        client=client,
+        polite=Polite(Fetcher(agent), cache, state, agent=agent),
+        gateway=CardBudget(gateway, state, quota),
+        embedder=load_models(settings.model_dir, ROOT / "models" / "manifest.json")[0],
+    )
+
+
+async def shutdown(ctx: dict) -> None:
+    await ctx["client"].aclose()
+    await ctx["state"].aclose()
+    await ctx["cache"].aclose()
+    await ctx["db"].close()
+
+
+class WorkerSettings:
+    # results are kept a day, for `status` and so that a feed queued twice in a day runs once
+    functions: ClassVar = [func(ingest_feed, keep_result=86_400)]
+    redis_settings = redis_settings(Settings())
+    on_startup = startup
+    on_shutdown = shutdown
+    max_jobs = 4
+    job_timeout = 300
+    max_tries = 3

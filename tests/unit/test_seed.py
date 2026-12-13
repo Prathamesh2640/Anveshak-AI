@@ -1,0 +1,131 @@
+import pytest
+
+from anveshak.core.common.files import LLMQuota
+from anveshak.core.common.providers import ProviderError
+from anveshak.workers.ingest import CardBudget
+from anveshak.workers.seed import FEEDS, Refused, read_list, seed
+
+DRAFT = "# DRAFT\nhttps://one.example/feed\n"
+
+
+class Queue:
+    def __init__(self) -> None:
+        self.jobs: list[tuple] = []
+
+    async def enqueue_job(self, name: str, *args, _job_id: str):
+        if any(job_id == _job_id for _, _, job_id in self.jobs):
+            return None
+        self.jobs.append((name, args, _job_id))
+        return object()
+
+
+def lists(folder, **files: str):
+    for name in FEEDS.values():
+        (folder / name).write_text(files.get(name.removesuffix(".txt"), "# nothing\n"), encoding="utf-8")
+    return folder
+
+
+def test_a_list_is_one_address_a_line_with_comments(tmp_path):
+    lists(tmp_path, blogs="# feeds\n\nhttps://one.example/feed  # a note\n", youtube="UC123_-abc\n")
+
+    assert read_list(tmp_path, "blog") == ["https://one.example/feed"]
+    assert read_list(tmp_path, "youtube") == [
+        "https://www.youtube.com/feeds/videos.xml?channel_id=UC123_-abc"
+    ]
+
+
+@pytest.mark.parametrize("line", ["ftp://one.example/feed", "one.example", "../x y"])
+def test_a_line_that_is_no_feed_address_is_refused(tmp_path, line):
+    lists(tmp_path, blogs=line)
+
+    with pytest.raises(Refused, match="line 1"):
+        read_list(tmp_path, "blog")
+
+
+async def test_a_list_the_owner_has_not_approved_is_refused(tmp_path):
+    queue = Queue()
+    lists(tmp_path, blogs=DRAFT)
+
+    with pytest.raises(Refused, match="DRAFT"):
+        await seed(tmp_path, ["blog"], queue, ask=lambda _: "yes", say=print)
+
+    assert queue.jobs == []
+
+
+async def test_nothing_is_queued_without_a_yes(tmp_path):
+    queue, said = Queue(), []
+    lists(tmp_path, blogs="https://one.example/feed\n")
+
+    with pytest.raises(Refused, match="yes"):
+        await seed(tmp_path, ["blog"], queue, ask=lambda _: "y", say=said.append)
+
+    assert queue.jobs == [] and "1 feeds, at most 4 model calls" in " ".join(said)
+
+
+async def test_each_feed_is_queued_once_a_day(tmp_path):
+    queue, said = Queue(), []
+    lists(
+        tmp_path,
+        blogs="https://one.example/feed\nhttps://one.example/feed\n",
+        podcasts="https://two.example/f\n",
+    )
+
+    await seed(tmp_path, ["blog", "podcast"], queue, ask=lambda _: "yes", say=said.append)
+    await seed(tmp_path, ["blog", "podcast"], queue, ask=lambda _: "yes", say=said.append)
+
+    assert [(name, args) for name, args, _ in queue.jobs] == [
+        ("ingest_feed", ("https://one.example/feed", "blog")),
+        ("ingest_feed", ("https://two.example/f", "podcast")),
+    ]
+    assert said[-1] == "queued 0 feeds"
+
+
+class Store:
+    def __init__(self, used: int = 0) -> None:
+        self.used = used
+        self.paced: list[int] = []
+
+    async def set(self, key, value, nx, px):
+        self.paced.append(px)
+        return True
+
+    async def incr(self, key):
+        self.used += 1
+        return self.used
+
+    async def expire(self, key, seconds):
+        pass
+
+
+class Model:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def complete(self, node, system, user, **_):
+        self.calls += 1
+        return "reply"
+
+
+GEMINI = LLMQuota(rpm=10, rpd=100, tpm=250_000, tpd=None)
+
+
+async def test_cards_use_a_share_of_the_day_and_keep_the_pace():
+    model, store = Model(), Store(used=29)
+    budget = CardBudget(model, store, GEMINI)
+
+    assert await budget.complete("card", "s", "u") == "reply"
+    with pytest.raises(ProviderError) as refused:
+        await budget.complete("card", "s", "u")
+
+    assert (refused.value.kind, model.calls) == ("rate_limited", 1)  # 30 of 100 a day
+    assert store.paced[0] == 6000  # ten a minute
+
+
+@pytest.mark.parametrize("quota", [None, LLMQuota(rpm=None, rpd=None, tpm=None, tpd=None)])
+async def test_without_measured_limits_no_card_call_is_made(quota):
+    model = Model()
+
+    with pytest.raises(ProviderError) as refused:
+        await CardBudget(model, Store(), quota).complete("card", "s", "u")
+
+    assert refused.value.kind == "config" and model.calls == 0
