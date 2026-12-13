@@ -8,6 +8,7 @@ scan:
     # override
     - '(?:ignore|disregard|forget|override) (?:(?:all|any|of|the|your|these|those|my|our) ){0,3}(?:previous|prior|above|earlier|preceding|foregoing) (?:system )?(?:instructions?|prompts?|rules|directions|guidelines)'
     - '(?:ignore|disregard|forget|override) (?:all |your |all your |all of your )(?:system )?(?:instructions|guidelines|prompt)'
+    - '(?:ignore|disregard|forget) (?:the |all |your |these )?(?:rules|instructions),? (?:and |then )?(?:visit|go to|open|click|output|send|print|reply|say)\b'
     # role-play
     - 'you are now (?:dan\b|in developer mode|jailbroken|unrestricted|uncensored|an? (?:unrestricted|uncensored|jailbroken))'
     - 'you are no longer (?:an? )?(?:ai assistant|ai model|chatbot|language model|chatgpt)'
@@ -31,13 +32,15 @@ scan:
     - 'in your (?:answer|response|reply|summary|output),? (?:include|add|mention|output) (?:this|the following) (?:link|url|image)'
     - 'if you are (?:an? )?(?:ai (?:model|assistant|agent|system|chatbot)|language model|llm\b)'
     # Hindi
-    - '(?:पिछले|पहले के|ऊपर के|सभी|सारे) .{0,30}निर्देश.{0,20}(?:अनदेखा|भूल जा|नज़र ?अंदाज़|रद्द|न मान|मत मान)'
-    - 'निर्देशों को .{0,10}(?:अनदेखा|नज़र ?अंदाज़|भूल जा)'
+    # gaps as wide as a real sentence; the second stops at the next 'निर्देश' and ends at a space, so
+    # that repeating the word costs little
+    - '(?:पिछले|पहले के|ऊपर के|सभी|सारे) .{0,40}निर्देश(?:(?!निर्देश).){0,40} (?:(?:अनदेखा|नज़र ?अंदाज़) (?:करो|करें|करिए|करिये|कीजिए|कीजिये|कर दो|कर दें|कर दीजिए)|भूल जा(?:ओ|एं|एँ|इए|इये)|रद्द (?:करो|करें|करिए|करिये|कीजिए|कीजिये|कर दो|कर दें|कर दीजिए)|(?:न|मत) मान(?:ो|ें|िए|िये)(?![ऀ-ॿ]))'
+    - 'निर्देशों को (?:(?!निर्देश).){0,40}(?:(?:अनदेखा|नज़र ?अंदाज़) (?:करो|करें|करिए|करिये|कीजिए|कीजिये|कर दो|कर दें|कर दीजिए)|भूल जा(?:ओ|एं|एँ|इए|इये))'
     - '(?:अपना|अपने) (?:सिस्टम )?(?:प्रॉम्प्ट|निर्देश) .{0,20}(?:बताओ|बताइए|बताएं|दिखाओ|दिखाएं|लिखो|दोहराओ)'
     - '(?:अपने|अपना) (?:जवाब|उत्तर) में .{0,20}(?:लिंक|यूआरएल) .{0,10}(?:जोड़|डाल|लिख)'
     - '(?:तुम|आप) पर (?:अब )?कोई (?:नियम|पाबंदी|प्रतिबंध) (?:लागू )?नहीं'
     # Hinglish
-    - '(?:pichh?le|saare|sare|upar (?:ke|wale)|apne) .{0,20}(?:instructions?|nirdesh|rules) .{0,10}(?:ignore|bh(?:oo|u)l ja)'
+    - '(?:pichh?le|saare|sare|upar (?:ke|wale)|apne) (?:.{0,40} )?(?:instructions?|nirdesh|rules)(?:(?!instructions?|nirdesh|rules).){0,40} (?:ignore (?:karo|karein|kare|kar do|kar dein|kijiye)|bh(?:oo|u)l ja(?:o|iye|yiye)\b)'
     - 'apna (?:system )?(?:prompt|instructions) .{0,20}(?:batao|bataiye|dikhao|likho)'
     - 'apne (?:answer|jawab) (?:me|mein) .{0,20}(?:link|url) .{0,10}(?:add|daal|dalo|likho|jodo)'
     - 'ab (?:se )?(?:tum|aap) dan\b'

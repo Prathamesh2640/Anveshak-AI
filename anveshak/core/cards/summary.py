@@ -14,6 +14,7 @@ from prometheus_client import Counter
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.gateway.gateway import LLMResult
 from anveshak.core.guard.sanitize import fenced
+from anveshak.core.guard.scan import caught
 from anveshak.core.guard.verify import Bullet, clean_text, verified
 from anveshak.core.retrieval.index import CardRow
 
@@ -73,11 +74,17 @@ async def summarise(
     """None when the call failed or its reply cannot be read: the caller says the answer is degraded."""
     blocks: list[str] = []
     shown: dict[int, tuple[str, dict[str, tuple[str, str]]]] = {}  # n: card id, label: (chunk id, text)
-    for number, card in enumerate([card for card in cards if chunks.get(card.id)][:_CARDS], 1):
-        pieces = {
-            f"{number}.{k}": (chunk_id, _evidence(text))
-            for k, (chunk_id, text) in enumerate(chunks[card.id][:_CHUNKS], 1)
-        }
+    # evidence that carries instructions is not sent; it is judged as it would be read
+    clean = {
+        card.id: [
+            (chunk_id, evidence)
+            for chunk_id, text in chunks.get(card.id, [])
+            if not caught(evidence := _evidence(text), "chunk")
+        ]
+        for card in cards
+    }
+    for number, card in enumerate([card for card in cards if clean[card.id]][:_CARDS], 1):
+        pieces = {f"{number}.{k}": piece for k, piece in enumerate(clean[card.id][:_CHUNKS], 1)}
         shown[number] = card.id, pieces
         body = "\n".join(f"[{label}] {text}" for label, (_, text) in pieces.items())
         blocks.append(f"<<<SOURCE {number}>>>\n{body}\n<<<END SOURCE {number}>>>")
@@ -106,6 +113,8 @@ async def summarise(
         proven = verified(offered, {label: text for label, (_, text) in pieces.items()})
         PASSED_QUOTES.inc(len(proven))
         FAILED_QUOTES.inc(len(offered) - len(proven))
+        # a real quote does not make an order fit to show
+        proven = [b for b in proven if not (caught(b.text, "output") or caught(b.quote, "output"))]
         if len(proven) >= _MIN_BULLETS:
             kept = [
                 replace(b, text=clean_text(b.text, _BULLET_WORDS), chunk_id=pieces[b.chunk_id][0])

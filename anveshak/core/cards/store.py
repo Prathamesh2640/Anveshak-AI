@@ -28,7 +28,7 @@ _REFRESHED = (
     "evidence_basis",
     "source_adapter",
 )
-_COLUMNS = ("id", "canonical_url", *_REFRESHED)
+_COLUMNS = ("id", "canonical_url", *_REFRESHED, "injection_suspect")
 _UPSERT = text(
     f"INSERT INTO cards ({', '.join(_COLUMNS)}, pipeline_version, fetched_at, expires_at, embedding,"
     f" embedding_version) VALUES ({', '.join(f':{name}' for name in _COLUMNS)}, :pipeline_version, now(),"
@@ -45,6 +45,8 @@ _UPSERT = text(
             "embedding_version",
         )
     )
+    # a page once found to give orders stays marked, however it reads the next time
+    + ", injection_suspect = cards.injection_suspect OR EXCLUDED.injection_suspect"
     # An article is read from its address and replaces anything. Video and podcast cards only repeat what a
     # feed says is there: such a feed may refresh its own, never an article or another feed's card.
     + " WHERE EXCLUDED.type = 'article' OR cards.expires_at <= now()"
