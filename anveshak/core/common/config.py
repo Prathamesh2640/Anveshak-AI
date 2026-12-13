@@ -38,5 +38,7 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr = SecretStr("")
     exa_api_key: SecretStr = SecretStr("")
 
+    app_tag: str = "dev"  # the release, written into every answer's manifest
+    scope_gate_enforce: bool = False  # a model's "no" only counts when true; rules always refuse
     model_dir: Path = Path("models")  # missing files: full-text search only
     fetch_user_agent: str = "AnveshakBot/0.1"  # sent with every page we fetch; robots.txt rules match it

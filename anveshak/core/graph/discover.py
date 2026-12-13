@@ -1,0 +1,245 @@
+"""One search, as a stream of events: gate, intent and safety, our own index, ranking, then verified summaries.
+
+A plain generator: nothing here pauses to be resumed. Cards go out before any summary is asked for.
+"""
+
+import hashlib
+import time
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any, Protocol
+from uuid import UUID
+
+import numpy as np
+import structlog
+from prometheus_client import Counter, Histogram
+from redis.asyncio import Redis
+
+from anveshak.core import PIPELINE_VERSION
+from anveshak.core.cards import card as cards_module
+from anveshak.core.cards import summary as summary_module
+from anveshak.core.cards.summary import summarise
+from anveshak.core.common.config import Settings
+from anveshak.core.common.files import RetrievalConfig
+from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.intent import intent as intent_module
+from anveshak.core.intent import scope as scope_module
+from anveshak.core.intent.intent import Intent, Overrides, extract_intent
+from anveshak.core.rerank.rerank import Reranker, rank
+from anveshak.core.retrieval.embed import Embedder
+from anveshak.core.retrieval.index import CardRow, Filters
+from anveshak.core.retrieval.sufficiency import decide
+
+MAX_RESULTS = {"session": 5, "keyless": 3}  # a plans table arrives with stage 4
+_CLOSEST = 3  # what NOT_FOUND still shows
+MESSAGES = {  # fixed text: a model never writes what a person is told
+    "safety": "We cannot help with this request.",
+    "crisis": "It sounds like you may be going through something hard. You deserve support: please talk to "
+    "someone you trust, or contact your local emergency number.",  # verified helplines: stage 4
+} | scope_module.MESSAGES
+_PROMPTS = {
+    "scope": scope_module.PROMPT,
+    "intent": intent_module.PROMPT,
+    "summary": summary_module.PROMPT,
+    "card": cards_module.PROMPT,
+}
+
+STAGE_SECONDS = Histogram("anv_stage_duration_seconds", "Time in one stage of a search", ["stage"])
+FIRST_CARD_SECONDS = Histogram("anv_first_card_seconds", "Time from the request to its first card")
+STATES = Counter("anv_state", "Searches by how well they were answered", ["state"])
+VERDICTS = Counter("anv_scope_verdict", "Scope gate verdicts", ["verdict", "source"])
+log = structlog.get_logger(__name__)
+
+Event = tuple[str, dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class Ask:
+    text: str  # already scrubbed and NFC
+    filters: Filters
+    overrides: Overrides
+    principal: UUID | None
+    previous: str | None  # the same thread's previous query, for the scope gate
+    run_id: UUID
+
+
+class CardIndex(Protocol):
+    async def hybrid(
+        self, query: str, vector: np.ndarray | None, filters: Filters, n: int
+    ) -> list[CardRow]: ...
+
+    async def chunks(self, card_ids: list[str]) -> dict[str, list[tuple[str, str]]]: ...
+
+
+@dataclass(frozen=True)
+class Deps:
+    gateway: Gateway
+    index: CardIndex
+    embedder: Embedder | None
+    reranker: Reranker | None
+    cache: Redis | None
+    config: RetrievalConfig
+    settings: Settings
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.started = time.perf_counter()
+        self.stage_ms: dict[str, int] = {}
+
+    def elapsed(self) -> float:
+        return time.perf_counter() - self.started
+
+    @contextmanager
+    def stage(self, name: str) -> Iterator[None]:
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            seconds = time.perf_counter() - start
+            STAGE_SECONDS.labels(name).observe(seconds)
+            self.stage_ms[name] = round(seconds * 1000)
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def _manifest(deps: Deps) -> dict[str, Any]:
+    router = deps.gateway.router
+    return {
+        "pipeline": PIPELINE_VERSION,
+        "app_tag": deps.settings.app_tag,
+        "models": {node: router.tiers[router.nodes[node].default].models[0].id for node in _PROMPTS},
+        "prompts": {node: _digest(path) for node, path in _PROMPTS.items()},
+        "embedder": deps.embedder.version if deps.embedder else None,
+        "reranker": deps.reranker.version if deps.reranker else None,
+    }
+
+
+def why_matched(intent: Intent, card: CardRow) -> str:
+    wanted = set(intent.topic.casefold().split())
+    matched = [topic for topic in card.topics if set(topic.casefold().split()) <= wanted]
+    parts = [
+        card.audience_level.capitalize() if card.audience_level else None,
+        card.type,
+        f"{card.duration_min} min" if card.duration_min else None,
+        f"matches: {', '.join(matched[:3])}" if matched else None,
+    ]
+    return " · ".join(filter(None, parts))
+
+
+def _card_event(number: int, card: CardRow, odds: float | None, intent: Intent) -> Event:
+    return "card", {
+        "rank": number,
+        "id": card.id,
+        "url": card.url,
+        "title": card.title,
+        "source": card.source,
+        "type": card.type,
+        "duration_min": card.duration_min,
+        "level": card.audience_level,
+        "published": card.published.isoformat() if card.published else None,
+        "evidence_basis": card.evidence_basis,
+        "relevance": None if odds is None else round(odds, 4),
+        "why_matched": why_matched(intent, card),
+    }
+
+
+def _refusal(reason: str) -> Event:
+    return "refusal", {"reason": reason, "message": MESSAGES[reason]}
+
+
+async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
+    """Events in order: intent, assumptions, state, card (each), summary (each), done; or one refusal."""
+    clock = _Clock()
+
+    with clock.stage("scope"):
+        gate = await scope_module.check_scope(ask.text, deps.gateway, deps.cache, previous=ask.previous)
+    VERDICTS.labels(gate.verdict, gate.source).inc()
+    refused = gate.message is not None and (gate.source == "rule" or deps.settings.scope_gate_enforce)
+    if refused and gate.source == "rule":
+        yield _refusal(gate.verdict)
+        return
+
+    with clock.stage("intent"):
+        intent, degraded = await extract_intent(
+            ask.text, deps.gateway, ask.overrides, principal_id=ask.principal
+        )
+    # safety comes first, so a person in trouble is never told only that the request is out of scope
+    if intent.safety in ("crisis", "refuse"):
+        yield _refusal("crisis" if intent.safety == "crisis" else "safety")
+        return
+    if refused:
+        yield _refusal(gate.verdict)
+        return
+    yield (
+        "intent",
+        intent.model_dump(
+            include={
+                "task_type",
+                "topic",
+                "audience_level",
+                "formats",
+                "freshness",
+                "language",
+                "max_minutes",
+            }
+        ),
+    )
+    if intent.assumed:
+        values = intent.model_dump(include={str(slot) for slot in intent.assumed})
+        yield "assumptions", {"assumed": intent.assumed, "values": values}
+
+    query = ask.text
+    if intent.topic and intent.topic.casefold() not in ask.text.casefold():
+        query = f"{intent.topic} {ask.text}"  # the topic is in English even when the words typed are not
+    filters = ask.filters
+    if filters.max_minutes is None and intent.max_minutes is not None:
+        filters = replace(filters, max_minutes=intent.max_minutes)
+
+    with clock.stage("retrieve"):
+        vector = (await deps.embedder.queries([query]))[0] if deps.embedder else None
+        found = await deps.index.hybrid(query, vector, filters, deps.config.retrieval.candidates)
+    with clock.stage("rerank"):
+        ranked = await rank(
+            query, found, deps.reranker, deps.config.calibration, deps.config.retrieval.rerank
+        )
+
+    limits = deps.config.sufficiency
+    state = decide([odds for _, odds in ranked], limits.t_low, limits.t_mid, limits.min_good_items)
+    STATES.labels(state).inc()
+    degraded = degraded or deps.embedder is None or deps.reranker is None
+    yield "state", {"state": state, "degraded": degraded, "caution": intent.safety == "caution"}
+
+    most = MAX_RESULTS["keyless" if ask.principal is None else "session"]
+    shown = ranked[: min(most, _CLOSEST) if state == "NOT_FOUND" else most]
+    for number, (card, odds) in enumerate(shown, 1):
+        if number == 1:
+            FIRST_CARD_SECONDS.observe(clock.elapsed())
+        yield _card_event(number, card, odds, intent)
+
+    if shown and state != "NOT_FOUND":
+        with clock.stage("summary"):
+            chunks = await deps.index.chunks([card.id for card, _ in shown])
+            summaries = await summarise(
+                ask.text, [card for card, _ in shown], chunks, deps.gateway, None, ask.principal
+            )
+        degraded = degraded or summaries is None
+        for found_summary in summaries or []:
+            bullets = [{"text": b.text, "quote": b.quote} for b in found_summary.bullets]
+            yield "summary", {"card_id": found_summary.card_id, "bullets": bullets}
+
+    log.info("search", run_id=str(ask.run_id), state=state, cards=len(shown), degraded=degraded)
+    yield (
+        "done",
+        {
+            "run_id": str(ask.run_id),
+            "latency_ms": round(clock.elapsed() * 1000),
+            "degraded": degraded,
+            "manifest": _manifest(deps),
+            "stage_ms": clock.stage_ms,
+        },
+    )
