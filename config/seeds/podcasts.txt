@@ -1,22 +1,11 @@
-# DRAFT
-# Podcast feeds, one address a line. These have not been fetched yet: run
-# `uv run python -m anveshak.workers.seed --kind podcast --check` and delete what fails or what you do not want.
-# Removing the first line approves the list.
+# Podcast feeds, one address a line. Approved on 2026-12-13 after a check fetch: run
+# `uv run python -m anveshak.workers.seed --kind podcast --check` to see which still answer.
 
-https://changelog.com/podcast/feed
-https://changelog.com/practicalai/feed
-https://changelog.com/gotime/feed
-https://changelog.com/jsparty/feed
 https://changelog.com/shipit/feed
-https://changelog.com/founderstalk/feed
 https://talkpython.fm/episodes/rss
 https://pythonbytes.fm/episodes/rss
-https://realpython.com/podcasts/rpp/feed
-https://feed.syntax.fm/rss
 https://softwareengineeringdaily.com/feed/podcast/
 https://www.se-radio.net/feed/
-https://lexfridman.com/feed/podcast/
 https://rustacean-station.org/podcast.rss
 https://kubernetespodcast.com/feeds/audio.xml
 https://feeds.megaphone.fm/darknetdiaries
-https://freecodecamp.libsyn.com/rss
