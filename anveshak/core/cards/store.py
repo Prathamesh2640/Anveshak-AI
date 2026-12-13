@@ -1,4 +1,6 @@
-"""Cards and their evidence, written one card to a transaction. Writing the same page again refreshes it."""
+"""Cards and their evidence, written one card to a transaction. Writing the same page again refreshes it.
+
+`source_adapter` names the feed an entry came from."""
 
 from datetime import timedelta
 
@@ -43,6 +45,10 @@ _UPSERT = text(
             "embedding_version",
         )
     )
+    # A feed only says what is at an address. It may refresh the card it made itself, but not one made from
+    # the page or by another feed; a page read from the address replaces anything.
+    + " WHERE EXCLUDED.type = 'article' OR cards.source_adapter = EXCLUDED.source_adapter"
+    " OR cards.expires_at <= now() RETURNING id"
 )
 _CHUNK = text(
     "INSERT INTO chunks (id, card_id, ord, text, expires_at)"
@@ -66,7 +72,8 @@ async def store_cards(
             for c in card.chunks
         ]
         async with db.tx() as connection:
-            await connection.execute(_UPSERT, values)
+            if (await connection.execute(_UPSERT, values)).first() is None:
+                continue  # the card that is there stays, and so does its evidence
             await connection.execute(text("DELETE FROM chunks WHERE card_id = :id"), {"id": card.id})
             if pieces:
                 await connection.execute(_CHUNK, pieces)
