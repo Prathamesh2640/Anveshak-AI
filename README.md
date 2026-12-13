@@ -13,7 +13,8 @@ run on free tiers.
 
 **Status:** the foundation (stage 1) is complete: API, database with per-session isolation, anonymous sessions
 and CI. The code for stage 2 (search providers, model gateway, eval runner, and a gate that decides whether a
-request can be served) is in place; its numbers are not measured yet. Search works over the API and in a web page.
+request can be served) is in place. Search works over the API and in a web page. The commands that measure it
+against the baseline are built; no number has been measured yet.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
@@ -46,12 +47,26 @@ npm run build    # npm run size checks the limit on initial JavaScript
 
 ## Filling the index
 
-Fetch the search models once with `uv run python -m scripts.models fetch`, read the lists in `config/seeds` and
-remove the `# DRAFT` line from those you approve. Then:
+Fetch the search models once with `uv run python -m scripts.models fetch` (they stay in `models/`, out of git;
+without them search uses words only). The feed lists are in `config/seeds`; a list whose first line is `# DRAFT` is
+refused until it has been read and that line removed. Set `FETCH_USER_AGENT` in `.env` to name a contact URL, then:
 
 ```powershell
 uv run python -m anveshak.workers.seed --check   # fetch each feed once and report
 uv run python -m anveshak.workers.seed           # queue them
 uv run arq anveshak.workers.main.WorkerSettings  # work through the queue
 uv run python -m anveshak.workers.status         # what is in the index
+```
+
+## Measuring
+
+The eval sets were checked by a model (`checked_by` on each row); grades are a person's unless marked `by`
+(`uv run python -m evals.grade`). A run replays recorded answers;
+`--live` states what it will spend and asks before spending it.
+
+```powershell
+uv run python -m evals.run b0                            # the baseline: search top five, one summary
+uv run python -m evals.run s3 --summaries 20             # our own search beside it (500 cards or more)
+uv run python -m evals.grade d1 --pool s3                # grade what both found, without seeing which
+uv run python -m evals.scope                             # the gate that decides what can be served
 ```

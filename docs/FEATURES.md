@@ -51,7 +51,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 
 ## Providers
 
-- Web search through Tavily and Exa, and a language model gateway (Groq).
+- Web search through Tavily and Exa, and a language model gateway: Groq for what a person types, and Gemini for
+  public page text only.
 - Keys travel in headers only, every call has a timeout, and unusable links are dropped.
 - Every request is counted in a ledger that holds no query text. The application can add to it but not edit,
   backdate or lower what a provider has cost.
@@ -74,7 +75,7 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   be measured is reported as not measured.
 - A grade given by a model is marked as such, and every report says how many were.
 - Two eval sets with dataset cards: 100 retrieval queries and 120 answerable or unanswerable questions, in
-  English, Hindi and Hinglish. Drafted, and still to be checked and graded by a person.
+  English, Hindi and Hinglish. Drafted and checked by a model, not by a person; not yet graded.
 
 ## Search
 
@@ -145,7 +146,7 @@ The search engine's core.
 
 ## Filling the index
 
-Built and tested; the seed lists are drafts and nothing has been ingested yet.
+Built and tested; the feed lists (48 blogs, 8 podcasts) are approved and nothing has been ingested yet.
 
 - A queue reads the feeds listed in `config/seeds`. Blog pages are fetched; podcast cards come from the feed's own
   title and description. Running it again skips what is already there.

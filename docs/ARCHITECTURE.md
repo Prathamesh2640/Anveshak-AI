@@ -30,14 +30,25 @@ flowchart LR
 
 ## Request path
 
+E-mail addresses, phone numbers, id numbers and decimal coordinates are removed from the text once, on arrival, so
+nothing after that ever reads them.
+
 1. Check that the request is something the service can serve. Fixed rules catch empty text, greetings and bare
    links at no cost; a recent verdict is reused; otherwise the smallest model answers with one word. A request that
-   cannot be served gets an honest reason and costs no search or summary. If that model cannot answer, the request
-   goes through: the check saves cost and is not a security control, and safety checks run separately.
-2. Work out the intent, and ask a clarifying question if the answer would change the results.
+   cannot be served gets an honest reason and costs no search or summary. A refusal is an answer of its own kind,
+   neither an error nor "not found", with a fixed message. If that model cannot answer, the request goes through:
+   the check saves cost and is not a security control, and safety checks run separately.
+2. Work out the intent and whether the request is safe to serve (a request in crisis, or one to be refused, gets a
+   fixed message and no results), and ask a clarifying question if the answer would change the results.
 3. Search our own index first. Search the live web only when the index is not good enough, under hard daily caps.
 4. Re-rank, then decide: found, partly found, or not found.
 5. Summarise. Every claim carries a quote that is matched against the stored source, or the claim is dropped.
+
+The embedding and re-ranking models are files that may be absent: the index is then searched by words only, nothing
+is called found, and the answer says it is degraded.
+
+Cards come from blog and podcast feeds. Video is not ingested yet: YouTube's robots.txt forbids its channel feeds,
+and no YouTube API is used.
 
 ## Rules the design holds to
 
