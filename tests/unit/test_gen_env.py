@@ -5,7 +5,7 @@ import jwt
 import pytest
 from dotenv import dotenv_values
 
-from scripts.gen_env import PASSWORDS, create
+from scripts.gen_env import ADDED, PASSWORDS, add_missing, create
 
 EXAMPLE = Path(__file__).parents[2] / ".env.example"
 
@@ -38,3 +38,25 @@ def test_never_overwrites_existing_secrets(tmp_path):
         create(EXAMPLE, tmp_path / ".env")
 
     assert (tmp_path / ".env").read_text() == "keep=me\n"
+
+
+def test_the_new_secrets_are_generated_and_distinct(tmp_path):
+    create(EXAMPLE, tmp_path / ".env")
+    env = dotenv_values(tmp_path / ".env")
+
+    values = [env[name] for name in ADDED]
+    assert all(len(value) >= 32 for value in values) and len(set(values)) == len(ADDED)
+
+
+@pytest.mark.parametrize("old", ["ANV_APP_PASSWORD=x\n", "ANV_APP_PASSWORD=x\nIP_HASH_SECRET=\nADMIN_TOKEN="])
+def test_an_old_env_gains_the_new_secrets_and_loses_nothing(tmp_path, old):
+    target = tmp_path / ".env"
+    target.write_text(old, encoding="utf-8")
+
+    assert add_missing(target) == list(ADDED)
+    first = target.read_text(encoding="utf-8")
+    env = dotenv_values(target)
+    assert first.startswith(old) and env["ANV_APP_PASSWORD"] == "x"
+    assert all(len(env[name] or "") >= 32 for name in ADDED)
+
+    assert add_missing(target) == [] and target.read_text(encoding="utf-8") == first

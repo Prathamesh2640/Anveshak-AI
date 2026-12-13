@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     jwt_kid: str
     jwt_public_key_previous_b64: str = ""  # set both while rotating the signing key
     jwt_kid_previous: str = ""
+
+    ip_hash_secret: SecretStr = Field(min_length=32)  # address hashes, and the keys of both result caches
+    canary_token_seed: SecretStr = Field(min_length=32)  # the weekly marker no model reply may repeat
+    turnstile_secret: SecretStr = SecretStr("")  # empty: no bot-check can be offered
+    turnstile_hostname: str = ""  # empty: the host of public_base_url
 
     # provider keys: empty until the owner creates them; sent in headers only
     groq_api_key: SecretStr = SecretStr("")
