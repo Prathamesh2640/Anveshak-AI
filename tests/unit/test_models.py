@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from structlog.testing import capture_logs
 from tokenizers import Tokenizer, models, pre_tokenizers
 
 from anveshak.core.rerank.rerank import OnnxReranker, load_models
@@ -91,6 +92,10 @@ def manifest(tmp_path, content: bytes, digest: str | None):
 def test_a_missing_wrong_or_broken_file_means_no_model_and_no_crash(tmp_path, digest):
     path = manifest(tmp_path, b"not a model", digest)  # even the right hash cannot make junk load
 
-    assert load_models(tmp_path, path) == (None, None)
+    with capture_logs() as logs:
+        assert load_models(tmp_path, path) == (None, None)
+    refused_by_checksum = ["pinned checksum" in entry["error"] for entry in logs]
+    assert [entry["event"] for entry in logs] == ["model_not_loaded"] * 2
+    assert refused_by_checksum == [digest != hashlib.sha256(b"not a model").hexdigest()] * 2
     assert load_models(tmp_path / "nowhere", path) == (None, None)
     assert load_models(tmp_path, tmp_path / "no-manifest.json") == (None, None)
