@@ -198,7 +198,7 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         return
 
     with clock.stage("intent"):
-        intent, degraded = await extract_intent(
+        intent, unread = await extract_intent(
             ask.text, deps.gateway, ask.overrides, principal_id=ask.principal
         )
     # safety comes first, so a person in trouble is never told only that the request is out of scope
@@ -257,9 +257,10 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
     limits = deps.config.sufficiency
     state = decide([odds for _, odds in ranked], limits.t_low, limits.t_mid, limits.min_good_items)
     STATES.labels(state).inc()
-    if state == "NOT_FOUND" and deps.missing:
+    # a topic the model did not read is the person's own words: those are not kept
+    if state == "NOT_FOUND" and deps.missing and not unread:
         await deps.missing(intent.topic)
-    degraded = degraded or deps.embedder is None or deps.reranker is None
+    degraded = unread or deps.embedder is None or deps.reranker is None
     yield "state", {"state": state, "degraded": degraded, "caution": intent.safety == "caution"}
 
     most = MAX_RESULTS["keyless" if ask.principal is None else "session"]

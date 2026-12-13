@@ -136,3 +136,13 @@ async def test_devanagari_is_read_as_hindi_without_the_model(settings):
 )
 def test_the_script_decides_the_language(text, language):
     assert script_language(text) == language
+
+
+async def test_the_safety_judge_reads_as_much_as_a_search_may_hold(settings):
+    # FR-D1: a request is up to 2,000 characters, and the part that matters may be at its end
+    end = "and the last words"
+    text = "x " * ((2000 - len(end)) // 2) + end
+
+    _, _, (body,) = await ask(FULL, settings, text=text)
+
+    assert body["messages"][1]["content"].endswith(end)

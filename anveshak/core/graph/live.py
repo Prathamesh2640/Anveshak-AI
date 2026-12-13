@@ -66,7 +66,8 @@ class LiveWeb:
         if not wanted:
             return []
         addresses = await self._search(wanted, max_urls)
-        already = await held(self.db, [canonical_url(url) for url in addresses], fetched_only=True)
+        # a card already held, however it was made, is never read again or written over from here
+        already = await held(self.db, [canonical_url(url) for url in addresses], fetched_only=False)
         new = [url for url in addresses if canonical_url(url) not in already]
         if not new:
             return []
@@ -76,6 +77,9 @@ class LiveWeb:
         for read in late:
             read.cancel()
         sources = [source for read in reads if read in done and (source := read.result())]
+        # a redirect can land on a held card's address, which was not known before the read
+        already = await held(self.db, [canonical_url(source.url) for source in sources], fetched_only=False)
+        sources = [source for source in sources if canonical_url(source.url) not in already]
         cards = await make_cards(sources, None)
         await store_cards(self.db, cards, self.embedder, PIPELINE_VERSION)
         return [card.id for card in cards]

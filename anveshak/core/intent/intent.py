@@ -20,7 +20,7 @@ Format = Literal["article", "video", "podcast"]
 Safety = Literal["ok", "caution", "crisis", "refuse"]
 
 PROMPT = Path(__file__).parents[3] / "prompts" / "intent.v1.txt"
-MAX_CHARS = 1000  # what the model reads of a message
+MAX_CHARS = 2000  # all a search may hold (FR-D1): safety is judged on what the model reads
 _TOPIC = 120
 _CLEANED = 2000  # characters looked at before a topic is cut
 _log = logging.getLogger(__name__)
