@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -36,4 +38,5 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr = SecretStr("")
     exa_api_key: SecretStr = SecretStr("")
 
+    model_dir: Path = Path("models")  # missing files: full-text search only
     fetch_user_agent: str = "AnveshakBot/0.1"  # sent with every page we fetch; robots.txt rules match it

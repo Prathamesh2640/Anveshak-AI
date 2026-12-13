@@ -30,3 +30,7 @@ htmlcov/
 # planning and requirements stay on this machine
 /anveshak-docs/
 /planning/
+
+# downloaded models; only the pinned list of files is kept
+/models/*
+!/models/manifest.json
