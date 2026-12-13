@@ -112,6 +112,11 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   any other site, and the page's scripts keep nothing in the browser.
 - Works from the keyboard and at 360 pixels wide, follows the light or dark setting and announces progress to
   screen readers. The first load is about 70 KB of JavaScript.
+- A history panel lists this browser's past searches and reopens them. From it a person can download everything
+  the session holds, or delete it all after a second yes.
+- Each result takes a thumbs up, a thumbs down or "not what I meant".
+- End-to-end tests run the built page in a real browser against a stand-in API, with an accessibility scan of the
+  empty, results, history, not-found and error views.
 
 ## Scope gate
 

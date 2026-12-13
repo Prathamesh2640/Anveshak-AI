@@ -1,5 +1,5 @@
 /** What the page shows for one search, and how each event of its stream changes it. */
-import { ApiError, type Card, LOST, type State } from "./api";
+import { ApiError, type Card, LOST, type PastRun, type State } from "./api";
 
 export type View = {
   phase: "searching" | "done" | "stopped" | "failed";
@@ -13,6 +13,8 @@ export type View = {
   caution: boolean;
   cards: Card[];
   refusal?: string;
+  /** opened from history rather than searched just now */
+  saved?: boolean;
   error?: { message: string; traceId?: string };
 };
 
@@ -23,6 +25,17 @@ export const blank = (query: string, phase: View["phase"] = "searching"): View =
   degraded: false,
   caution: false,
   cards: [],
+});
+
+export const reopened = (run: PastRun): View => ({
+  ...blank(run.query, run.state === "CANCELLED" ? "stopped" : "done"),
+  runId: run.run_id,
+  threadId: run.thread_id,
+  assumed: run.assumed,
+  state: run.state ?? undefined,
+  degraded: run.degraded,
+  cards: run.results,
+  saved: true,
 });
 
 const FAILURES: Record<string, string> = {
@@ -69,7 +82,7 @@ export function failure(view: View, error: unknown): View {
   };
 }
 
-const LABELS: Record<State, string> = {
+export const LABELS: Record<State, string> = {
   FOUND: "Good match",
   PARTIAL: "Partial match",
   NOT_FOUND: "Not found",
@@ -83,6 +96,7 @@ export function announce(view: View): string {
   if (view.phase === "searching") return view.cards.length ? `Searching. ${count} so far.` : "Searching…";
   if (view.phase === "stopped") return `Stopped. ${count}.`;
   if (view.phase === "failed") return "";
-  if (view.state === "NOT_FOUND") return "Not found.";
-  return view.state ? `${count}. ${LABELS[view.state]}.` : `${count}.`;
+  const answer =
+    view.state === "NOT_FOUND" ? "Not found." : view.state ? `${count}. ${LABELS[view.state]}.` : `${count}.`;
+  return view.saved ? `Saved search. ${answer}` : answer;
 }

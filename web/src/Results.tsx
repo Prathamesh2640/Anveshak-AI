@@ -1,4 +1,5 @@
-import type { Card } from "./api";
+import { useState } from "react";
+import { type Card, sendFeedback, type Verdict } from "./api";
 
 const EVIDENCE: Record<string, string> = {
   full_text: "Read from the full text",
@@ -17,7 +18,50 @@ function safeUrl(url: string): string | null {
   }
 }
 
-function Result({ card }: { card: Card }) {
+const VERDICTS: [Verdict, string, string][] = [
+  ["up", "👍", "Helpful"],
+  ["down", "👎", "Not helpful"],
+  ["not_what_i_meant", "Not what I meant", "Not what I meant"],
+];
+
+/** One verdict for a card. The buttons stay focusable after a press, so the focus is not thrown away. */
+function Feedback({ runId, card }: { runId: string; card: Card }) {
+  const [sent, setSent] = useState<Verdict | null>(null);
+  const [note, setNote] = useState("");
+
+  async function press(kind: Verdict) {
+    if (sent) return;
+    setSent(kind);
+    setNote("");
+    try {
+      await sendFeedback(runId, card.id, kind);
+      setNote("Thanks");
+    } catch {
+      setSent(null);
+      setNote("Not saved. Try again.");
+    }
+  }
+
+  return (
+    <div className="row feedback" role="group" aria-label={`Feedback on ${card.title}`}>
+      {VERDICTS.map(([kind, face, label]) => (
+        <button
+          key={kind}
+          type="button"
+          aria-label={label}
+          aria-pressed={sent === kind}
+          aria-disabled={sent !== null}
+          onClick={() => press(kind)}
+        >
+          {face}
+        </button>
+      ))}
+      <small aria-live="polite">{note}</small>
+    </div>
+  );
+}
+
+function Result({ card, runId }: { card: Card; runId?: string }) {
   const url = safeUrl(card.url);
   return (
     <article>
@@ -55,16 +99,18 @@ function Result({ card }: { card: Card }) {
           ))}
         </ul>
       )}
+      {runId && <Feedback key={runId} runId={runId} card={card} />}
     </article>
   );
 }
 
-export default function Results({ cards }: { cards: Card[] }) {
+/** `runId` is given once the search is kept: only then can it be answered with a verdict. */
+export default function Results({ cards, runId }: { cards: Card[]; runId?: string }) {
   return (
     <ol className="results" aria-label="Results">
       {cards.map((card) => (
         <li key={card.id}>
-          <Result card={card} />
+          <Result card={card} runId={runId} />
         </li>
       ))}
     </ol>

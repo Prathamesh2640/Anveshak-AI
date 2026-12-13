@@ -116,3 +116,39 @@ export async function cancel(runId: string): Promise<void> {
     // closing the connection, which comes next, also stops the search
   }
 }
+
+export type HistoryItem = { run_id: string; query: string; state: State | null; created_at: string };
+export type PastRun = {
+  run_id: string;
+  thread_id: string;
+  query: string;
+  state: State | null;
+  degraded: boolean;
+  assumed: { audience_level?: string; formats?: string[] };
+  results: Card[];
+};
+export type Verdict = "up" | "down" | "not_what_i_meant";
+
+export async function history(): Promise<HistoryItem[]> {
+  return (await (await call("/v1/history?limit=20")).json()).runs;
+}
+
+export async function pastRun(runId: string, signal: AbortSignal): Promise<PastRun> {
+  return (await call(`/v1/runs/${encodeURIComponent(runId)}`, { signal })).json();
+}
+
+export async function exportData(): Promise<Blob> {
+  return (await call("/v1/sessions/export")).blob();
+}
+
+export async function deleteData(): Promise<void> {
+  try {
+    await call("/v1/sessions/me", { method: "DELETE" });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 403)) throw error; // no session: nothing is held
+  }
+}
+
+export async function sendFeedback(runId: string, cardId: string, kind: Verdict): Promise<void> {
+  await call("/v1/feedback", { method: "POST", body: JSON.stringify({ run_id: runId, card_id: cardId, kind }) });
+}

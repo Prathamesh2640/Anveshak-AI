@@ -29,6 +29,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run size
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
 
   check:
     runs-on: ubuntu-24.04

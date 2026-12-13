@@ -40,6 +40,7 @@ cd web
 npm ci
 npm run dev      # http://localhost:5173
 npm test
+npm run e2e      # in the installed Microsoft Edge; the API is stubbed
 npm run build    # npm run size checks the limit on initial JavaScript
 ```
 
