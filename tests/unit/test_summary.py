@@ -151,3 +151,10 @@ async def test_the_callers_ids_reach_the_ledger():
     await summarise("q", [card(1)], {"c1": [("c1:0", JOINS)]}, model, run_id, principal)
 
     assert model.sent[0][3] == {"run_id": run_id, "principal_id": principal}
+
+
+async def test_letters_that_expand_when_normalised_are_cut_after_expanding():
+    # U+FDFA becomes 18 characters under NFKC, and every quote check normalises its chunk
+    _, model = await run([], chunks={"c1": [("c1:0", "\ufdfa" * 1200)]})
+
+    assert len(model.sent[0][2]) < 1400
