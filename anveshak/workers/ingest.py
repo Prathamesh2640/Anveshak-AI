@@ -10,13 +10,11 @@ from urllib.parse import urlsplit
 
 import structlog
 from arq import Retry
-from sqlalchemy import text
 
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.cards.card import CardWriter, Source, make_cards
 from anveshak.core.cards.feeds import Entry, parse_feed
-from anveshak.core.cards.store import store_cards
-from anveshak.core.common.db import Database
+from anveshak.core.cards.store import held, store_cards
 from anveshak.core.common.files import LLMQuota
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.gateway.gateway import LLMResult
@@ -57,16 +55,6 @@ class CardBudget:
         if used > quota.rpd * _SHARE // 10:
             raise ProviderError("gemini", "rate_limited")
         return await self.gateway.complete(node, system, user)
-
-
-async def _held(db: Database, urls: list[str], told: bool) -> set[str]:
-    """The addresses that have a live card. For a blog only a card read from the page counts."""
-    statement = text(
-        "SELECT canonical_url FROM cards WHERE canonical_url = ANY(:urls) AND expires_at > now()"
-        " AND (CAST(:told AS boolean) OR type = 'article')"
-    )
-    async with db.tx() as connection:
-        return set((await connection.execute(statement, {"urls": urls, "told": told})).scalars())
 
 
 async def _read(polite: Polite, entry: Entry, feed: str) -> Source | None:
@@ -111,8 +99,8 @@ async def ingest_feed(ctx: dict, url: str, kind: Kind) -> int:
 
     told = kind != "blog"
     by_address = {canonical_url(entry.url): entry for entry in entries}
-    held = await _held(db, list(by_address), told)
-    new = [entry for address, entry in by_address.items() if address not in held]
+    have = await held(db, list(by_address), fetched_only=not told)
+    new = [entry for address, entry in by_address.items() if address not in have]
     if told:
         sources = [
             Source(e.url, kind, url, e.title, e.summary, [], "", e.published, e.duration_min, None)
@@ -121,8 +109,8 @@ async def ingest_feed(ctx: dict, url: str, kind: Kind) -> int:
     else:
         read = [source for entry in new if (source := await _read(polite, entry, url))]
         # a page can have moved: what is held under the address it was read from is not read into again
-        held = await _held(db, [canonical_url(source.url) for source in read], told)
-        sources = [source for source in read if canonical_url(source.url) not in held]
+        have = await held(db, [canonical_url(source.url) for source in read], fetched_only=True)
+        sources = [source for source in read if canonical_url(source.url) not in have]
 
     cards = []
     # one site to a model call: a page's words must not reach the card of another site's page

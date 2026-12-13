@@ -94,11 +94,18 @@ class Sufficiency(_Strict):
     min_good_items: int = Field(gt=0)
 
 
+class LiveWebConfig(_Strict):
+    adapters: list[Literal["exa", "tavily"]] = Field(min_length=1)  # asked in this order
+    min_confidence: float = Field(ge=0, le=1)  # an answer whose best card is below this is looked up
+    max_urls: int = Field(gt=0, le=10)
+
+
 class RetrievalConfig(_Strict):
     retrieval: Retrieval
     pgvector: Pgvector
     calibration: Calibration
     sufficiency: Sufficiency
+    live_web: LiveWebConfig
 
 
 def _load[Config: BaseModel](path: Path, model: type[Config]) -> Config:

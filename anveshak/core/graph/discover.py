@@ -5,9 +5,10 @@ A plain generator: nothing here pauses to be resumed. Cards go out before any su
 
 import hashlib
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
@@ -24,12 +25,13 @@ from anveshak.core.cards.summary import summarise
 from anveshak.core.common.config import Settings
 from anveshak.core.common.files import RetrievalConfig
 from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.graph.live import take_live_slot
 from anveshak.core.intent import intent as intent_module
 from anveshak.core.intent import scope as scope_module
 from anveshak.core.intent.intent import Intent, Overrides, extract_intent
 from anveshak.core.rerank.rerank import Reranker, rank
 from anveshak.core.retrieval.embed import Embedder
-from anveshak.core.retrieval.index import CardRow, Filters
+from anveshak.core.retrieval.index import CardRow, Filters, cap_per_domain
 from anveshak.core.retrieval.sufficiency import decide
 
 MAX_RESULTS = {"session": 5, "keyless": 3}  # a plans table arrives with stage 4
@@ -70,7 +72,13 @@ class CardIndex(Protocol):
         self, query: str, vector: np.ndarray | None, filters: Filters, n: int
     ) -> list[CardRow]: ...
 
+    async def cards(self, ids: list[str]) -> dict[str, CardRow]: ...
+
     async def chunks(self, card_ids: list[str]) -> dict[str, list[tuple[str, str]]]: ...
+
+
+class Web(Protocol):
+    async def look_up(self, query: str, max_urls: int) -> list[str]: ...
 
 
 @dataclass(frozen=True)
@@ -82,6 +90,9 @@ class Deps:
     cache: Redis | None
     config: RetrievalConfig
     settings: Settings
+    state: Redis | None = None  # counts the day's live lookups
+    live: Web | None = None
+    missing: Callable[[str], Awaitable[None]] | None = None  # told the topic of a NOT_FOUND
 
 
 class _Clock:
@@ -148,6 +159,28 @@ def _card_event(number: int, card: CardRow, odds: float | None, intent: Intent) 
     }
 
 
+async def _may_look_up(
+    ask: Ask, deps: Deps, ranked: list[tuple[CardRow, float | None]], filters: Filters
+) -> bool:
+    """A weak answer, from a session, that a web page could fill, within the day's cap."""
+    scored = [odds for _, odds in ranked if odds is not None]
+    if scored and max(scored) >= deps.config.live_web.min_confidence:
+        return False
+    # a page read live is an article of unknown level: with these filters it could not be shown
+    if ask.principal is None or filters.level or (filters.types and "article" not in filters.types):
+        return False
+    if deps.live is None or deps.state is None:
+        return False
+    return await take_live_slot(deps.state, deps.settings.live_web_daily_cap, datetime.now(UTC).date())
+
+
+def _fits(card: CardRow, filters: Filters) -> bool:
+    """The time limit the index applies in SQL, for a card that did not come out of that query."""
+    return (
+        filters.max_minutes is None or card.duration_min is None or card.duration_min <= filters.max_minutes
+    )
+
+
 def _refusal(reason: str) -> Event:
     return "refusal", {"reason": reason, "message": MESSAGES[reason]}
 
@@ -208,9 +241,24 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
             query, found, deps.reranker, deps.config.calibration, deps.config.retrieval.rerank
         )
 
+    if await _may_look_up(ask, deps, ranked, filters):
+        assert deps.live is not None
+        with clock.stage("live"):
+            added = await deps.live.look_up(query, deps.config.live_web.max_urls)
+            if added:
+                fresh = await deps.index.cards(added)
+                fitting = [card for card in fresh.values() if _fits(card, filters)]
+                found = [*fitting, *(card for card in found if card.id not in fresh)]
+                found = cap_per_domain(found, deps.config.retrieval.max_per_domain)
+                ranked = await rank(
+                    query, found, deps.reranker, deps.config.calibration, deps.config.retrieval.rerank
+                )
+
     limits = deps.config.sufficiency
     state = decide([odds for _, odds in ranked], limits.t_low, limits.t_mid, limits.min_good_items)
     STATES.labels(state).inc()
+    if state == "NOT_FOUND" and deps.missing:
+        await deps.missing(intent.topic)
     degraded = degraded or deps.embedder is None or deps.reranker is None
     yield "state", {"state": state, "degraded": degraded, "caution": intent.safety == "caution"}
 

@@ -234,3 +234,92 @@ async def test_no_reply_of_a_model_can_add_an_address_to_what_is_sent(reply, evi
     assert {data["url"] for data in only(events, "card")} <= {"https://site1.example/page"}
     for summary in only(events, "summary"):
         assert "://" not in json.dumps(summary)
+
+
+class Live:
+    def __init__(self, cards_added=()) -> None:
+        self.added = list(cards_added)
+        self.asked: list[tuple[str, int]] = []
+
+    async def look_up(self, query: str, max_urls: int) -> list[str]:
+        self.asked.append((query, max_urls))
+        return [c.id for c in self.added]
+
+
+class Slots:
+    def __init__(self, used: int = 0) -> None:
+        self.used = used
+
+    async def incr(self, key):
+        self.used += 1
+        return self.used
+
+    async def expire(self, key, seconds):
+        pass
+
+
+def with_live(settings, live, slots=None, reranker=None, cards=None, added=()):
+    used = deps(settings, reranker=reranker or Reranker(otherwise=-5.0), cards=cards)
+    used.index.more = {c.id: c for c in added}
+    missing: list[str] = []
+
+    async def record(topic: str) -> None:
+        missing.append(topic)
+
+    return replace(used, live=live, state=slots or Slots(), missing=record), missing
+
+
+async def test_a_weak_answer_is_looked_up_on_the_web_and_ranked_again(settings):
+    fresh = card(50, title="Fresh")
+    live = Live([fresh])
+    used, missing = with_live(settings, live, reranker=Reranker(otherwise=-5.0, Fresh=4.0), added=[fresh])
+
+    events = await run(asked(), used)
+
+    assert live.asked == [("how do sql joins work", 6)]
+    assert only(events, "card")[0]["id"] == "c50" and only(events, "state")[0]["state"] == "PARTIAL"
+    assert missing == []
+
+
+async def test_a_strong_answer_is_not_looked_up(settings):
+    live = Live()
+    used, _ = with_live(settings, live, reranker=Reranker(otherwise=3.0))
+
+    await run(asked(), used)
+
+    assert live.asked == []
+
+
+@pytest.mark.parametrize(
+    "ask, slots",
+    [
+        ({"principal": False}, None),
+        ({}, Slots(used=40)),
+        ({"filters": Filters(level="beginner")}, None),
+        ({"filters": Filters(types=frozenset({"video"}))}, None),
+    ],
+)
+async def test_the_web_is_left_alone_without_a_session_a_slot_or_a_filter_it_can_meet(ask, slots, settings):
+    live = Live()
+    used, _ = with_live(settings, live, slots)
+
+    await run(asked(**ask), used)
+
+    assert live.asked == []
+
+
+async def test_a_topic_nothing_answers_is_recorded(settings):
+    used, missing = with_live(settings, Live(), cards=[])
+
+    await run(asked(), used)
+
+    assert missing == ["sql joins"]
+
+
+async def test_a_page_read_live_must_still_fit_the_time_limit(settings):
+    long = card(50, title="Long", duration_min=90)
+    used, _ = with_live(settings, Live([long]), reranker=Reranker(otherwise=-5.0, Long=4.0), added=[long])
+
+    events = await run(asked(filters=Filters(max_minutes=10)), used)
+
+    assert [c["id"] for c in only(events, "card")].count("c50") == 0
