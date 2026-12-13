@@ -1,4 +1,4 @@
-"""The only way to a language model. One provider for now: no retry, cache or fallback until they are needed."""
+"""The only way to a language model. No retry, cache or fallback until they are needed."""
 
 from dataclasses import dataclass
 from uuid import UUID
@@ -6,11 +6,18 @@ from uuid import UUID
 import httpx
 
 from anveshak.core.common.config import Settings
-from anveshak.core.common.files import RouterConfig
+from anveshak.core.common.files import USER_TEXT_NODES, RouterConfig
 from anveshak.core.common.ledger import Ledger, LLMCall
 from anveshak.core.common.providers import ProviderError, post_json
 
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+# provider: (OpenAI-compatible chat URL, the setting that holds its key)
+ENDPOINTS = {
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "groq_api_key"),
+    "gemini": (
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "gemini_api_key",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -39,12 +46,16 @@ class Gateway:
         principal_id: UUID | None = None,
     ) -> LLMResult:
         config = self.router.nodes.get(node)
-        key = self.settings.groq_api_key.get_secret_value()
-        if config is None or not key:
+        if config is None:
             raise ProviderError("gateway", "config")
         tier = self.router.tiers[config.default]
         model = tier.models[0]
-        if model.provider != "groq":
+        url, setting = ENDPOINTS.get(model.provider, ("", ""))
+        key = getattr(self.settings, setting).get_secret_value() if url else ""
+        unpinned = model.id.startswith("<")
+        provider = self.router.providers.get(model.provider)
+        trained_on = node in USER_TEXT_NODES and (provider is None or provider.trains_on_data)
+        if not key or unpinned or trained_on:
             raise ProviderError(model.provider, "config")
 
         body: dict = {
@@ -60,7 +71,7 @@ class Gateway:
         reply = await post_json(
             self.client,
             model.provider,
-            GROQ_URL,
+            url,
             {"Authorization": f"Bearer {key}"},
             body,
             config.timeout_ms / 1000,

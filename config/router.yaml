@@ -8,8 +8,14 @@ tiers:
     models:
       - {provider: groq, id: "openai/gpt-oss-20b"}
     max_out_tokens: 256 # reasoning tokens count here
+  TP: # public page text only: may go to a provider that trains on what it is sent
+    models:
+      - {provider: gemini, id: "gemini-3.5-flash-lite"} # newest Flash-Lite this key lists (2026-12-13)
+    max_out_tokens: 1200
 nodes:
+  card: {default: TP, temperature: 0.0, json: true, timeout_ms: 8000, reasoning_effort: minimal}
   summary: {default: T1, temperature: 0.2, json: true, timeout_ms: 6000, reasoning_effort: low}
   scope: {default: T0, temperature: 0.0, json: true, timeout_ms: 1500, reasoning_effort: low}
 providers:
   groq: {trains_on_data: false}
+  gemini: {trains_on_data: true} # the free tier may
