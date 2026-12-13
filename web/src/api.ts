@@ -1,0 +1,118 @@
+/** The API as the page uses it: same origin, the session in a cookie no script can read. */
+
+export type Level = "beginner" | "intermediate" | "advanced";
+export type Format = "article" | "video" | "podcast";
+export type Bullet = { text: string; quote: string };
+export type State = "FOUND" | "PARTIAL" | "NOT_FOUND" | "CANCELLED";
+
+export type Card = {
+  rank: number;
+  id: string;
+  url: string;
+  title: string;
+  source: string;
+  type: string;
+  duration_min: number | null;
+  level: string | null;
+  published: string | null;
+  evidence_basis: string;
+  why_matched: string;
+  summary?: Bullet[] | null;
+};
+
+export type SearchIn = {
+  text: string;
+  stream: true;
+  filters: { types: Format[] };
+  assumptions_override: { audience_level?: Level };
+  thread_id?: string;
+};
+
+export type Frame = { id?: string; event: string; data: string };
+
+export const LOST = "The connection was lost before the answer was complete. Try again.";
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly traceId?: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Yields the whole frames of `buffer` and returns what is left of an unfinished one. Comments are skipped. */
+export function* parseSSE(buffer: string): Generator<Frame, string> {
+  const blocks = buffer.split(/\r?\n\r?\n/);
+  const rest = blocks.pop() ?? "";
+  for (const block of blocks) {
+    const frame: Frame = { event: "message", data: "" };
+    const data: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      const colon = line.indexOf(":");
+      const field = colon < 0 ? line : line.slice(0, colon);
+      const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
+      if (field === "data") data.push(value);
+      else if (field === "event") frame.event = value;
+      else if (field === "id") frame.id = value;
+    }
+    if (data.length) yield { ...frame, data: data.join("\n") };
+  }
+  return rest;
+}
+
+/** Every call of the page: our header, our cookie, and one error shape. */
+export async function call(path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(path, {
+    ...init,
+    credentials: "same-origin",
+    headers: { "X-Anv-Client": "web", ...(init.body ? { "Content-Type": "application/json" } : {}) },
+  });
+  if (response.ok) return response;
+  const body = await response.json().catch(() => null);
+  throw new ApiError(
+    body?.error?.message ?? `The server answered ${response.status}.`,
+    body?.error?.trace_id ?? response.headers.get("x-request-id") ?? undefined,
+    response.status,
+  );
+}
+
+/** Streams one search to `onEvent`. Throws when the stream ends before it has said how it ended. */
+export async function search(
+  body: SearchIn,
+  onEvent: (name: string, data: any) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await call("/v1/search", { method: "POST", body: JSON.stringify(body), signal });
+  if (!response.body) throw new ApiError(LOST);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = "";
+  let ended = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const frames = parseSSE(rest + decoder.decode(value, { stream: true }));
+    let next = frames.next();
+    for (; !next.done; next = frames.next()) {
+      const { event, data } = next.value;
+      onEvent(event, JSON.parse(data));
+      ended ||= event === "done" || event === "refusal" || event === "error";
+    }
+    rest = next.value;
+  }
+  if (!ended) throw new ApiError(LOST);
+}
+
+/** Asks the server to stop working. The page has already stopped listening, so a failure changes nothing. */
+export async function cancel(runId: string): Promise<void> {
+  try {
+    await call(`/v1/search/${encodeURIComponent(runId)}/cancel`, {
+      method: "POST",
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch {
+    // closing the connection, which comes next, also stops the search
+  }
+}

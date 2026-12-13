@@ -1,0 +1,243 @@
+/* The layout (a centred search box that moves up over a list of sources) follows the idea of
+   leptonai/search_with_lepton (Apache-2.0). No code of it is used. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --panel: #f4f4f5;
+  --text: #18181b;
+  --muted: #52525b;
+  --line: #71717a;
+  --brand: #1d4ed8;
+  --link: #1d4ed8;
+  --warn: #92400e;
+  --error: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181b;
+    --panel: #27272a;
+    --text: #f4f4f5;
+    --muted: #b4b4bd;
+    --line: #8b8b95;
+    --link: #93c5fd;
+    --warn: #fcd34d;
+    --error: #fca5a5;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+main.start {
+  padding-top: max(1.5rem, 18vh);
+}
+
+header {
+  text-align: center;
+}
+
+header p,
+small,
+.meta,
+.why {
+  color: var(--muted);
+}
+
+h1 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+a {
+  color: var(--link);
+}
+
+.open {
+  font-size: 0.85rem;
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+label {
+  font-weight: 600;
+}
+
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.6rem 0.75rem;
+  field-sizing: content;
+  max-height: 16rem;
+  resize: vertical;
+}
+
+select {
+  margin-left: 0.5rem;
+  padding: 0.25rem;
+  font-weight: normal;
+}
+
+button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+
+button.primary,
+button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.row small {
+  margin-right: auto;
+}
+
+.chip {
+  margin: 0.5rem 0;
+}
+
+.status {
+  color: var(--muted);
+}
+
+.banner {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--warn);
+  border-left-width: 0.35rem;
+  border-radius: 0.5rem;
+  color: var(--warn);
+}
+
+.banner.error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.results {
+  padding: 0;
+  list-style: none;
+}
+
+.results > li {
+  margin-bottom: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--panel);
+  border-radius: 0.75rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.badge {
+  font-weight: 600;
+}
+
+.why {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+}
+
+.points {
+  padding-left: 1.2rem;
+}
+
+.points li {
+  margin-bottom: 0.5rem;
+}
+
+.points q {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
