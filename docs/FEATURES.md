@@ -90,6 +90,15 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   stopped only by that session; an anonymous one by whoever holds its id.
 - A topic nothing answered is counted, so it can be indexed later.
 
+## A session's own data
+
+- `GET /v1/history` lists the session's searches of the last thirty days, newest first, in pages of at most 50.
+- `GET /v1/runs/{id}` reopens one search with its results. Another session's search is not found, and a card that
+  has expired or been marked as suspect is left out.
+- `GET /v1/sessions/export` downloads everything the session holds as one JSON file: its dates, searches with their
+  results, and feedback. A very large history is cut to the newest 2,000 searches and says so.
+- Without a valid session these are refused; reading never creates one.
+
 ## Scope gate
 
 - Decides whether a request can be served before any search or summary is paid for. Empty text, greetings and bare

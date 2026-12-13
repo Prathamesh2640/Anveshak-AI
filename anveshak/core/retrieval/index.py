@@ -10,7 +10,7 @@ from sqlalchemy import text
 from anveshak.core.common.db import Database
 from anveshak.core.common.files import RetrievalConfig
 
-_LIVE = "expires_at > now() AND NOT injection_suspect"
+LIVE = "expires_at > now() AND NOT injection_suspect"
 _MAX_WORDS = 32  # ranking slows badly as words are added: a long query must not hold a connection
 _COLUMNS = (
     "id, url, source, type, title, gist, audience_level, topics, duration_min, published, language,"
@@ -61,7 +61,7 @@ def cap_per_domain(cards: list[CardRow], limit: int) -> list[CardRow]:
 
 
 def _where(filters: Filters) -> tuple[str, dict[str, Any]]:
-    clauses: list[str] = [_LIVE]
+    clauses: list[str] = [LIVE]
     values: dict[str, Any] = {}
     if filters.types:
         clauses.append("type = ANY(:types)")
@@ -134,7 +134,7 @@ class Index:
         return cap_per_domain(in_order, self.config.retrieval.max_per_domain)
 
     async def cards(self, ids: list[str]) -> dict[str, CardRow]:
-        statement = text(f"SELECT {_COLUMNS} FROM cards WHERE id = ANY(:ids) AND {_LIVE}")
+        statement = text(f"SELECT {_COLUMNS} FROM cards WHERE id = ANY(:ids) AND {LIVE}")
         async with self.db.tx() as connection:
             rows = await connection.execute(statement, {"ids": ids})
             return {row.id: CardRow(*row) for row in rows}

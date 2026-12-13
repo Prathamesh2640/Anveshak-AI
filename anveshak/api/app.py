@@ -9,7 +9,7 @@ import httpx
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from anveshak.api import health, search, sessions
+from anveshak.api import health, runs, search, sessions
 from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
@@ -107,6 +107,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(health.router)
     app.include_router(sessions.router)
     app.include_router(search.router)
+    app.include_router(runs.router)
     # internal only: the public proxy must not forward this path
     app.add_api_route("/metrics", _metrics, include_in_schema=False)
     return app
