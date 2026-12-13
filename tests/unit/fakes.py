@@ -121,3 +121,27 @@ class Reranker:
 
     async def scores(self, query: str, passages: list[str]) -> list[float]:
         return [self.by_title.get(p.split(".")[0].replace(" ", "_"), self.otherwise) for p in passages]
+
+
+class Budget:
+    """The day's model budget as the gateway sees it: says yes or no, and records what it was told."""
+
+    def __init__(self, allow: bool | Exception = True, broken: bool = False) -> None:
+        self.allow, self.broken = allow, broken
+        self.told: list[tuple] = []
+
+    async def reserve(self, provider: str, tokens: int) -> bool:
+        self.told.append(("reserve", provider, tokens))
+        if isinstance(self.allow, Exception):
+            raise self.allow
+        return self.allow
+
+    async def settle(self, provider: str, reserved: int, used: int | None) -> None:
+        self.told.append(("settle", provider, reserved, used))
+        if self.broken:
+            raise OSError("the store is gone")
+
+    async def cool(self, provider: str, seconds: float) -> None:
+        self.told.append(("cool", provider, seconds))
+        if self.broken:
+            raise OSError("the store is gone")

@@ -4,15 +4,19 @@ from datetime import date
 from typing import Any, cast
 from uuid import uuid4
 
+import httpx
 import pytest
 from hypothesis import HealthCheck, given
 from hypothesis import settings as limits
 from hypothesis import strategies as st
+from pydantic import SecretStr
 
+from anveshak.core.common.ledger import MemoryLedger
+from anveshak.core.gateway.gateway import Gateway as ModelGateway
 from anveshak.core.graph.discover import MESSAGES, Ask, Deps, discover, why_matched
 from anveshak.core.intent.intent import Intent, Overrides
 from anveshak.core.retrieval.index import Filters
-from tests.unit.fakes import CONFIG, DOWN, Embedder, Gateway, Index, Reranker, card
+from tests.unit.fakes import CONFIG, DOWN, ROUTER, Budget, Embedder, Gateway, Index, Reranker, card
 
 
 def deps(
@@ -332,3 +336,18 @@ async def test_a_topic_the_model_did_not_read_is_never_recorded(settings):
     await run(asked(), replace(used, gateway=Gateway(intent=DOWN)))
 
     assert missing == []
+
+
+async def test_with_the_days_budget_spent_the_index_still_answers(settings):
+    def nothing(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("a model was called")
+
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr("a-key")})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(nothing)) as client:
+        spent = ModelGateway(ROUTER, keyed, client, MemoryLedger(), budget=Budget(False))
+        events = await run(asked(), deps(settings, spent, reranker=False, embedder=False))
+
+    assert [c["id"] for c in only(events, "card")] == ["c1", "c2", "c3", "c4", "c5"]  # the word order
+    assert only(events, "state")[0]["degraded"] is True
+    assert only(events, "summary") == [] and only(events, "done")[0]["degraded"] is True
+    assert "refusal" not in names(events)

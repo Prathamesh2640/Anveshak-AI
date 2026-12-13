@@ -4,6 +4,7 @@ import hmac
 import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from typing import Protocol
 from uuid import UUID
 
 import httpx
@@ -26,7 +27,18 @@ ENDPOINTS = {
 }
 
 LEAKS = Counter("anv_canary_leaks", "Model replies that repeated the marker of their prompt", ["node"])
+REFUSED = Counter("anv_llm_pool_refused", "Model calls the day's budget did not allow", ["provider"])
 log = structlog.get_logger(__name__)
+
+
+class Budget(Protocol):
+    """What each provider may still be asked today. The gateway only asks."""
+
+    async def reserve(self, provider: str, tokens: int) -> bool: ...
+
+    async def settle(self, provider: str, reserved: int, used: int | None) -> None: ...  # None: it failed
+
+    async def cool(self, provider: str, seconds: float) -> None: ...
 
 
 def canary(seed: str, today: date) -> str:
@@ -66,10 +78,11 @@ class Gateway:
         client: httpx.AsyncClient,
         ledger: Ledger,
         *,
+        budget: Budget | None = None,
         canary_seed: str = "",  # empty: no marker, as in the evals, whose recordings must stay valid
     ) -> None:
         self.router, self.settings, self.client, self.ledger = router, settings, client, ledger
-        self.canary_seed = canary_seed
+        self.budget, self.canary_seed = budget, canary_seed
 
     async def complete(
         self,
@@ -107,6 +120,9 @@ class Gateway:
             body["reasoning_effort"] = config.reasoning_effort
         if config.json_mode:
             body["response_format"] = {"type": "json_object"}
+        # the most the call can cost: a token is rarely under two bytes of UTF-8, and the reply is capped
+        reserved = len(f"{system}{user}".encode("utf-8", "replace")) // 2 + tier.max_out_tokens
+        await self._reserve(model.provider, reserved)
         reply = await post_json(
             self.client,
             model.provider,
@@ -132,6 +148,8 @@ class Gateway:
                 log.warning("canary_leaked", node=node)
                 error = ProviderError(model.provider, "canary", status=reply.status)
 
+        used = None if tokens_in is None or tokens_out is None else tokens_in + tokens_out
+        await self._settle(model.provider, reserved, used, error)
         await self.ledger.llm_call(
             LLMCall(
                 node,
@@ -150,3 +168,33 @@ class Gateway:
             raise error
         assert content is not None and tokens_in is not None and tokens_out is not None
         return LLMResult(content, model.provider, model.id, tokens_in, tokens_out, reply.latency_ms)
+
+    async def _reserve(self, provider: str, tokens: int) -> None:
+        if self.budget is None:
+            return
+        try:
+            allowed = await self.budget.reserve(provider, tokens)
+        except Exception as error:  # noqa: BLE001 - a budget that cannot be asked says no
+            log.warning("budget_not_asked", provider=provider, error=type(error).__name__)
+            allowed = False
+        if not allowed:
+            REFUSED.labels(provider).inc()
+            raise ProviderError(provider, "budget")
+
+    async def _settle(
+        self, provider: str, reserved: int, used: int | None, error: ProviderError | None
+    ) -> None:
+        """The answer is in hand: what goes wrong while the budget is told costs nothing but a warning."""
+        if self.budget is None:
+            return
+        try:
+            await self.budget.settle(provider, reserved, used)
+        except Exception as problem:  # noqa: BLE001
+            log.warning("budget_not_settled", provider=provider, error=type(problem).__name__)
+        if error is None or error.kind != "rate_limited":
+            return
+        wait = error.retry_after
+        try:  # nan is not more than nought, and nothing waits over a minute
+            await self.budget.cool(provider, min(wait, 60) if wait and wait > 0 else 10)
+        except Exception as problem:  # noqa: BLE001
+            log.warning("provider_not_cooled", provider=provider, error=type(problem).__name__)

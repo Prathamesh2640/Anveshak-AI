@@ -11,8 +11,9 @@ from pydantic import SecretStr, ValidationError
 from anveshak.core.common.files import RouterConfig
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.common.providers import ProviderError
-from anveshak.core.gateway.gateway import LEAKS, Gateway, canary
+from anveshak.core.gateway.gateway import LEAKS, REFUSED, Gateway, canary
 from anveshak.core.intent.intent import Overrides, extract_intent
+from tests.unit.fakes import Budget
 
 OK = json.loads((Path(__file__).parents[1] / "fixtures" / "providers" / "groq_ok.json").read_text("utf-8"))
 KEY = "gsk-key-that-must-not-leak"
@@ -332,3 +333,85 @@ def test_both_processes_send_the_marker():
     root = Path(__file__).parents[2] / "anveshak"
     for path in ("api/app.py", "workers/main.py"):
         assert "canary_seed=settings.canary_token_seed" in (root / path).read_text(encoding="utf-8"), path
+
+
+async def budgeted(answer, settings, budget: Budget, system: str = "rules", user: str = "question"):
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return answer
+
+    result: Any
+    ledger = MemoryLedger()
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        try:
+            gateway = Gateway(router(), keyed, client, ledger, budget=budget)
+            result = await gateway.complete("summary", system, user)
+        except ProviderError as error:
+            result = error
+    return result, sent, ledger
+
+
+@pytest.mark.parametrize("allow", [False, OSError("the store is gone"), RuntimeError("anything")])
+async def test_without_a_yes_from_the_budget_nothing_is_sent(allow, settings):
+    before = REFUSED.labels("groq")._value.get()
+
+    error, sent, ledger = await budgeted(httpx.Response(200, json=OK), settings, Budget(allow))
+
+    assert isinstance(error, ProviderError) and error.kind == "budget"
+    assert sent == [] and ledger.llm_calls == []
+    assert REFUSED.labels("groq")._value.get() == before + 1
+
+
+async def test_the_estimate_is_reserved_and_settled_to_what_was_used(settings):
+    budget = Budget()
+
+    await budgeted(httpx.Response(200, json=OK), settings, budget, system="s" * 100, user="न" * 100)
+
+    estimate = (100 + 300) // 2 + 321  # UTF-8 bytes of the prompt halved, and all the reply may be
+    assert budget.told == [("reserve", "groq", estimate), ("settle", "groq", estimate, 135)]
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(500, json={}), httpx.Response(200, json={"choices": []})])
+async def test_a_failed_call_gives_its_tokens_back(answer, settings):
+    budget = Budget()
+
+    await budgeted(answer, settings, budget)
+
+    estimate = budget.told[0][2]
+    assert budget.told[1:] == [("settle", "groq", estimate, None)]
+
+
+@pytest.mark.parametrize(
+    "header, seconds",
+    [("7", 7), (None, 10), ("3600", 60), ("inf", 60), ("nan", 10), ("-5", 10), ("0", 10), ("soon", 10)],
+)
+async def test_a_429_cools_the_provider(header, seconds, settings):
+    budget = Budget()
+    headers = {} if header is None else {"retry-after": header}
+
+    error, _, _ = await budgeted(httpx.Response(429, json={}, headers=headers), settings, budget)
+
+    assert error.kind == "rate_limited"
+    assert budget.told[-1] == ("cool", "groq", seconds)
+    assert budget.told[-2][0] == "settle"
+
+
+async def test_a_budget_that_cannot_be_told_loses_neither_the_answer_nor_the_error(settings):
+    result, _, ledger = await budgeted(httpx.Response(200, json=OK), settings, Budget(broken=True))
+    error, _, _ = await budgeted(httpx.Response(429, json={}), settings, Budget(broken=True))
+
+    assert result.text == '{"answered": true}' and ledger.llm_calls[0].status == "ok"
+    assert error.kind == "rate_limited"
+
+
+async def test_a_call_that_cannot_be_made_reserves_nothing(settings):
+    budget = Budget()
+    async with httpx.AsyncClient() as client:
+        gateway = Gateway(router(), settings, client, MemoryLedger(), budget=budget)  # no key
+        with pytest.raises(ProviderError):
+            await gateway.complete("summary", "rules", "question")
+
+    assert budget.told == []
