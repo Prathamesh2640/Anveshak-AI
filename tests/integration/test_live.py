@@ -158,3 +158,27 @@ async def test_a_missing_topic_is_counted_without_the_persons_details(database, 
     row = await maint.fetchrow("SELECT topic_scrubbed, hits FROM index_requests WHERE topic_hash = $1", key)
     await maint.execute("DELETE FROM index_requests WHERE topic_hash = $1", key)
     assert (row["topic_scrubbed"], row["hits"]) == (stored, 2)
+
+
+async def test_a_held_video_card_is_not_read_again_nor_turned_into_an_article(database, site, maint):
+    await live(database, [Search([f"{site}/v"])], Web()).look_up("q", 6)
+    await maint.execute("UPDATE cards SET type = 'video' WHERE canonical_url = $1", f"{site}/v")
+    web = Web()
+
+    assert await live(database, [Search([f"{site}/v"])], web).look_up("q", 6) == []
+    assert web.asked == []
+
+
+async def test_a_redirect_to_a_held_card_does_not_replace_it(database, site, maint):
+    held_url = f"{site}/held"
+    await live(database, [Search([held_url])], Web()).look_up("q", 6)
+    await maint.execute("UPDATE cards SET title = 'From the feed' WHERE canonical_url = $1", held_url)
+
+    class Moved(Web):
+        async def get(self, url: str, **_) -> Page:
+            return await super().get(held_url)
+
+    assert await live(database, [Search([f"{site}/moved"])], Moved()).look_up("q", 6) == []
+    assert (
+        await maint.fetchval("SELECT title FROM cards WHERE canonical_url = $1", held_url) == "From the feed"
+    )

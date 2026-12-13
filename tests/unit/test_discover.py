@@ -323,3 +323,12 @@ async def test_a_page_read_live_must_still_fit_the_time_limit(settings):
     events = await run(asked(filters=Filters(max_minutes=10)), used)
 
     assert [c["id"] for c in only(events, "card")].count("c50") == 0
+
+
+async def test_a_topic_the_model_did_not_read_is_never_recorded(settings):
+    # without the model the topic is the person's own sentence, which may be about anything
+    used, missing = with_live(settings, Live(), cards=[])
+
+    await run(asked(), replace(used, gateway=Gateway(intent=DOWN)))
+
+    assert missing == []
