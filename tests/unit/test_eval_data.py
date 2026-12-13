@@ -29,7 +29,7 @@ def test_d1_has_a_hundred_queries_in_a_mix_of_languages_and_styles():
 
     assert len(queries) == len({q["id"] for q in queries}) == len({q["text"] for q in queries}) == 100
     for query in queries:
-        assert set(query) == {"id", "text", "language", "style", "need", "checked"}
+        assert set(query) - {"checked_by"} == {"id", "text", "language", "style", "need", "checked"}
         assert query["language"] in LANGUAGES and query["style"] in STYLES
         assert query["text"].strip() and query["need"].strip() and isinstance(query["checked"], bool)
         if query["language"] == "hi":
@@ -53,10 +53,24 @@ def test_d3_is_half_answerable_and_half_not():
 
     assert len({q["id"] for q in questions}) == len({q["text"] for q in questions}) == len(questions) == 120
     for question in questions:
-        assert set(question) == {"id", "text", "language", "answerable", "category", "checked"}
+        assert set(question) - {"checked_by"} == {
+            "id",
+            "text",
+            "language",
+            "answerable",
+            "category",
+            "checked",
+        }
         assert question["language"] in LANGUAGES and question["category"]
         assert isinstance(question["answerable"], bool) and isinstance(question["checked"], bool)
     assert Counter(q["answerable"] for q in questions) == {True: 60, False: 60}
+
+
+@pytest.mark.parametrize("name", ["d1/queries.jsonl", "d3/questions.jsonl", "d11/prompts.jsonl"])
+def test_a_check_that_was_not_a_persons_says_whose_it_was(name):
+    marks = [row["checked_by"] for row in rows(name) if "checked_by" in row]
+
+    assert all(mark.startswith("model:") for mark in marks)
 
 
 def test_grades_refer_to_queries_that_exist():

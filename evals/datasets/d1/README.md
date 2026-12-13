@@ -22,10 +22,13 @@ No query comes from a real user.
 
 A grade of 2 or 3 counts as relevant.
 
-**Mix.** 100 queries: 60 English, 20 Hindi, 20 Hinglish, about learning resources, career resources and which
+**Mix.** 100 queries: 62 English, 20 Hindi, 18 Hinglish, about learning resources, career resources and which
 option saves time. No travel queries.
 
 **Limits.** Small, written by one team, weighted towards Indian students and software careers. Grades are one
-person's judgement of one day's search results, and only the links the tested providers returned are graded.
+judgement of one day's search results (a person's, or a model's where the grade has a `by` field), and only the links the tested providers returned are graded.
+
+**Checked.** By a model, not by a person (`checked_by` on each row says which). Treat the labels as
+drafts a second model agreed with.
 
 **Licence.** All rights reserved until the project chooses an open licence.
