@@ -9,6 +9,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from anveshak.core.common.db import Database
+from anveshak.core.common.errors import AppError
+from anveshak.core.common.ids import uuid7
 from anveshak.core.retrieval.index import LIVE
 
 _LAST = "SELECT query_scrubbed FROM runs WHERE thread_id = :thread ORDER BY created_at DESC, id DESC LIMIT 1"
@@ -146,3 +148,34 @@ async def everything(db: Database, principal: UUID, max_runs: int, max_feedback:
     for run in runs:
         run["results"] = results[run["run_id"]]
     return {"session": session[0], "runs": runs, "feedback": feedback, "truncated": truncated}
+
+
+# the lock makes two sends of the same feedback wait for each other, so the second one finds the first
+_OWN_RUN = "SELECT 1 FROM runs WHERE id = :run FOR NO KEY UPDATE"
+_SHOWN_IN_RUN = "SELECT 1 FROM run_results WHERE run_id = :run AND card_id = :card"
+_SAID = (
+    "UPDATE feedback SET reason = coalesce(CAST(:reason AS text), reason) WHERE run_id = :run AND kind = :kind"
+    " AND card_id IS NOT DISTINCT FROM CAST(:card AS text) RETURNING id"
+)
+_SAY = (
+    "INSERT INTO feedback (id, principal_id, run_id, card_id, kind, reason)"
+    " VALUES (:id, :principal, :run, :card, :kind, :reason)"
+)
+
+
+async def save_feedback(
+    db: Database, principal: UUID, run_id: UUID, card_id: str | None, kind: str, reason: str | None
+) -> tuple[UUID, bool]:
+    """One row for each run, card and kind, so a run can hold only a few. Returns its id and whether it is new."""
+    values = {"run": run_id, "card": card_id, "kind": kind, "reason": reason}
+    async with db.principal_tx(principal) as connection:
+        if not await _rows(connection, _OWN_RUN, run=run_id):
+            raise AppError("not_found", "No such search.", 404)
+        if card_id is not None and not await _rows(connection, _SHOWN_IN_RUN, run=run_id, card=card_id):
+            raise AppError("invalid_request", "That card is not a result of this search.", 422)
+        said = (await connection.execute(text(_SAID), values)).scalar()
+        if said is not None:
+            return said, False
+        new = uuid7()
+        await connection.execute(text(_SAY), values | {"id": new, "principal": principal})
+    return new, True
