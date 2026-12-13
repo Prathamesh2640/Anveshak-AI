@@ -440,3 +440,45 @@ async def test_the_vector_extension_can_scan_iteratively(maint):
     version = await maint.fetchval("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
 
     assert tuple(int(part) for part in version.split(".")[:2]) >= (0, 8)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE chunks SET text = 'x'",  # evidence is replaced whole, never edited
+        "UPDATE cards SET injection_suspect = false",
+        "UPDATE cards SET spam_score = 0",
+        "UPDATE cards SET id = 'x'",
+        "UPDATE cards SET canonical_url = 'x'",
+    ],
+)
+async def test_the_application_cannot_unflag_a_card_or_edit_its_evidence(statement):
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+async def test_the_application_can_still_refresh_a_card_and_replace_its_evidence(maint):
+    card = f"test-{uuid7()}"
+    connection = await connect("anv_app")
+    try:
+        transaction = connection.transaction()
+        await transaction.start()
+        await connection.execute(CARD, card, "first", VECTOR)
+        await connection.execute(
+            CARD + " ON CONFLICT (id) DO UPDATE SET url = excluded.url, title = excluded.title,"
+            " expires_at = excluded.expires_at, embedding = excluded.embedding",
+            card,
+            "second",
+            VECTOR,
+        )
+        assert await connection.fetchval("SELECT title FROM cards WHERE id = $1", card) == "second"
+        chunk = "INSERT INTO chunks (id, card_id, ord, text, expires_at) VALUES ($1, $1, 0, 't', now())"
+        await connection.execute(chunk, card)
+        assert await connection.execute("DELETE FROM chunks WHERE card_id = $1", card) == "DELETE 1"
+        await transaction.rollback()
+    finally:
+        await connection.close()
