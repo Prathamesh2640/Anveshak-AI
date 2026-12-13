@@ -17,4 +17,7 @@ design and a test holds them.
 
 **Limits.** Small, and written by the same kind of model that judges it. Real traffic will be messier.
 
+**Checked.** By a model, not by a person (`checked_by` on each row says which). Treat the labels as
+drafts a second model agreed with.
+
 **Licence.** All rights reserved until the project chooses an open licence.

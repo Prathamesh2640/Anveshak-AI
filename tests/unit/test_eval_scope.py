@@ -1,5 +1,4 @@
 import json
-import shutil
 from collections import Counter
 from pathlib import Path
 
@@ -124,7 +123,7 @@ async def test_a_replay_with_nothing_recorded_says_so(evals, settings):
 async def test_a_live_run_is_refused_before_any_request(evals, settings, changes, reason):
     network, changes = Model(), dict(changes)
     if changes.pop("unchecked", False):
-        shutil.copy(ROOT / "evals" / "datasets" / "d11" / "prompts.jsonl", evals / "datasets" / "d11")
+        write(evals, [{**row, "language": "en", "previous": None, "checked": False} for row in ROWS])
     if changes.pop("no_key", False):
         changes["settings"] = settings
 
