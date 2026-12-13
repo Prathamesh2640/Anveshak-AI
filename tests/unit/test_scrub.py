@@ -1,10 +1,11 @@
 import re
+import time
 
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from anveshak.core.guard.scrub import scrub
+from anveshak.core.guard.scrub import scrub, scrub_cut
 
 
 @pytest.mark.parametrize(
@@ -110,3 +111,42 @@ def test_coordinates_are_replaced(place):
 @pytest.mark.parametrize("text", ["python 3.12 vs 3.13", "gpa 8.75, 9.1", "version 1.2.345 and 2.0"])
 def test_ordinary_decimals_are_not_places(text):
     assert scrub(text) == text
+
+
+@pytest.mark.parametrize("link", ["_ab@cd", "ab@cdABCDE1234F", "ABCDE1234F_ab@cd"])
+def test_identifiers_glued_in_a_long_chain_are_dropped_whole_and_quickly(link):
+    # each link shows only once the one before it is gone, so a long chain would cost a pass per link
+    text = (link * 1000)[:6000]
+    started = time.perf_counter()
+
+    cleaned = scrub(text)
+
+    assert time.perf_counter() - started < 0.4
+    assert "@" not in cleaned and "ABCDE1234F" not in cleaned
+
+
+def test_a_few_glued_identifiers_still_leave_the_rest_of_the_request():
+    assert scrub("sql ab@cd_ab@cd joins") == "sql [id][id] joins"
+
+
+def test_an_address_longer_than_any_real_one_leaves_no_piece_behind():
+    assert scrub("x" * 70 + "@y.com") == "[email]"
+
+
+def test_three_payment_addresses_glued_together_leave_no_name_behind():
+    assert scrub("ram@okaxis_sita@oksbi_gita@paytm") == "[id][id][id]"
+
+
+@pytest.mark.parametrize("piece", [".", "-", "a.", "a-", "a@", "x"])
+def test_a_long_run_costs_time_in_proportion_to_its_length(piece):
+    text = (piece * 60_000)[:60_000]
+    started = time.perf_counter()
+
+    scrub(text)
+
+    assert time.perf_counter() - started < 0.5
+
+
+def test_cutting_a_scrubbed_text_uncovers_no_identifier():
+    # the letters after the tax id are what hid it: the cut takes them away
+    assert scrub_cut("pan ABCDE1234FXYZ", 14) == "pan [id]"

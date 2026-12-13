@@ -160,6 +160,18 @@ async def test_a_missing_topic_is_counted_without_the_persons_details(database, 
     assert (row["topic_scrubbed"], row["hits"]) == (stored, 2)
 
 
+async def test_closing_up_a_topics_spaces_uncovers_no_number(database, maint):
+    mark = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
+
+    await record_missing(database, f"{mark} 98765     43210")
+
+    stored = f"{mark} [phone]"
+    key = hashlib.sha256(stored.casefold().encode()).hexdigest()
+    row = await maint.fetchrow("SELECT topic_scrubbed FROM index_requests WHERE topic_hash = $1", key)
+    await maint.execute("DELETE FROM index_requests WHERE topic_hash = $1", key)
+    assert row is not None and row["topic_scrubbed"] == stored
+
+
 async def test_a_held_video_card_is_not_read_again_nor_turned_into_an_article(database, site, maint):
     await live(database, [Search([f"{site}/v"])], Web()).look_up("q", 6)
     await maint.execute("UPDATE cards SET type = 'video' WHERE canonical_url = $1", f"{site}/v")

@@ -1,5 +1,7 @@
 """What a search leaves behind: a session's runs, and nothing for anyone else."""
 
+import asyncio
+import json
 from dataclasses import replace
 from uuid import UUID, uuid4
 
@@ -151,3 +153,40 @@ async def test_a_run_that_cannot_be_saved_does_not_cost_the_answer(api, maint):
 
     assert [r["id"] for r in answer["results"]] == ["no-such-card"]
     assert await maint.fetchval("SELECT count(*) FROM runs WHERE id = $1", UUID(answer["run_id"])) == 0
+
+
+class Endless(Index):
+    async def chunks(self, card_ids, per_card=3):
+        await asyncio.sleep(30)
+        return {}
+
+
+async def test_only_its_own_session_can_cancel_a_run_and_it_is_kept_as_cancelled(api, maint):
+    api.use(index=Endless(api.app.state.deps.index.found))
+    mine, theirs = await session(api), await session(api)
+    body = {"text": "how do sql joins work"}
+    started = asyncio.create_task(api.post("/v1/search", json=body, headers=mine))
+    store = api.app.state.redis_state
+    async with asyncio.timeout(3):
+        while not (keys := await store.keys("run:*")):
+            await asyncio.sleep(0.02)
+    run_id = keys[0].removeprefix("run:")
+
+    assert (await api.post(f"/v1/search/{run_id}/cancel", headers=theirs)).status_code == 403
+    assert (await api.post(f"/v1/search/{run_id}/cancel")).status_code == 403
+    assert (await api.post(f"/v1/search/{run_id}/cancel", headers=mine)).status_code == 202
+    response = await started
+
+    last = json.loads(response.text.rstrip().rsplit("data: ", 1)[1])
+    assert last == {"run_id": run_id, "cancelled": True}
+    assert await maint.fetchval("SELECT state FROM runs WHERE id = $1", UUID(run_id)) == "CANCELLED"
+
+
+async def test_a_new_browser_keeps_its_session_cookie_on_a_streamed_answer(api, maint):
+    headers = {"X-Anv-Client": "web", "Origin": Settings().public_base_url}
+
+    response = await api.post("/v1/search", json={"text": "how do sql joins work"}, headers=headers)
+
+    assert response.headers["set-cookie"].startswith("anv_s=")
+    run_id = json.loads(response.text.split("data: ", 1)[1].split("\n", 1)[0])["run_id"]
+    assert await maint.fetchval("SELECT state FROM runs WHERE id = $1", UUID(run_id)) == "FOUND"

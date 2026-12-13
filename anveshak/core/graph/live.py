@@ -22,8 +22,8 @@ from anveshak.core.cards.store import held, store_cards
 from anveshak.core.common.db import Database
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.guard.fetch import FetchRefused, Page
-from anveshak.core.guard.sanitize import extract
-from anveshak.core.guard.scrub import scrub
+from anveshak.core.guard.sanitize import extract, plain
+from anveshak.core.guard.scrub import scrub_cut
 from anveshak.core.guard.verify import clean_text
 from anveshak.core.intent.scope import normalise
 from anveshak.core.retrieval.embed import Embedder
@@ -120,7 +120,7 @@ class LiveWeb:
 
 async def record_missing(db: Database, topic: str) -> None:
     """Count a topic nothing answered, so it can be crawled later. Losing the count loses nothing else."""
-    topic = " ".join(scrub(topic).split())[:_TOPIC_CHARS]
+    topic = scrub_cut(" ".join(plain(topic).split()), _TOPIC_CHARS)  # spaces closed up first, to be read so
     if not topic:
         return
     values = {"hash": hashlib.sha256(normalise(topic).encode()).hexdigest(), "topic": topic}
