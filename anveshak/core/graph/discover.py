@@ -181,6 +181,16 @@ def _fits(card: CardRow, filters: Filters) -> bool:
     )
 
 
+def search_terms(typed: str, intent: Intent, filters: Filters) -> tuple[str, Filters]:
+    """What the index is asked: the words and limits, with what the model read from them."""
+    query = typed
+    if intent.topic and intent.topic.casefold() not in typed.casefold():
+        query = f"{intent.topic} {typed}"  # the topic is in English even when the words typed are not
+    if filters.max_minutes is None and intent.max_minutes is not None:
+        filters = replace(filters, max_minutes=intent.max_minutes)
+    return query, filters
+
+
 def _refusal(reason: str) -> Event:
     return "refusal", {"reason": reason, "message": MESSAGES[reason]}
 
@@ -226,12 +236,7 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         values = intent.model_dump(include={str(slot) for slot in intent.assumed})
         yield "assumptions", {"assumed": intent.assumed, "values": values}
 
-    query = ask.text
-    if intent.topic and intent.topic.casefold() not in ask.text.casefold():
-        query = f"{intent.topic} {ask.text}"  # the topic is in English even when the words typed are not
-    filters = ask.filters
-    if filters.max_minutes is None and intent.max_minutes is not None:
-        filters = replace(filters, max_minutes=intent.max_minutes)
+    query, filters = search_terms(ask.text, intent, ask.filters)
 
     with clock.stage("retrieve"):
         vector = (await deps.embedder.queries([query]))[0] if deps.embedder else None

@@ -154,6 +154,24 @@ async def test_a_query_graded_in_part_is_not_scored(evals, settings):
     assert d1["adapters"]["exa"]["judged_share"] == 0.5  # of everything returned, not only what is scored
 
 
+async def test_the_report_says_how_many_grades_a_model_gave_and_what_was_not_measured(evals, settings):
+    qrels = evals / "datasets" / "d1" / "qrels.jsonl"
+    rows = [json.loads(line) for line in qrels.read_text(encoding="utf-8").splitlines()]
+    rows[0]["by"] = "model:test"
+    qrels.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+    await runner(evals, settings, Providers()).run(["d1"], live=True)
+
+    assert report(evals)["grades"] == {"total": len(rows), "by_model": 1}
+    assert f"1 of {len(rows)}" in (evals / "reports" / "b0.md").read_text(encoding="utf-8")
+
+    qrels.write_text("", encoding="utf-8")
+    await runner(evals, settings, Providers()).run(["d1"], live=True)
+
+    markdown = (evals / "reports" / "b0.md").read_text(encoding="utf-8")
+    assert "not measured" in markdown and "None" not in markdown
+
+
 async def test_a_model_that_mostly_fails_makes_no_baseline(evals, settings, monkeypatch):
     for question in ANSWERS["groq"]:
         monkeypatch.setitem(ANSWERS["groq"], question, "not json")

@@ -10,6 +10,7 @@ from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.files import load_retrieval
 from anveshak.core.retrieval.index import _MAX_WORDS, _WANTED, Filters, Index, rrf
+from evals.s3 import snapshot
 from tests.integration.conftest import ROOT
 
 INSERT = (
@@ -157,3 +158,12 @@ async def test_no_query_is_a_syntax_error(index, query):
     assert isinstance(await index.lexical(query, Filters(), 5), list)
     if not query.strip():
         assert await index.lexical(query, Filters(), 5) == []
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_the_index_snapshot_of_a_measurement_counts_live_cards(index):
+    found = await snapshot(index.db)
+
+    # the four live cards of this test at least: the expired and the flagged one are not counted
+    assert found["cards"] >= 4 and found["embedded"] >= 4
+    assert found["newest_fetched_at"] is not None

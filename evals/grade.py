@@ -2,6 +2,8 @@
 
     uv run python -m evals.grade check d1|d3|d11
     uv run python -m evals.grade d1 [--queries 20]
+    uv run python -m evals.grade d1 --pool s3          the stage 3 sample, only links not graded before
+    ... --by model:NAME                                 when a model, not the owner, is grading
 
 Nothing is lost by stopping: every answer is on disk before the next question.
 """
@@ -107,23 +109,52 @@ def check(path: Path, can_flip: bool, ask: Ask = input, say: Say = print) -> Non
         _rewrite(path, rows)
 
 
-def grade(root: Path, queries: int, ask: Ask = input, say: Say = print) -> None:
-    pool: dict[str, list[dict[str, Any]]] = {}
-    for row in _read(root / "work" / "b0-d1.jsonl"):
-        pool.setdefault(row["query_id"], []).append(row)
-    if not pool:
-        say("Nothing to grade yet: run python -m evals.run b0 --suite d1 --live first.")
+def _pool(root: Path, name: str) -> tuple[dict[str, list[dict[str, Any]]], list[str] | None]:
+    """The links to grade for each query, and the queries the pool is limited to.
+
+    Stage 3's pool holds what our index found and what B0 found for the same sampled queries. It shows a title
+    only: B0 alone has snippets, and one would say who found the link.
+    """
+    baseline = _read(root / "work" / "b0-d1.jsonl")
+    ours = _read(root / "work" / "s3-d1.jsonl") if name == "s3" else []
+    if name == "s3" and not ours:
+        return {}, None
+    links: dict[str, dict[str, dict[str, Any]]] = {}
+    for row in ours + baseline:
+        kept = {key: value for key, value in row.items() if name != "s3" or key != "snippet"}
+        links.setdefault(row["query_id"], {}).setdefault(row["url"], kept)
+    sample = root / "datasets" / "d1" / "sample-s3.txt"
+    return (
+        {qid: list(found.values()) for qid, found in links.items()},
+        sample.read_text(encoding="utf-8").split() if name == "s3" else None,
+    )
+
+
+def grade(
+    root: Path,
+    queries: int | None,
+    ask: Ask = input,
+    say: Say = print,
+    *,
+    pool: str = "b0",
+    by: str | None = None,
+) -> None:
+    """`by` names a model that is grading; the owner's grades carry none."""
+    links_of, sample = _pool(root, pool)
+    if not links_of:
+        how = "s3 --suite d1 --live" if pool == "s3" else "b0 --suite d1 --live"
+        say(f"Nothing to grade yet: run python -m evals.run {how} first.")
         return
     qrels = root / "datasets" / "d1" / "qrels.jsonl"
     done = {(row["query_id"], row["url"]) for row in _read(qrels)}
     asked = {row["id"]: row for row in _read(root / "datasets" / "d1" / "queries.jsonl")}
-    chosen = sorted(set(pool) & set(asked))[:queries]
-    total = sum(len(pool[qid]) for qid in chosen)
-    left = sum((qid, row["url"]) not in done for qid in chosen for row in pool[qid])
+    chosen = sorted(set(links_of) & set(asked if sample is None else sample) & set(asked))[:queries]
+    total = sum(len(links_of[qid]) for qid in chosen)
+    left = sum((qid, row["url"]) not in done for qid in chosen for row in links_of[qid])
 
     started, graded = time.monotonic(), 0
     for position, qid in enumerate(chosen, 1):
-        links = list(pool[qid])
+        links = list(links_of[qid])
         random.Random(qid).shuffle(links)  # the same order every time, and no hint of which provider
         for link in links:
             if (qid, link["url"]) in done:
@@ -134,7 +165,8 @@ def grade(root: Path, queries: int, ask: Ask = input, say: Say = print) -> None:
             say(f"\nquery {position} of {len(chosen)}, link {total - left + 1} of {total}{pace}")
             say(f"{clean(asked[qid]['text'])}\n  need: {clean(asked[qid].get('need', ''))}")
             say(f"\n{_line(link['title'])}  [{_line(urlsplit(link['url']).hostname or '')}]")
-            say(_line(link["snippet"]))
+            if "snippet" in link:
+                say(_line(link["snippet"]))
             while True:
                 key = _key(
                     ask,
@@ -152,7 +184,8 @@ def grade(root: Path, queries: int, ask: Ask = input, say: Say = print) -> None:
             graded += 1
             qrels.parent.mkdir(parents=True, exist_ok=True)
             with qrels.open("a", encoding="utf-8", newline="\n") as file:
-                file.write(json.dumps({"query_id": qid, "url": link["url"], "grade": int(key)}) + "\n")
+                row = {"query_id": qid, "url": link["url"], "grade": int(key)} | ({"by": by} if by else {})
+                file.write(json.dumps(row) + "\n")
 
 
 def main() -> None:
@@ -161,11 +194,16 @@ def main() -> None:
     )
     parser.add_argument("action", choices=["check", "d1"])
     parser.add_argument("suite", nargs="?", choices=list(FILES))
-    parser.add_argument("--queries", type=int, default=20)
+    parser.add_argument("--queries", type=int, help="how many to grade: 20, or the whole stage 3 sample")
+    parser.add_argument("--pool", choices=["b0", "s3"], default="b0")
+    parser.add_argument("--by", help="model:NAME when a model grades; leave out for your own grades")
     arguments = parser.parse_args()
+    if arguments.by and not arguments.by.startswith("model:"):
+        parser.error("--by takes model:NAME")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]  # Hindi on Windows
     if arguments.action == "d1":
-        grade(ROOT, arguments.queries)
+        queries = arguments.queries or (20 if arguments.pool == "b0" else None)
+        grade(ROOT, queries, pool=arguments.pool, by=arguments.by)
     elif arguments.suite:
         check(ROOT / "datasets" / FILES[arguments.suite], arguments.suite == "d3")
     else:
