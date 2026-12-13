@@ -71,6 +71,7 @@ async def test_status_counts_the_cards_and_says_what_fails(queue, cards, maint):
     assert "article" in text and "queue depth: 1" in text and "failed jobs in 24 h: 0" in text
     assert f"FAIL full_text cards without evidence: {full}" in text
     assert "without embedding:" in text and "expiring in 7 days:" in text
+    assert re_lines(lines, "live cards")  # an empty index must not pass
     assert re_lines(lines, "extraction failures") and re_lines(lines, "language known")
 
 
