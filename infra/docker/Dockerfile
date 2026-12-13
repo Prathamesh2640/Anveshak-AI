@@ -14,7 +14,11 @@ COPY --from=deps /app/.venv /app/.venv
 COPY anveshak ./anveshak
 COPY migrations ./migrations
 COPY alembic.ini ./
-ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app
+COPY config ./config
+COPY prompts ./prompts
+# only the list of model files: the files themselves are mounted at /models
+COPY models/manifest.json ./models/manifest.json
+ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app MODEL_DIR=/models
 USER app
 EXPOSE 8000
 # one worker: scale with more containers (request metrics are counted per process)

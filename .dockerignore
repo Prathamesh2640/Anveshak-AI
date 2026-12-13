@@ -3,6 +3,9 @@
 !anveshak
 !migrations
 !alembic.ini
+!config
+!prompts
+!models/manifest.json
 !pyproject.toml
 !uv.lock
 **/__pycache__

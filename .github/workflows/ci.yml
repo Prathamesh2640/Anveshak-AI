@@ -44,5 +44,11 @@ jobs:
           grep -E '^(DB_|REDIS_|ANV_APP_PASSWORD|JWT_)' .env > app.env
           docker run -d --name api --network host --env-file app.env anveshak:ci
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/readyz
+      - name: Search with no keys, models or cards, and load the worker
+        run: |
+          curl --fail --silent --show-error -H 'content-type: application/json' \
+            -d '{"text": "learn sql", "stream": false}' http://127.0.0.1:8000/v1/search | tee answer.json
+          grep -q '"state":"NOT_FOUND"' answer.json
+          docker run --rm --env-file app.env anveshak:ci python -c "import anveshak.workers.main"
       - if: failure()
         run: docker logs api || true
