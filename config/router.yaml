@@ -3,7 +3,7 @@ tiers:
   T1:
     models:
       - {provider: groq, id: "openai/gpt-oss-20b"} # lightest chat model this key lists (2026-12-13)
-    max_out_tokens: 800
+    max_out_tokens: 1600 # five summaries of three quoted bullets, reasoning included
   T0: # the smallest job: can this prompt be served at all
     models:
       - {provider: groq, id: "openai/gpt-oss-20b"}
