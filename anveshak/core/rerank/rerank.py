@@ -43,7 +43,18 @@ class OnnxReranker:
         return scores
 
 
-def card_text(card: CardRow) -> str:
+class Described(Protocol):
+    @property
+    def title(self) -> str: ...
+
+    @property
+    def gist(self) -> str: ...
+
+    @property
+    def topics(self) -> list[str]: ...
+
+
+def card_text(card: Described) -> str:
     """What the cross-encoder and the embedder read of a card."""
     return f"{card.title}. {card.gist}. {', '.join(card.topics)}"
 
