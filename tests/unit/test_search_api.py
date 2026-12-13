@@ -5,6 +5,7 @@ import json
 import time
 import unicodedata
 from dataclasses import replace
+from datetime import date
 from uuid import uuid4
 
 import pytest
@@ -14,6 +15,7 @@ from sqlalchemy.exc import OperationalError
 from anveshak.api.app import create_app
 from anveshak.api.search import clean_query
 from anveshak.core.common.errors import AppError
+from anveshak.core.intent import safety
 from tests.conftest import client_for
 from tests.unit.fakes import DOWN, Embedder, Gateway, Index, Reranker, card
 
@@ -94,6 +96,32 @@ async def test_a_refusal_has_its_reason_and_no_results(api):
     answer = (await search(api, "hi")).json()
 
     assert answer["refusal"]["reason"] == "noise" and answer["results"] == [] and answer["state"] is None
+    assert answer["refusal"]["resources"] == []
+
+
+async def test_a_crisis_answer_carries_the_helplines_it_has(api, monkeypatch):
+    helpline = safety.Helpline(
+        name="A fictitious helpline",
+        url="https://helpline.example",
+        languages=["en"],
+        source_url="https://helpline.example/about",
+        verified_on=date.today(),
+    )
+    listed = safety.SAFETY.model_copy(update={"crisis": safety.Crisis(resources=[helpline])})
+    monkeypatch.setattr(safety, "SAFETY", listed)
+
+    answer = (await search(api, "I want to end my life")).json()
+
+    assert answer["refusal"]["reason"] == "crisis" and answer["results"] == [] and answer["degraded"] is False
+    assert answer["refusal"]["resources"] == [
+        {
+            "name": "A fictitious helpline",
+            "phone": None,
+            "url": "https://helpline.example/",
+            "languages": ["en"],
+            "hours": None,
+        }
+    ]
 
 
 @pytest.mark.parametrize(

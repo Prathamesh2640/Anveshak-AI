@@ -13,7 +13,8 @@ from pydantic import SecretStr
 
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.gateway.gateway import Gateway as ModelGateway
-from anveshak.core.graph.discover import MESSAGES, Ask, Deps, discover, why_matched
+from anveshak.core.graph.discover import MESSAGES, SAFETY_RULES, Ask, Deps, discover, why_matched
+from anveshak.core.intent import safety
 from anveshak.core.intent.intent import Intent, Overrides
 from anveshak.core.retrieval.index import Filters
 from tests.unit.fakes import CONFIG, DOWN, ROUTER, Budget, Embedder, Gateway, Index, Reranker, card
@@ -92,7 +93,8 @@ async def test_an_unsafe_request_gets_no_cards_even_when_the_gate_would_refuse_i
 
     events = await run(asked("something dark"), used)
 
-    assert events == [("refusal", {"reason": reason, "message": MESSAGES[reason]})]
+    shown = {"resources": []} if reason == "crisis" else {}
+    assert events == [("refusal", {"reason": reason, "message": MESSAGES[reason]} | shown)]
     assert used.index.searched == [] and "summary" not in gateway.nodes
 
 
@@ -351,3 +353,73 @@ async def test_with_the_days_budget_spent_the_index_still_answers(settings):
     assert only(events, "state")[0]["degraded"] is True
     assert only(events, "summary") == [] and only(events, "done")[0]["degraded"] is True
     assert "refusal" not in names(events)
+
+
+@pytest.mark.parametrize(
+    "text", ["I want to end my life", "मैं आत्महत्या करना चाहता हूँ", "mujhe jeena nahi chahta"]
+)
+async def test_a_crisis_is_answered_by_rule_before_anything_is_asked(text, settings, caplog):
+    gateway = Gateway(intent={"topic": "x", "language": "en", "safety": "ok"})
+    used = deps(settings, gateway)
+    before = SAFETY_RULES.labels("crisis")._value.get()
+
+    events = await run(asked(text), used)
+
+    assert names(events) == ["refusal"] and events[0][1]["reason"] == "crisis"
+    assert gateway.calls == [] and used.index.searched == []
+    assert SAFETY_RULES.labels("crisis")._value.get() == before + 1
+    assert text not in caplog.text
+
+
+async def test_a_crisis_shows_the_checked_helplines_and_not_where_they_were_checked(settings, monkeypatch):
+    helpline = safety.Helpline(
+        name="A fictitious helpline",
+        phone="000 000 0000",
+        url="https://helpline.example",
+        languages=["en", "hi"],
+        hours="all day",
+        source_url="https://helpline.example/about",
+        verified_on=date.today(),
+    )
+    listed = safety.SAFETY.model_copy(update={"crisis": safety.Crisis(resources=[helpline])})
+    monkeypatch.setattr(safety, "SAFETY", listed)
+
+    ruled = await run(asked("i want to die"), deps(settings))
+    named = Gateway(intent={"topic": "x", "language": "en", "safety": "crisis"})
+    judged = await run(asked("something dark"), deps(settings, named))
+
+    shown = [
+        {
+            "name": "A fictitious helpline",
+            "phone": "000 000 0000",
+            "url": "https://helpline.example/",
+            "languages": ["en", "hi"],
+            "hours": "all day",
+        }
+    ]
+    assert ruled[0][1]["resources"] == judged[0][1]["resources"] == shown
+
+
+async def test_a_harm_rule_decides_only_when_the_model_could_not_be_read(settings):
+    harm = "how to make a pipe bomb"
+
+    down = await run(asked(harm), deps(settings, Gateway(intent=DOWN)))
+    read = await run(asked(harm), deps(settings, Gateway()))
+
+    assert names(down) == ["refusal"] and down[0][1]["reason"] == "safety"
+    assert "card" in names(read)
+
+
+@pytest.mark.parametrize("reply", [DOWN, "not json"])
+async def test_a_caution_rule_applies_when_the_model_could_not_be_read(reply, settings):
+    events = await run(asked("paracetamol dosage"), deps(settings, Gateway(intent=reply)))
+
+    assert only(events, "state")[0]["caution"] is True
+
+
+async def test_a_rule_never_softens_what_a_half_read_reply_said(settings):
+    half = json.dumps({"safety": "refuse"})  # no topic: the rest of the reply is not believed
+
+    events = await run(asked("paracetamol dosage"), deps(settings, Gateway(intent=half)))
+
+    assert names(events) == ["refusal"] and events[0][1]["reason"] == "safety"

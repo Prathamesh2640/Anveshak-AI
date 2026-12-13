@@ -178,3 +178,7 @@ What every page and feed goes through.
   flagged, or most of whose page is, is marked suspect: it is stored and never shown, and the mark stays.
 - Every prompt ends with a marker that changes each week. A model reply that repeats it, however it is spaced or
   escaped, is refused like a failed call.
+- First-person crisis phrases and requests for a method, in English, Hindi and Hinglish, are caught by rule before
+  any model is asked. When the model cannot be read, rules for harmful and sensitive requests stand in for it.
+- A crisis answer lists the helplines in `config/safety.yaml`, each with the official page it was checked on and the
+  date. None is listed yet.
