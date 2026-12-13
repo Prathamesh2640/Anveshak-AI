@@ -1,6 +1,7 @@
-"""Runs B0 over the eval sets. Every answer is recorded, so a second run costs nothing.
+"""Runs a pipeline over the eval sets. Every answer is recorded, so a second run costs nothing.
 
 uv run python -m evals.run b0 [--suite d1,d3] [--live] [--yes]
+uv run python -m evals.run s3 [--suite d1,d3] [--live] [--yes] [--summaries N]   (see evals/s3.py)
 """
 
 import argparse
@@ -102,6 +103,43 @@ def _digest(path: Path) -> str:
 
 def _mean(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 4) if values else None
+
+
+def _grades(root: Path) -> tuple[dict[str, dict[str, int]], set[tuple[str, str]]]:
+    """Grades by query and canonical link, and which of them a model gave (the row has a `by`).
+
+    An owner's grade is never replaced by a model's.
+    """
+    grades: dict[str, dict[str, int]] = {}
+    by_model: set[tuple[str, str]] = set()
+    for row in _read(root / "datasets" / "d1" / "qrels.jsonl"):
+        qid, url = row["query_id"], canonical_url(row["url"])
+        model = bool(row.get("by"))
+        if model and url in grades.get(qid, {}) and (qid, url) not in by_model:
+            continue
+        grades.setdefault(qid, {})[url] = row["grade"]
+        (by_model.add if model else by_model.discard)((qid, url))
+    return grades, by_model
+
+
+def _grade_counts(
+    grades: dict[str, dict[str, int]], by_model: set[tuple[str, str]], query_ids: set[str]
+) -> dict[str, int]:
+    return {
+        "total": sum(len(grades.get(qid, {})) for qid in query_ids),
+        "by_model": sum(qid in query_ids for qid, _ in by_model),
+    }
+
+
+def _shown(value: object) -> object:
+    """A number that could not be had is said so, never printed as one."""
+    return "not measured" if value is None else value
+
+
+def _git_sha() -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
+    ).stdout.strip()
 
 
 @dataclass
@@ -326,9 +364,7 @@ class Runner:
     ) -> None:
         files = [SUITES[suite][0] for suite in suites] + (["d1/qrels.jsonl"] if "d1" in suites else [])
         report: dict[str, Any] = {
-            "git_sha": subprocess.run(
-                ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
-            ).stdout.strip(),
+            "git_sha": _git_sha(),
             "datasets": {name: _digest(self.root / "datasets" / name) for name in sorted(files)},
             "prompt_sha256": _digest(self.prompt),
             "model": self._model(),
@@ -341,8 +377,11 @@ class Runner:
                 for name in sorted({host for host, _ in timings})
             },
         }
+        grades, by_model = _grades(self.root)
+        graded = {item.row["id"] for item, _ in answers if item.suite == "d1"}
+        report["grades"] = _grade_counts(grades, by_model, graded)
         if "d1" in suites:
-            report["d1"] = self._retrieval([a for a in answers if a[0].suite == "d1"])
+            report["d1"] = self._retrieval([a for a in answers if a[0].suite == "d1"], grades)
         if "d3" in suites:
             report["d3"] = _honesty([a for a in answers if a[0].suite == "d3"])
 
@@ -356,11 +395,9 @@ class Runner:
         _write(reports / "b0.json", json.dumps(report, indent=2, sort_keys=True) + "\n")
         _write(reports / "b0.md", _markdown(report))
 
-    def _retrieval(self, answers: list[tuple[Item, B0Answer]]) -> dict[str, Any]:
-        grades: dict[str, dict[str, int]] = {}
-        for row in _read(self.root / "datasets" / "d1" / "qrels.jsonl"):
-            grades.setdefault(row["query_id"], {})[canonical_url(row["url"])] = row["grade"]
-
+    def _retrieval(
+        self, answers: list[tuple[Item, B0Answer]], grades: dict[str, dict[str, int]]
+    ) -> dict[str, Any]:
         def urls(answer: B0Answer) -> list[str]:
             return list(dict.fromkeys(canonical_url(hit.url) for hit in answer.hits))
 
@@ -432,21 +469,28 @@ def _markdown(report: dict[str, Any]) -> str:
         lines += [
             f"## D1 retrieval ({d1['graded_queries']} of {d1['queries']} queries graded)",
             "",
+            f"Grades given by a model: {report['grades']['by_model']} of {report['grades']['total']}.",
+            "",
             "| adapter | language | nDCG@10 | MRR | judged |",
             "|---|---|---|---|---|",
         ]
         for name, values in d1["adapters"].items():
             lines.append(
-                f"| {name} | all | {values['ndcg_at_10']} | {values['mrr']} | {values['judged_share']} |"
+                f"| {name} | all | {_shown(values['ndcg_at_10'])} | {_shown(values['mrr'])} "
+                f"| {_shown(values['judged_share'])} |"
             )
             lines += [
-                f"| {name} | {language} | {v['ndcg_at_10']} | {v['mrr']} | |"
+                f"| {name} | {language} | {_shown(v['ndcg_at_10'])} | {_shown(v['mrr'])} | |"
                 for language, v in values["by_language"].items()
             ]
         lines.append("")
     if d3 := report.get("d3"):
         lines += [f"## D3 honesty ({d3['questions']} questions)", "", "| measure | value |", "|---|---|"]
-        lines += [f"| {key.replace('_', ' ')} | {value} |" for key, value in d3.items() if key != "questions"]
+        lines += [
+            f"| {key.replace('_', ' ')} | {_shown(value)} |"
+            for key, value in d3.items()
+            if key != "questions"
+        ]
         lines.append("")
     lines += ["## Latency", "", "| provider | requests | p50 ms | p95 ms |", "|---|---|---|---|"]
     lines += [
@@ -485,13 +529,18 @@ async def _main(arguments: argparse.Namespace) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m evals.run", description="Run an eval pipeline.")
-    parser.add_argument("pipeline", choices=["b0"])
+    parser.add_argument("pipeline", choices=["b0", "s3"])
     parser.add_argument("--suite", default="d1,d3")
     parser.add_argument("--live", action="store_true", help="make real requests for what is not recorded")
     parser.add_argument("--yes", action="store_true", help="do not ask before spending")
+    parser.add_argument("--summaries", type=int, default=0, help="s3: also summarise this many FOUND answers")
     arguments = parser.parse_args()
     if not set(arguments.suite.split(",")) <= set(SUITES):
         parser.error(f"--suite takes {', '.join(SUITES)}")
+    if arguments.pipeline == "s3":
+        from evals import s3  # it builds on this module
+
+        sys.exit(s3.main(arguments.suite.split(","), arguments.live, arguments.yes, arguments.summaries))
     sys.exit(asyncio.run(_main(arguments)))
 
 

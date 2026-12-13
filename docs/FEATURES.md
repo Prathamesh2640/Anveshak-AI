@@ -67,6 +67,12 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   over-abstention rates.
 - A terminal tool to check the eval sets and grade search results: provider names hidden, control characters
   stripped, every answer saved before the next question, so it can stop and resume.
+- A measuring command for our own search beside B0 (`evals.run s3`): retrieval by words, by meaning, both, and
+  both re-ranked, on 40 sampled queries scored against one set of grades pooled from every system; false-answer and
+  over-abstention rates with the thresholds that would cost least; how honest the match probabilities are; and the
+  share of summary quotes that verify. It needs at least 500 cards and the search models. Not yet run: what cannot
+  be measured is reported as not measured.
+- A grade given by a model is marked as such, and every report says how many were.
 - Two eval sets with dataset cards: 100 retrieval queries and 120 answerable or unanswerable questions, in
   English, Hindi and Hinglish. Drafted, and still to be checked and graded by a person.
 

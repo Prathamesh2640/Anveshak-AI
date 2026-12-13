@@ -78,6 +78,8 @@ def test_grades_refer_to_queries_that_exist():
     grades = rows("d1/qrels.jsonl")
 
     assert all(g["query_id"] in known and g["grade"] in (0, 1, 2, 3) and g["url"] for g in grades)
+    # no `by` is the owner's own grade; anything else must say which model gave it
+    assert all(g.get("by", "model:x").startswith("model:") for g in grades)
 
 
 PUBLISHED = [*DATASETS.rglob("*.*"), *(DATASETS.parent / "reports").glob("*.*")]
