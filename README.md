@@ -13,7 +13,7 @@ run on free tiers.
 
 **Status:** the foundation (stage 1) is complete: API, database with per-session isolation, anonymous sessions
 and CI. The code for stage 2 (search providers, model gateway, eval runner, and a gate that decides whether a
-request can be served) is in place; its numbers are not measured yet. The API has no search endpoint yet.
+request can be served) is in place; its numbers are not measured yet. Search works over the API and in a web page.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
@@ -28,6 +28,19 @@ Windows with WSL2 (`Ubuntu-24.04` with Docker) and [uv](https://docs.astral.sh/u
 .\scripts\dev.ps1 check
 uv run uvicorn anveshak.api.main:app
 uv run pytest
+```
+
+## Web page
+
+Needs Node 22. In `.env` set `PUBLIC_BASE_URL=http://localhost:5173` (the API accepts a browser's changes from its
+own page only) and start the API as above. Then:
+
+```powershell
+cd web
+npm ci
+npm run dev      # http://localhost:5173
+npm test
+npm run build    # npm run size checks the limit on initial JavaScript
 ```
 
 ## Filling the index

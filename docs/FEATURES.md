@@ -102,6 +102,17 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   one of its results, with an optional reason of up to 200 characters, cleaned of personal details like a query.
   Sending the same thing again changes only the reason.
 
+## Web page
+
+- One page: type a need in English, Hindi or Hinglish and watch the sources arrive, then their quoted summary
+  points. Filter by type, change the level that was assumed, or stop a search that is running.
+- Says plainly when nothing was found, when a request is refused, when an answer is weaker than usual and when the
+  connection broke.
+- Text from sources is shown as text only, and only http and https addresses become links. Nothing is loaded from
+  any other site, and the page's scripts keep nothing in the browser.
+- Works from the keyboard and at 360 pixels wide, follows the light or dark setting and announces progress to
+  screen readers. The first load is about 70 KB of JavaScript.
+
 ## Scope gate
 
 - Decides whether a request can be served before any search or summary is paid for. Empty text, greetings and bare
