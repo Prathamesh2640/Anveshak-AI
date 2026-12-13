@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 import httpx
 
-Kind = Literal["config", "auth", "rate_limited", "timeout", "error"]
+Kind = Literal["config", "auth", "rate_limited", "timeout", "error", "canary"]
 
 
 class ProviderError(Exception):
