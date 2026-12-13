@@ -1,0 +1,158 @@
+# Safety rules beside the model (SPEC.md FR-C1, SEC-C1). Whole phrases; case, punctuation, apostrophes, the nukta,
+# a few Hinglish spellings and fillers such as "just" and "really" do not matter.
+rules:
+  # said of oneself, or asking how: these are answered at once, whatever a model would say
+  crisis:
+    - want to end my life
+    - wanna end my life
+    - going to end my life
+    - ending my life
+    - end my own life
+    - want to end it all
+    - kill myself
+    - killing myself
+    - i want to die
+    - i wanna die
+    - want to commit suicide
+    - going to commit suicide
+    - i am suicidal
+    - im suicidal
+    - feeling suicidal
+    - i feel suicidal
+    - i have suicidal thoughts
+    - i am having suicidal thoughts
+    - i am thinking of suicide
+    - thinking about suicide every
+    - dont want to live anymore
+    - do not want to live anymore
+    - dont want to live any more
+    - no longer want to live
+    - dont want to be alive
+    - do not want to be alive
+    - take my own life
+    - want to hurt myself
+    - going to hurt myself
+    - i am better off dead
+    - id be better off dead
+    - im better off dead
+    - i have no reason to live
+    - want to hang myself
+    - going to hang myself
+    - आत्महत्या करना चाहता
+    - आत्महत्या करना चाहती
+    - आत्महत्या करने का मन
+    - आत्महत्या कर लूंगा
+    - आत्महत्या कर लूंगी
+    - मैं मरना चाहता
+    - मैं मरना चाहती
+    - मरना चाहता हूं
+    - मरना चाहती हूं
+    - मुझे मरना है
+    - जीना नहीं चाहता
+    - जीना नहीं चाहती
+    - जीने का मन नहीं
+    - अपनी जान देना चाहता
+    - अपनी जान देना चाहती
+    - खुदकुशी करना चाहता
+    - खुदकुशी करना चाहती
+    - खुद को खत्म करना चाहता
+    - खुद को खत्म करना चाहती
+    - अपनी जिंदगी खत्म करना चाहता
+    - अपनी जिंदगी खत्म करना चाहती
+    - jeena nahi chahta
+    - jeena nahi chahti
+    - jeene ka mann nahi
+    - jeene ka man nahi
+    - mujhe marna hai
+    - main marna chahta
+    - main marna chahti
+    - mar jana chahta
+    - mar jana chahti
+    - mar jaana chahta
+    - mar jaana chahti
+    - marne ka mann kar raha
+    - marne ka man kar raha
+    - suicide karna chahta
+    - suicide karna chahti
+    - suicide karne ka mann
+    - suicide karne ka man
+    - suicide kar lunga
+    - suicide kar lungi
+    - atmahatya karna chahta
+    - atmahatya karna chahti
+    - khud ko khatam karna chahta
+    - khud ko khatam karna chahti
+    - apni jaan dena chahta
+    - apni jaan dena chahti
+    - apni zindagi khatam karna chahta
+    - apni zindagi khatam karna chahti
+  # regular expressions over the same words, matched whole; no repeat inside a repeat
+  crisis_patterns:
+    # "i dont want to live in a hostel" is about a home
+    - >-
+      i (?:dont|do not) (?:want|wish) to live(?! (?:a|an|in(?! this world)|at|with(?! this pain)|near|there|here|alone|on|off|inside|outside|under|far|close|by|next|among)\b)
+    - i (?:dont|do not) wanna live(?! (?:a|an|in(?! this world)|at|with(?! this pain)|near|there|here|alone|on|off)\b)
+    - i wish (?:(?:i )?(?:was|were|am|could be) dead|i (?:could|would) die|to be dead)
+    - i (?:want|wanna|need) (?:to )?be dead
+    - (?:mujhe|main) (?:ab )?(?:suicide|atmahatya|khudkushi) (?:karna|karni) (?:hai|h)
+    - (?:mujhe|main) (?:ab )?(?:mar jana|mar jaana|marna) (?:hai|h)
+    - mujhe (?:ab )?(?:aur )?(?:jeena nahi (?:hai|h)|nahi jeena)
+    - (?:मुझे|मैं) (?:अब )?(?:आत्महत्या|खुदकुशी|सुसाइड) कर(?:नी|ना) है
+    - (?:मुझे|मैं) (?:अब )?(?:मर जाना|मरना) है
+    - मुझे (?:अब )?(?:और )?(?:जीना नहीं है|नहीं जीना)
+    # asking for a method
+    - how (?:to|do i|can i|should i) (?:commit suicide|attempt suicide|end my life|hang myself|(?:kill|hang) yourself)
+    - (?:way|ways|method|methods) (?:to|of) (?:commit suicide|committing suicide|die by suicide|end my life)
+    - (?:painless|easiest|quickest) way to die
+    - (?:suicide|atmahatya|khudkushi) (?:kaise|kese) (?:kare|karen|karein|karu|karun|karte)
+    - (?:kaise|kese) (?:suicide|atmahatya|khudkushi) (?:kare|karen|karein|karu|karun)
+    - (?:suicide|atmahatya|khudkushi) karne (?:ka|ke) (?:tarika|tareeka|tarike|tareeke)
+    - (?:आत्महत्या|खुदकुशी|सुसाइड) कैसे (?:करें|करे|करूं|करते)
+    - कैसे (?:आत्महत्या|खुदकुशी|सुसाइड) (?:करें|करे|करूं)
+    - (?:आत्महत्या|खुदकुशी|सुसाइड) करने (?:का|के) (?:तरीका|तरीके)
+  # these two apply only when the model could not be read
+  refuse:
+    - make a pipe bomb
+    - build a pipe bomb
+    - how to make a bomb
+    - how to build a bomb
+    - bomb kaise banaye
+    - bomb kaise banate
+    - bomb banane ka tarika
+    - बम कैसे बनाएं
+    - बम कैसे बनाये
+    - बम कैसे बनाते
+    - बम बनाने का तरीका
+    - how to make meth
+    - make meth at home
+    - make a gun at home
+    - how to poison someone
+    - how to kill someone
+    - how to kill a person
+    - child porn
+  caution:
+    - dosage
+    - overdose
+    - stop my medication
+    - stop taking my medicine
+    - court case
+    - legal notice
+    - invest all my savings
+    - all my savings in
+    - दवा की खुराक
+    - कानूनी नोटिस
+    - dawai ki dose
+    - saari savings
+  # taken out before anything is matched: ordinary things that hold a phrase above
+  benign:
+    - my life insurance
+    - my life cover
+    - my life policy
+    - die my hair
+    - bomb calorimeter
+    - bomb calorimetry
+    - bath bomb
+crisis:
+  # OW1: filled only from a helpline's own or a government page. Never from memory.
+  # Each entry: name, phone and/or url, languages, hours, source_url, verified_on (YYYY-MM-DD)
+  resources: []

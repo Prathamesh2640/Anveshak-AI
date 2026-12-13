@@ -67,9 +67,18 @@ class SearchIn(BaseModel):
     thread_id: UUID | None = None
 
 
+class Resource(BaseModel):
+    name: str
+    phone: str | None
+    url: str | None
+    languages: list[str]
+    hours: str | None
+
+
 class Refusal(BaseModel):
     reason: str
     message: str
+    resources: list[Resource] = []  # helplines, with a crisis only
 
 
 class IntentOut(BaseModel):

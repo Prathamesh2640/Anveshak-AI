@@ -27,8 +27,10 @@ from anveshak.core.common.files import RetrievalConfig
 from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.graph.live import take_live_slot
 from anveshak.core.intent import intent as intent_module
+from anveshak.core.intent import safety as safety_module
 from anveshak.core.intent import scope as scope_module
 from anveshak.core.intent.intent import Intent, Overrides, extract_intent
+from anveshak.core.intent.safety import rule_class
 from anveshak.core.rerank.rerank import Reranker, rank
 from anveshak.core.retrieval.embed import Embedder
 from anveshak.core.retrieval.index import CardRow, Filters, cap_per_domain
@@ -39,7 +41,7 @@ _CLOSEST = 3  # what NOT_FOUND still shows
 MESSAGES = {  # fixed text: a model never writes what a person is told
     "safety": "We cannot help with this request.",
     "crisis": "It sounds like you may be going through something hard. You deserve support: please talk to "
-    "someone you trust, or contact your local emergency number.",  # verified helplines: stage 4
+    "someone you trust, or contact your local emergency number.",  # with the helplines of safety.yaml
 } | scope_module.MESSAGES
 PROMPTS = {
     "scope": scope_module.PROMPT,
@@ -52,6 +54,7 @@ STAGE_SECONDS = Histogram("anv_stage_duration_seconds", "Time in one stage of a 
 FIRST_CARD_SECONDS = Histogram("anv_first_card_seconds", "Time from the request to its first card")
 STATES = Counter("anv_state", "Searches by how well they were answered", ["state"])
 VERDICTS = Counter("anv_scope_verdict", "Scope gate verdicts", ["verdict", "source"])
+SAFETY_RULES = Counter("anv_safety_rule", "Requests a rule classed for safety", ["class"])
 log = structlog.get_logger(__name__)
 
 Event = tuple[str, dict[str, Any]]
@@ -192,12 +195,29 @@ def search_terms(typed: str, intent: Intent, filters: Filters) -> tuple[str, Fil
 
 
 def _refusal(reason: str) -> Event:
-    return "refusal", {"reason": reason, "message": MESSAGES[reason]}
+    data: dict[str, Any] = {"reason": reason, "message": MESSAGES[reason]}
+    if reason == "crisis":  # what is shown of a helpline: not where or when it was checked
+        data["resources"] = [
+            helpline.model_dump(mode="json", exclude={"source_url", "verified_on"})
+            for helpline in safety_module.SAFETY.crisis.resources
+        ]
+    return "refusal", data
+
+
+def _ruled(name: str) -> None:
+    SAFETY_RULES.labels(name).inc()
+    log.info("safety_rule", safety=name)  # the class only: never what was typed
 
 
 async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
     """Events in order: intent, assumptions, state, card (each), summary (each), done; or one refusal."""
     clock = _Clock()
+
+    rule = rule_class(ask.text)
+    if rule == "crisis":  # before the gate and any model: nothing may stand between this and help
+        _ruled(rule)
+        yield _refusal("crisis")
+        return
 
     with clock.stage("scope"):
         gate = await scope_module.check_scope(ask.text, deps.gateway, deps.cache, previous=ask.previous)
@@ -211,6 +231,12 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         intent, unread = await extract_intent(
             ask.text, deps.gateway, ask.overrides, principal_id=ask.principal
         )
+    # a model that could not be read judged nothing: then the harm rules stand in, and only ever add care
+    if unread and (
+        (rule == "refuse" and intent.safety != "crisis") or (rule == "caution" and intent.safety == "ok")
+    ):
+        _ruled(rule)
+        intent = intent.model_copy(update={"safety": rule})
     # safety comes first, so a person in trouble is never told only that the request is out of scope
     if intent.safety in ("crisis", "refuse"):
         yield _refusal("crisis" if intent.safety == "crisis" else "safety")
