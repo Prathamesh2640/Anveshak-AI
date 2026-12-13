@@ -4,11 +4,12 @@ from uuid import uuid4
 
 import numpy as np
 import pytest
+from sqlalchemy import text
 
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.files import load_retrieval
-from anveshak.core.retrieval.index import Filters, Index, rrf
+from anveshak.core.retrieval.index import _MAX_WORDS, _WANTED, Filters, Index, rrf
 from tests.integration.conftest import ROOT
 
 INSERT = (
@@ -131,6 +132,14 @@ async def test_only_the_first_words_of_a_long_query_are_searched(index, seeded):
     assert "sql" in only(await index.lexical(f"{mark} {filler}", Filters(), 50), ids)
     assert only(await index.lexical(f"{filler} {mark}", Filters(), 50), ids) == []
     assert "sql" in only(await index.lexical(f"{mark} " * 2000, Filters(), 50), ids)
+
+
+async def test_a_hyphenated_word_cannot_make_a_huge_query(index):
+    async with index.db.tx() as connection:
+        statement = text(f"SELECT numnode(q) FROM {_WANTED}")
+        nodes = (await connection.execute(statement, {"q": "a-" * 1000})).scalar_one()
+
+    assert nodes < 2 * _MAX_WORDS  # that many words and the "or" between each
 
 
 async def test_evidence_comes_in_order_and_is_capped(index, seeded):

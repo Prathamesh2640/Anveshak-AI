@@ -75,17 +75,23 @@ def _where(filters: Filters) -> tuple[str, dict[str, Any]]:
     return " AND ".join(clauses), values
 
 
+# The query's distinct words, the first ones kept, any of them matching. Each is quoted as it is: parsed
+# again, one hyphenated word of 2 KB becomes a thousand joined terms.
+_WANTED = (
+    r"""(SELECT string_agg('''' || replace(replace(lexeme, '\', '\\'), '''', '''''') || '''', ' | ')::tsquery"""
+    " AS q FROM (SELECT lexeme FROM unnest(to_tsvector('simple', :q)) ORDER BY positions[1]"
+    f" LIMIT {_MAX_WORDS}) AS words) AS wanted"
+)
+
+
 class Index:
     def __init__(self, db: Database, config: RetrievalConfig) -> None:
         self.db, self.config = db, config
 
     async def lexical(self, query: str, filters: Filters, n: int) -> list[str]:
         where, values = _where(filters)
-        # the query's distinct words, the first ones kept, any of them matching; plainto_tsquery cannot fail
         statement = text(
-            "SELECT id FROM cards, (SELECT string_agg(plainto_tsquery('simple', lexeme)::text, ' | ')::tsquery"
-            " AS q FROM (SELECT lexeme FROM unnest(to_tsvector('simple', :q)) ORDER BY positions[1]"
-            f" LIMIT {_MAX_WORDS}) AS words) AS wanted"
+            f"SELECT id FROM cards, {_WANTED}"
             f" WHERE fts @@ q AND {where} ORDER BY ts_rank_cd(fts, q) DESC, id LIMIT :n"
         )
         async with self.db.tx() as connection:
