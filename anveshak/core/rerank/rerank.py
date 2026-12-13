@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -10,7 +11,9 @@ import structlog
 from prometheus_client import Gauge
 from tokenizers import Tokenizer
 
+from anveshak.core.common.files import Calibration
 from anveshak.core.retrieval.embed import OnnxEmbedder, feed, prepare
+from anveshak.core.retrieval.index import CardRow
 
 _BATCH = 32
 MODELS_LOADED = Gauge("anv_models_loaded", "Local models in use: 0, 1 or 2")
@@ -38,6 +41,29 @@ class OnnxReranker:
             (logits, *_), _ = feed(self.session, self.tokenizer, pairs[start : start + _BATCH])
             scores.extend(float(score) for score in logits[:, 0])
         return scores
+
+
+def card_text(card: CardRow) -> str:
+    """What the cross-encoder and the embedder read of a card."""
+    return f"{card.title}. {card.gist}. {', '.join(card.topics)}"
+
+
+def probability(logit: float, a: float, b: float) -> float:
+    x = max(min(a * logit + b, 500.0), -500.0)  # beyond this exp overflows and the answer is 0 or 1 anyway
+    return 1 / (1 + math.exp(-x))
+
+
+async def rank(
+    query: str, cards: list[CardRow], reranker: Reranker | None, calibration: Calibration, limit: int
+) -> list[tuple[CardRow, float | None]]:
+    """The first `limit` cards, best first. Without a cross-encoder: the order given, and no probability."""
+    cards = cards[:limit]
+    if reranker is None or not cards:
+        return [(card, None) for card in cards]
+    logits = await reranker.scores(query, [card_text(card) for card in cards])
+    odds = [probability(logit, calibration.a, calibration.b) for logit in logits]
+    order = sorted(range(len(cards)), key=lambda i: -odds[i])
+    return [(cards[i], odds[i]) for i in order]
 
 
 def file_sha256(path: Path) -> str:
