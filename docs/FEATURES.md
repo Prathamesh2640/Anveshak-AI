@@ -44,9 +44,10 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 ## Delivery
 
 - The OpenAPI document is committed and tested, so every API change is visible in review.
-- Container image that runs as a non-root user and holds only the application and its migrations.
-- CI: lint, types, tests against real Postgres and Redis, dependency audit, secret scan, image build and readiness
-  check.
+- Container image that runs as a non-root user and holds the application, its migrations, config and prompts, and
+  no model files or secrets. The ingestion worker can be started from the same image.
+- CI: lint, types, tests against real Postgres and Redis, dependency audit, secret scan, image build, readiness
+  check, and one search through the built image.
 
 ## Providers
 
@@ -80,12 +81,13 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   few pages are read by our own fetcher; what the search provider says about them is not kept.
 - A browser or a session gets five results, and its searches are stored for it alone. An anonymous call gets three
   and nothing is stored. A follow-up in the same thread is read with the question before it.
-- E-mail addresses, phone numbers, id numbers and coordinates are removed from a request before anything else reads
-  it.
+- E-mail addresses, phone numbers, id numbers and decimal coordinates are removed from a request before anything
+  else reads it.
 - A whole answer is cached for a day. A slow request returns what is ready, marked degraded.
 - By default the answer arrives as a stream of events, cards before summaries. It is kept alive while quiet, closed
   after two minutes, and stops when the client goes away.
-- `POST /v1/search/{run_id}/cancel` stops a running search within a second; only its own session can.
+- `POST /v1/search/{run_id}/cancel` stops a running streamed search within a second. A session's search can be
+  stopped only by that session; an anonymous one by whoever holds its id.
 - A topic nothing answered is counted, so it can be indexed later.
 
 ## Scope gate
