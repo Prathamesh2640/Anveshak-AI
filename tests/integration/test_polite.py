@@ -96,16 +96,16 @@ async def test_a_redirect_is_held_to_the_rules_of_where_it_lands(stores):
         await Polite(web, *stores).get(f"{site}/a")
 
 
-async def test_the_rules_are_still_obeyed_without_the_cache(stores):
-    down = redis_connect("127.0.0.1", 1, SecretStr(""))
+async def test_the_rules_are_still_obeyed_without_the_cache(stores, dead_port):
+    down = redis_connect("127.0.0.1", dead_port, SecretStr(""))
 
     with pytest.raises(FetchRefused, match="robots"):
         await Polite(Web(), down, stores[1]).get(f"{host()}/private/x")
     await down.aclose()
 
 
-async def test_nothing_is_fetched_when_the_pace_cannot_be_kept(stores):
-    down, web = redis_connect("127.0.0.1", 1, SecretStr("")), Web()
+async def test_nothing_is_fetched_when_the_pace_cannot_be_kept(stores, dead_port):
+    down, web = redis_connect("127.0.0.1", dead_port, SecretStr("")), Web()
 
     with pytest.raises(FetchRefused, match="timeout"):
         await Polite(web, stores[0], down).get(f"{host()}/a")
