@@ -64,7 +64,9 @@ def create_app(settings: Settings) -> FastAPI:
     reader = Polite(Fetcher(agent), redis_cache, redis_state, agent=agent)
     live = LiveWeb(searches, reader, db, None) if searches else None  # no key: no slot is ever spent
     deps = Deps(
-        gateway=Gateway(router, settings, client, ledger),
+        gateway=Gateway(
+            router, settings, client, ledger, canary_seed=settings.canary_token_seed.get_secret_value()
+        ),
         index=Index(db, retrieval),
         embedder=None,
         reranker=None,

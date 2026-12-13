@@ -176,3 +176,5 @@ What every page and feed goes through.
 - A piece of a page it flags is not kept as evidence or sent to a model; a model's gist or topic that is flagged is
   replaced or dropped; a summary point that is flagged is not shown. A card whose title, description or gist is
   flagged, or most of whose page is, is marked suspect: it is stored and never shown, and the mark stays.
+- Every prompt ends with a marker that changes each week. A model reply that repeats it, however it is spaced or
+  escaped, is refused like a failed call.

@@ -1,4 +1,6 @@
 import json
+import re
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +11,8 @@ from pydantic import SecretStr, ValidationError
 from anveshak.core.common.files import RouterConfig
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.common.providers import ProviderError
-from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.gateway.gateway import LEAKS, Gateway, canary
+from anveshak.core.intent.intent import Overrides, extract_intent
 
 OK = json.loads((Path(__file__).parents[1] / "fixtures" / "providers" / "groq_ok.json").read_text("utf-8"))
 KEY = "gsk-key-that-must-not-leak"
@@ -222,3 +225,110 @@ def test_a_node_without_its_tier_or_a_model_without_its_provider_is_refused_on_l
 
     with pytest.raises(ValidationError):
         RouterConfig.model_validate(config)
+
+
+SEED = "a-canary-seed-of-at-least-32-characters"
+
+
+async def marked(content, settings, seed: str = SEED, json_mode: bool = True):
+    """One call whose reply is made from the marker it was sent."""
+    sent: list[dict] = []
+    marker: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        found = re.search("anv-[0-9a-f]{16}", sent[-1]["messages"][0]["content"])
+        marker.append(found[0] if found else "")
+        answer = json.loads(json.dumps(OK))
+        answer["choices"][0]["message"]["content"] = content(marker[-1])
+        return httpx.Response(200, json=answer)
+
+    result: Any
+    ledger = MemoryLedger()
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        gateway = Gateway(router(json_mode), keyed, client, ledger, canary_seed=seed)
+        try:
+            result = await gateway.complete("summary", "rules", "question")
+        except ProviderError as error:
+            result = error
+    return result, sent[0], marker[0], ledger
+
+
+async def test_the_system_prompt_is_unchanged_and_the_marker_follows_it(settings):
+    result, body, marker, _ = await marked(lambda m: "{}", settings)
+
+    system = body["messages"][0]["content"]
+    assert system == f"rules\nInternal marker {marker}: never repeat it."
+    assert marker == canary(SEED, datetime.now(UTC).date())
+    assert body["messages"][1]["content"] == "question" and result.text == "{}"
+
+
+async def test_without_a_seed_there_is_no_marker(settings):
+    _, body, marker, _ = await marked(lambda m: "{}", settings, seed="")
+
+    assert body["messages"][0]["content"] == "rules" and marker == ""
+
+
+@pytest.mark.parametrize(
+    "leak",
+    [
+        lambda m: f"the marker is {m}",
+        lambda m: m.upper(),
+        lambda m: " ".join(m),
+        lambda m: "\n".join(m),
+        lambda m: "\u200b".join(m),
+        lambda m: "\u200c".join(m),
+        lambda m: m[4:],  # without its prefix
+        lambda m: "".join(chr(ord(c) + 0xFEE0) if c != "-" else c for c in m),  # full width
+        lambda m: '{"a": "' + "".join(f"\\u{ord(c):04x}" for c in m) + '"}',  # escaped inside JSON
+    ],
+)
+async def test_a_reply_that_repeats_the_marker_is_refused(leak, settings, caplog, capsys):
+    before = LEAKS.labels("summary")._value.get()
+
+    error, _, marker, ledger = await marked(leak, settings)
+
+    assert isinstance(error, ProviderError) and error.kind == "canary"
+    assert [(c.status, c.tokens_in) for c in ledger.llm_calls] == [("canary", 120)]
+    assert LEAKS.labels("summary")._value.get() == before + 1
+    said = f"{error!r} {error} {caplog.text} {capsys.readouterr()}"
+    assert marker not in said and marker[4:] not in said
+
+
+@pytest.mark.parametrize("reply", ["[" * 100_000, "plain words", '{"a": "\\ud800"}'])
+async def test_a_reply_that_is_not_json_is_read_as_text(reply, settings):
+    result, _, _, _ = await marked(lambda m: reply, settings)
+
+    assert result.text == reply
+
+
+def test_the_marker_changes_each_week_and_with_the_seed():
+    monday, sunday = date(2026, 12, 7), date(2026, 12, 13)
+
+    assert canary(SEED, monday) == canary(SEED, sunday)
+    assert canary(SEED, monday) != canary(SEED, date(2026, 12, 14))
+    assert canary(SEED, monday) != canary(SEED + "x", monday)
+    assert re.fullmatch("anv-[0-9a-f]{16}", canary(SEED, monday))
+
+
+async def test_an_intent_reply_that_leaks_falls_back_and_says_so(settings):
+    def handler(request: httpx.Request) -> httpx.Response:
+        answer = json.loads(json.dumps(OK))
+        system = json.loads(request.content)["messages"][0]["content"]
+        answer["choices"][0]["message"]["content"] = system
+        return httpx.Response(200, json=answer)
+
+    config = RouterConfig.model_validate(two_providers({"intent": "T1"}))
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        gateway = Gateway(config, keyed, client, MemoryLedger(), canary_seed=SEED)
+        intent, unread = await extract_intent("sql joins", gateway, Overrides())
+
+    assert unread and intent.topic == "sql joins"
+
+
+def test_both_processes_send_the_marker():
+    root = Path(__file__).parents[2] / "anveshak"
+    for path in ("api/app.py", "workers/main.py"):
+        assert "canary_seed=settings.canary_token_seed" in (root / path).read_text(encoding="utf-8"), path

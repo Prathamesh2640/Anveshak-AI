@@ -38,7 +38,13 @@ async def startup(ctx: dict) -> None:
     state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
     cache = connect(settings.redis_cache_host, settings.redis_cache_port, settings.redis_password)
     client = httpx.AsyncClient()
-    gateway = Gateway(load_router(ROOT / "config" / "router.yaml"), settings, client, DbLedger(database))
+    gateway = Gateway(
+        load_router(ROOT / "config" / "router.yaml"),
+        settings,
+        client,
+        DbLedger(database),
+        canary_seed=settings.canary_token_seed.get_secret_value(),
+    )
     quota = load_quotas(ROOT / "config" / "quotas.yaml").llm.get("gemini")
     agent = settings.fetch_user_agent
     ctx.update(
