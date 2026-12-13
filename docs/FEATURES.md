@@ -94,11 +94,12 @@ The search engine's core. No endpoint uses it yet.
 
 Built and tested; the seed lists are drafts and nothing has been ingested yet.
 
-- A queue reads the feeds listed in `config/seeds`. Blog pages are fetched; video and podcast cards come from the
-  feed's own title and description. Running it again skips what is already there.
+- A queue reads the feeds listed in `config/seeds`. Blog pages are fetched; podcast cards come from the feed's own
+  title and description. Running it again skips what is already there.
+- No video channels are listed: YouTube's robots.txt forbids its feeds, and it is obeyed.
 - The model that reads page text has no tools, secrets or memory, returns a few fields that code checks, and sees
   one site at a time. Without it, or over its measured limits, a card is built from the source's own words.
-- Page text goes only to the card model. What a person types never goes to a provider that trains on it.
+- Only public page text may go to a provider that trains on what it is sent. What a person types never does.
 - A feed can refresh only its own cards; it cannot replace a card read from the page or made by another feed.
 - A status command counts the cards and says whether ingestion is healthy.
 

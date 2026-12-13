@@ -22,7 +22,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from anveshak.core.guard import robots
-from anveshak.core.retrieval.search import MAX_URL
+from anveshak.core.retrieval.search import usable_url
 
 Reason = Literal[
     "scheme", "port", "host", "address", "redirects", "too_large", "type", "status", "timeout", "robots"
@@ -113,8 +113,6 @@ class _Pinned(httpcore.AsyncNetworkBackend):
 
 
 def _target(url: str) -> httpx.URL:
-    if len(url) > MAX_URL:
-        raise FetchRefused("host")
     try:
         parsed = httpx.URL(url)
     except (httpx.InvalidURL, ValueError) as error:
@@ -125,6 +123,8 @@ def _target(url: str) -> httpx.URL:
         raise FetchRefused("host")
     if parsed.port not in (None, 80, 443):
         raise FetchRefused("port")
+    if not usable_url(url):  # the address goes into a card: no spaces, control characters or overlong ones
+        raise FetchRefused("host")
     return parsed
 
 

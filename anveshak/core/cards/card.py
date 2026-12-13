@@ -114,7 +114,9 @@ def _card(source: Source, entry: _Entry | None) -> NewCard:
     level = entry.audience_level if entry and entry.audience_level in _LEVELS else None
     named = entry.topics[: _TOPICS * 3] if entry else []
     topics = [clean_text(topic[:_CLEANED])[:_TOPIC_CHARS] for topic in named]
-    language = entry.language if entry and re.fullmatch("[a-z]{2,3}", entry.language or "") else None
+    # the model's code, else the page's own; a page writes what it likes there
+    codes = (entry.language if entry else None, source.language)
+    language = next((code for code in codes if code and re.fullmatch("[a-z]{2,3}", code)), None)
 
     kind = _TYPES[source.kind]
     if kind == "article":
@@ -136,7 +138,7 @@ def _card(source: Source, entry: _Entry | None) -> NewCard:
         topics=list(filter(None, topics))[:_TOPICS],
         duration_min=source.duration_min,
         published=source.published,
-        language=language or source.language,
+        language=language,
         evidence_basis=basis,
         source_adapter=source.adapter,
         chunks=chunk(evidence),
