@@ -1,7 +1,5 @@
-# DRAFT
-# Blog feeds for learning and careers, one address a line. These have not been fetched yet: run
-# `uv run python -m anveshak.workers.seed --kind blog --check` and delete what fails or what you do not want.
-# Removing the first line approves the list.
+# Blog feeds for learning and careers, one address a line. Approved on 2026-12-13 after a check fetch: run
+# `uv run python -m anveshak.workers.seed --kind blog --check` to see which still answer.
 
 # programming and the web
 https://www.freecodecamp.org/news/rss/
@@ -16,12 +14,10 @@ https://www.smashingmagazine.com/feed/
 https://developer.mozilla.org/en-US/blog/rss.xml
 https://blog.codinghorror.com/rss/
 https://www.joelonsoftware.com/feed/
-https://danluu.com/atom.xml
 https://eli.thegreenplace.net/feeds/all.atom.xml
 https://lucumr.pocoo.org/feed.atom
 https://nedbatchelder.com/blog/rss.xml
 https://blog.miguelgrinberg.com/feed
-https://pythonspeed.com/atom.xml
 https://overreacted.io/rss.xml
 https://www.baeldung.com/feed
 https://dev.to/feed
@@ -54,18 +50,13 @@ https://portswigger.net/research/rss
 https://huyenchip.com/feed.xml
 https://lilianweng.github.io/index.xml
 https://karpathy.github.io/feed.xml
-https://magazine.sebastianraschka.com/feed
 https://machinelearningmastery.com/blog/feed/
 https://towardsdatascience.com/feed
 https://www.kdnuggets.com/feed
 https://www.analyticsvidhya.com/feed/
 
 # careers and ways of working
-https://www.kalzumeus.com/feed/articles/
 https://www.askamanager.org/feed
-https://interviewing.io/blog/feed
 https://www.lennysnewsletter.com/feed
-https://www.geeksforgeeks.org/feed/
 
 # Hindi
-https://www.hindime.net/feed/
