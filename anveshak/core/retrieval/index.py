@@ -11,6 +11,7 @@ from anveshak.core.common.db import Database
 from anveshak.core.common.files import RetrievalConfig
 
 _LIVE = "expires_at > now() AND NOT injection_suspect"
+_MAX_WORDS = 32  # ranking slows badly as words are added: a long query must not hold a connection
 _COLUMNS = (
     "id, url, source, type, title, gist, audience_level, topics, duration_min, published, language,"
     " evidence_basis"
@@ -80,10 +81,12 @@ class Index:
 
     async def lexical(self, query: str, filters: Filters, n: int) -> list[str]:
         where, values = _where(filters)
-        # plainto_tsquery cannot fail on any input; "any word matches" leaves the ordering to the rank
+        # the query's distinct words, the first ones kept, any of them matching; plainto_tsquery cannot fail
         statement = text(
-            "SELECT id FROM cards, (SELECT replace(plainto_tsquery('simple', :q)::text, '&', '|')::tsquery AS q)"
-            f" AS wanted WHERE fts @@ q AND {where} ORDER BY ts_rank_cd(fts, q) DESC, id LIMIT :n"
+            "SELECT id FROM cards, (SELECT string_agg(plainto_tsquery('simple', lexeme)::text, ' | ')::tsquery"
+            " AS q FROM (SELECT lexeme FROM unnest(to_tsvector('simple', :q)) ORDER BY positions[1]"
+            f" LIMIT {_MAX_WORDS}) AS words) AS wanted"
+            f" WHERE fts @@ q AND {where} ORDER BY ts_rank_cd(fts, q) DESC, id LIMIT :n"
         )
         async with self.db.tx() as connection:
             return list((await connection.execute(statement, values | {"q": query, "n": n})).scalars())

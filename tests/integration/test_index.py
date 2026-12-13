@@ -8,7 +8,7 @@ import pytest
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.files import load_retrieval
-from anveshak.core.retrieval.index import Filters, Index
+from anveshak.core.retrieval.index import Filters, Index, rrf
 from tests.integration.conftest import ROOT
 
 INSERT = (
@@ -37,10 +37,13 @@ async def seeded(maint):
         "video": ("two.example", "video", f"{mark} indexes video", "advanced", 90, 1, vector(1, 1)),
         "hindi": ("one.example", "podcast", f"नौकरी {mark}", None, None, 1, vector(0, 1)),
         "old": ("one.example", "article", f"{mark} expired", "beginner", 5, -1, vector(1)),
+        "bad": ("two.example", "article", f"{mark} planted", "beginner", 5, 1, vector(1)),
+        "third": ("one.example", "article", f"{mark} more", "advanced", 200, 1, vector(1, 3)),
     }
     ids = {name: f"{mark}-{name}" for name in rows}
     for name, (source, kind, title, level, minutes, days, embedding) in rows.items():
         await maint.execute(INSERT, ids[name], source, kind, title, level, minutes, days, literal(embedding))
+    await maint.execute("UPDATE cards SET injection_suspect = true WHERE id = $1", ids["bad"])
     await maint.execute(
         "INSERT INTO chunks (id, card_id, ord, text, expires_at)"
         " SELECT $1 || '-' || n, $1, n, 'piece ' || n, now() + interval '1 day' FROM generate_series(0, 4) n",
@@ -62,12 +65,14 @@ def only(found: list[str], ids: dict[str, str]) -> list[str]:
     return [names[item] for item in found if item in names]
 
 
-async def test_any_shared_word_finds_a_card_and_an_expired_one_never(index, seeded):
+async def test_any_shared_word_finds_a_card_but_never_an_expired_or_flagged_one(index, seeded):
     mark, ids = seeded
 
     found = await index.lexical(f"cooking {mark}", Filters(), 50)
 
-    assert sorted(only(found, ids)) == ["hindi", "sql", "video"]
+    assert sorted(only(found, ids)) == ["hindi", "sql", "third", "video"]
+    assert only(await index.semantic(vector(1), Filters(), 200), ids).count("bad") == 0
+    assert await index.cards([ids["bad"], ids["old"]]) == {}
 
 
 async def test_a_devanagari_word_finds_its_card(index, seeded):
@@ -80,7 +85,7 @@ async def test_a_devanagari_word_finds_its_card(index, seeded):
     "filters, names",
     [
         (Filters(types=frozenset({"video"})), ["video"]),
-        (Filters(max_minutes=30), ["hindi", "sql"]),  # an unknown length is kept
+        (Filters(max_minutes=30), ["hindi", "sql"]),  # an unknown length is kept, "third" is too long
         (Filters(level="beginner"), ["sql"]),
     ],
 )
@@ -94,7 +99,7 @@ async def test_filters_apply_to_both_searches(index, seeded, filters, names):
 async def test_the_nearest_vector_comes_first(index, seeded):
     _, ids = seeded
 
-    assert only(await index.semantic(vector(1), Filters(), 200), ids) == ["sql", "video", "hindi"]
+    assert only(await index.semantic(vector(1), Filters(), 200), ids) == ["sql", "video", "third", "hindi"]
 
 
 async def test_hybrid_without_a_vector_is_the_word_order(index, seeded):
@@ -107,14 +112,25 @@ async def test_hybrid_without_a_vector_is_the_word_order(index, seeded):
     assert {c.source for c in cards} <= {"one.example", "two.example"}
 
 
-async def test_hybrid_returns_cards_capped_per_site(index, seeded):
+async def test_hybrid_keeps_only_the_two_best_cards_of_a_site(index, seeded):
     mark, ids = seeded
+    fused = rrf([await index.lexical(mark, Filters(), 200), await index.semantic(vector(1), Filters(), 200)])
+    best = only([item for item, _ in fused], ids)
 
     cards = await index.hybrid(mark, vector(1), Filters(), 200)
 
-    assert sorted(only([c.id for c in cards if c.source == "one.example"], ids)) <= ["hindi", "sql"]
-    assert sum(c.source == "one.example" for c in cards) <= 2
+    from_one = only([c.id for c in cards if c.source == "one.example"], ids)
+    assert len(from_one) == 2 and from_one == [n for n in best if n in ("sql", "hindi", "third")][:2]
     assert all(c.title and c.url and c.evidence_basis for c in cards)
+
+
+async def test_only_the_first_words_of_a_long_query_are_searched(index, seeded):
+    mark, ids = seeded
+    filler = " ".join(f"w{n}" for n in range(3000))
+
+    assert "sql" in only(await index.lexical(f"{mark} {filler}", Filters(), 50), ids)
+    assert only(await index.lexical(f"{filler} {mark}", Filters(), 50), ids) == []
+    assert "sql" in only(await index.lexical(f"{mark} " * 2000, Filters(), 50), ids)
 
 
 async def test_evidence_comes_in_order_and_is_capped(index, seeded):
