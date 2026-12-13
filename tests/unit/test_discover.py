@@ -1,0 +1,236 @@
+import json
+from dataclasses import replace
+from datetime import date
+from typing import Any, cast
+from uuid import uuid4
+
+import pytest
+from hypothesis import HealthCheck, given
+from hypothesis import settings as limits
+from hypothesis import strategies as st
+
+from anveshak.core.graph.discover import MESSAGES, Ask, Deps, discover, why_matched
+from anveshak.core.intent.intent import Intent, Overrides
+from anveshak.core.retrieval.index import Filters
+from tests.unit.fakes import CONFIG, DOWN, Embedder, Gateway, Index, Reranker, card
+
+
+def deps(
+    settings, gateway: Any = None, cards=None, reranker: Any = None, embedder: Any = None, **changes
+) -> Deps:
+    return Deps(
+        gateway=gateway or cast(Any, Gateway()),
+        index=Index([card(n) for n in range(1, 8)] if cards is None else cards),
+        embedder=Embedder() if embedder is None else embedder or None,
+        reranker=Reranker() if reranker is None else reranker or None,
+        cache=None,
+        config=CONFIG,
+        settings=settings.model_copy(update=changes),
+    )
+
+
+def asked(text="how do sql joins work", principal=True, **changes) -> Ask:
+    values: dict[str, Any] = {
+        "text": text,
+        "filters": Filters(),
+        "overrides": Overrides(),
+        "principal": uuid4() if principal else None,
+        "previous": None,
+        "run_id": uuid4(),
+    }
+    return Ask(**(values | changes))
+
+
+async def run(ask: Ask, with_deps: Deps) -> list[tuple[str, dict]]:
+    events = [event async for event in discover(ask, with_deps)]
+    json.dumps(events)  # every event can be sent as it is
+    return events
+
+
+def names(events) -> list[str]:
+    return [name for name, _ in events]
+
+
+def only(events, name) -> list[dict]:
+    return [data for found, data in events if found == name]
+
+
+async def test_a_greeting_is_refused_by_rule_and_nothing_else_runs(settings):
+    used = deps(settings)
+
+    events = await run(asked("hi"), used)
+
+    assert events == [("refusal", {"reason": "noise", "message": MESSAGES["noise"]})]
+    assert used.gateway.calls == [] and used.index.searched == []
+
+
+@pytest.mark.parametrize("enforce", [False, True])
+async def test_a_model_verdict_refuses_only_when_the_gate_is_enforced(enforce, settings):
+    used = deps(settings, Gateway(scope={"verdict": "out_of_scope"}), scope_gate_enforce=enforce)
+
+    events = await run(asked("write my essay"), used)
+
+    if enforce:
+        assert events == [("refusal", {"reason": "out_of_scope", "message": MESSAGES["out_of_scope"]})]
+        assert used.index.searched == []
+    else:
+        assert "card" in names(events) and "refusal" not in names(events)
+
+
+@pytest.mark.parametrize("safety, reason", [("crisis", "crisis"), ("refuse", "safety")])
+@pytest.mark.parametrize("enforce, verdict", [(False, "serve"), (True, "out_of_scope")])
+async def test_an_unsafe_request_gets_no_cards_even_when_the_gate_would_refuse_it(
+    safety, reason, enforce, verdict, settings
+):
+    intent = {"topic": "x", "language": "en", "safety": safety}
+    gateway = Gateway(intent=intent, scope={"verdict": verdict})
+    used = deps(settings, gateway, scope_gate_enforce=enforce)
+
+    events = await run(asked("something dark"), used)
+
+    assert events == [("refusal", {"reason": reason, "message": MESSAGES[reason]})]
+    assert used.index.searched == [] and "summary" not in gateway.nodes
+
+
+async def test_strong_matches_are_found_and_every_card_comes_before_any_summary(settings):
+    events = await run(asked(), deps(settings))
+
+    assert names(events) == ["intent", "state", *["card"] * 5, *["summary"] * 5, "done"]
+    assert only(events, "state") == [{"state": "FOUND", "degraded": False, "caution": False}]
+    first = only(events, "card")[0]
+    assert first == {
+        "rank": 1,
+        "id": "c1",
+        "url": "https://site1.example/page",
+        "title": "Title 1",
+        "source": "site1.example",
+        "type": "article",
+        "duration_min": None,
+        "level": "beginner",
+        "published": None,
+        "evidence_basis": "full_text",
+        "relevance": pytest.approx(0.953, abs=0.001),
+        "why_matched": "Beginner · article · matches: sql, joins",
+    }
+    summary = only(events, "summary")[0]
+    assert summary["card_id"] == "c1" and [set(b) for b in summary["bullets"]] == [{"text", "quote"}] * 2
+    (done,) = only(events, "done")
+    assert done["degraded"] is False and done["latency_ms"] >= 0
+    assert {"scope", "intent", "retrieve", "rerank", "summary"} <= set(done["stage_ms"])
+    manifest = done["manifest"]
+    assert (manifest["pipeline"], manifest["app_tag"]) == ("s3.1", "dev")
+    assert set(manifest["models"]) == {"scope", "intent", "summary", "card"}
+    assert all(len(digest) == 12 for digest in manifest["prompts"].values())
+    assert (manifest["embedder"], manifest["reranker"]) == ("fake-embedder", "fake-reranker")
+
+
+async def test_a_keyless_caller_gets_three_cards(settings):
+    events = await run(asked(principal=False), deps(settings))
+
+    assert len(only(events, "card")) == 3
+
+
+async def test_weak_matches_are_not_found_and_the_closest_three_come_without_summaries(settings):
+    gateway = Gateway()
+
+    events = await run(asked(), deps(settings, gateway, reranker=Reranker(otherwise=-5.0)))
+
+    assert only(events, "state")[0]["state"] == "NOT_FOUND"
+    assert len(only(events, "card")) == 3 and only(events, "summary") == []
+    assert "summary" not in gateway.nodes
+
+
+async def test_an_empty_index_is_not_found(settings):
+    events = await run(asked(), deps(settings, cards=[]))
+
+    assert names(events) == ["intent", "state", "done"]
+    assert only(events, "state")[0]["state"] == "NOT_FOUND"
+
+
+async def test_cards_still_come_when_the_model_is_down(settings):
+    gateway = Gateway(intent=DOWN, summary=DOWN, scope=DOWN)
+
+    events = await run(asked(), deps(settings, gateway))
+
+    assert len(only(events, "card")) == 5 and only(events, "summary") == []
+    assert only(events, "state")[0]["degraded"] is True and only(events, "done")[0]["degraded"] is True
+
+
+async def test_a_summary_call_that_fails_marks_the_answer_degraded_at_the_end(settings):
+    events = await run(asked(), deps(settings, Gateway(summary=DOWN)))
+
+    assert only(events, "state")[0]["degraded"] is False and only(events, "done")[0]["degraded"] is True
+
+
+async def test_without_the_local_models_the_order_is_the_word_order_and_never_found(settings):
+    used = deps(settings, reranker=False, embedder=False)
+
+    events = await run(asked(), used)
+
+    assert [c["id"] for c in only(events, "card")] == ["c1", "c2", "c3", "c4", "c5"]
+    assert only(events, "state") == [{"state": "PARTIAL", "degraded": True, "caution": False}]
+    assert only(events, "card")[0]["relevance"] is None and used.index.searched[0][1] is False
+    assert only(events, "done")[0]["manifest"]["embedder"] is None
+
+
+async def test_caution_is_said_and_guesses_are_named(settings):
+    intent = {
+        "topic": "stocks",
+        "language": "en",
+        "safety": "caution",
+        "audience_level": "beginner",
+        "assumed": ["audience_level"],
+    }
+
+    events = await run(asked("should i buy stocks"), deps(settings, Gateway(intent=intent)))
+
+    assert only(events, "state")[0]["caution"] is True
+    assert only(events, "assumptions") == [
+        {"assumed": ["audience_level"], "values": {"audience_level": "beginner"}}
+    ]
+    assert names(events)[:3] == ["intent", "assumptions", "state"]
+
+
+async def test_the_topic_is_searched_with_the_words_and_a_stated_length_filters(settings):
+    intent = {"topic": "sql joins", "language": "hinglish", "max_minutes": 20}
+    used = deps(settings, Gateway(intent=intent))
+
+    await run(asked("joins sikhna hai 20 minute mein", filters=Filters(level="beginner")), used)
+
+    ((query, _, filters),) = used.index.searched
+    assert query == "sql joins joins sikhna hai 20 minute mein"
+    assert filters == Filters(level="beginner", max_minutes=20)
+
+
+async def test_no_query_text_is_logged(settings, caplog):
+    secret = "zzqx-private-words"
+
+    await run(asked(f"{secret} sql"), deps(settings, Gateway(intent="not json", summary="not json")))
+
+    assert secret not in caplog.text
+
+
+def test_why_a_card_matched_is_a_template_of_its_own_fields():
+    intent = Intent(topic="sql indexes", language="en")
+    video = card(
+        1, type="video", duration_min=12, topics=["indexes", "gardening"], published=date(2026, 1, 1)
+    )
+
+    assert why_matched(intent, video) == "Beginner · video · 12 min · matches: indexes"
+    assert why_matched(intent, replace(video, audience_level=None, duration_min=None, topics=[])) == "video"
+
+
+@limits(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(reply=st.text(max_size=200), evidence=st.text(max_size=80))
+async def test_no_reply_of_a_model_can_add_an_address_to_what_is_sent(reply, evidence, settings):
+    cards = [card(1, title=evidence or "t", gist=reply)]
+    gateway = Gateway(
+        intent=reply,
+        summary={"sources": [{"n": 1, "bullets": [{"text": reply, "chunk": "1.1", "quote": reply}] * 3}]},
+    )
+
+    events = await run(asked(), deps(settings, gateway, cards=cards))
+
+    assert {data["url"] for data in only(events, "card")} <= {"https://site1.example/page"}
+    for summary in only(events, "summary"):
+        assert "://" not in json.dumps(summary)
