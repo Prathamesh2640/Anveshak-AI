@@ -158,3 +158,12 @@ async def test_letters_that_expand_when_normalised_are_cut_after_expanding():
     _, model = await run([], chunks={"c1": [("c1:0", "\ufdfa" * 1200)]})
 
     assert len(model.sent[0][2]) < 1400
+
+
+async def test_a_long_reply_field_that_normalising_would_shorten_is_still_too_long():
+    # NFKC joins a letter and its accent, so the start of a huge string can look short
+    long = bullet("e\u0301" * 50_000, "1.1", "keeps only the rows that match in both tables")
+
+    (found,), _ = await run([{"n": 1, "bullets": [long, *GOOD]}])
+
+    assert [b.text for b in found.bullets] == [g["text"] for g in GOOD]
