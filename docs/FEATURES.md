@@ -182,3 +182,5 @@ What every page and feed goes through.
   any model is asked. When the model cannot be read, rules for harmful and sensitive requests stand in for it.
 - A crisis answer lists the helplines in `config/safety.yaml`, each with the official page it was checked on and the
   date. None is listed yet.
+- A bot-check token can be verified with Cloudflare for our own host, with only the secret and the token sent.
+  No route asks for one yet.
