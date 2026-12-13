@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 
+from anveshak.core.common.files import load_retrieval
 from anveshak.core.rerank.rerank import file_sha256, load_models
 
 ROOT = Path(__file__).parents[1]
@@ -92,11 +93,15 @@ async def bench(manifest_path: Path, model_dir: Path, report: Path) -> int:
         return 1
     passage = "A beginner course that teaches SQL joins, grouping and indexes with worked examples. " * 3
     embed = await _timed(200, lambda: embedder.queries(["how do I learn SQL in two weeks"]))
-    rerank = await _timed(20, lambda: reranker.scores("learn SQL", [passage] * 50))
+    used = load_retrieval(ROOT / "config" / "retrieval.yaml").retrieval.rerank
+    rows = ""
+    for count in sorted({used, 50}):  # what search does, and what the latency target is written for
+        taken = await _timed(20, lambda: reranker.scores("learn SQL", [passage] * count))  # noqa: B023
+        rows += f"| re-rank {count} passages ({reranker.version}) | {taken[0]:.0f} | {taken[1]:.0f} |\n"
     text = (
         "# Model latency\n\n| Step | p50 ms | p95 ms |\n|---|---|---|\n"
         f"| embed one query ({embedder.version}) | {embed[0]:.0f} | {embed[1]:.0f} |\n"
-        f"| re-rank 50 passages ({reranker.version}) | {rerank[0]:.0f} | {rerank[1]:.0f} |\n"
+        f"{rows}"
     )
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(text, encoding="utf-8", newline="\n")
