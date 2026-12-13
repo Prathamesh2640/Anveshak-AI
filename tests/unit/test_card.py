@@ -191,3 +191,10 @@ async def test_one_endless_word_is_still_bounded():
     await make_cards([source(text="x" * 60_000)], reader)
 
     assert "x" * 8001 not in reader.sent[0][2]
+
+
+@pytest.mark.parametrize("named", ["<img>", "//a.io/x", "a\x00b", "english"])
+async def test_a_pages_own_language_tag_is_checked_like_the_models(named):
+    (card,) = await make_cards([source(language=named)], None)
+
+    assert card.language is None

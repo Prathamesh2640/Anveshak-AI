@@ -199,6 +199,12 @@ async def test_a_hostile_redirect_is_a_refusal_not_a_crash(target):
         await fetcher(Net(reply(status=302, location=target))).get("http://a.example/")
 
 
+async def test_a_redirect_to_an_address_nobody_could_click_is_refused():
+    net = Net(reply(status=302, location="/a b"), reply())
+
+    assert await refused("http://a.example/", net) == "host"  # the address is stored and shown as it is
+
+
 async def test_a_name_that_cannot_be_resolved_is_a_refusal():
     async def resolve(host, port):
         raise UnicodeError("label too long")
