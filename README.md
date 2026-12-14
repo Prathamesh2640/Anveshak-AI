@@ -7,14 +7,16 @@
   </picture>
 </p>
 
+[![ci](https://github.com/Prathamesh2640/Anveshak-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/Prathamesh2640/Anveshak-AI/actions/workflows/ci.yml)
+
 Describe what you want in plain words (English, Hindi or Hinglish). Anveshak returns the few best sources,
 summarised with verified quotes, or says it could not find a good match. Open web app and API, no login, built to
 run on free tiers.
 
-**Status:** the foundation (stage 1) is complete: API, database with per-session isolation, anonymous sessions
-and CI. The code for stage 2 (search providers, model gateway, eval runner, and a gate that decides whether a
-request can be served) is in place. Search works over the API and in a web page. The commands that measure it
-against the baseline are built; no number has been measured yet.
+**Status:** not deployed yet. Built and tested: anonymous sessions, search with quoted summaries over our own
+index, the web page, and the content-safety layers. Still to come: rate limits and abuse protection, the remaining
+modes and the public deployment. No feed has been ingested and no quality number has been measured against the
+baseline yet.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
@@ -48,8 +50,9 @@ npm run build    # npm run size checks the limit on initial JavaScript
 ## Filling the index
 
 Fetch the search models once with `uv run python -m scripts.models fetch` (they stay in `models/`, out of git;
-without them search uses words only). The feed lists are in `config/seeds`; a list whose first line is `# DRAFT` is
-refused until it has been read and that line removed. Set `FETCH_USER_AGENT` in `.env` to name a contact URL, then:
+without them search uses words only). The approved feed lists are in `config/seeds`; a new list marked `# DRAFT` on
+its first line is refused until someone has read it and removed the mark. Set `FETCH_USER_AGENT` in `.env` to name a
+contact URL, then:
 
 ```powershell
 uv run python -m anveshak.workers.seed --check   # fetch each feed once and report
