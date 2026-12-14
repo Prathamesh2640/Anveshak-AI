@@ -16,3 +16,7 @@ updates:
   - package-ecosystem: docker
     directory: /infra/docker
     schedule: { interval: monthly }
+    # the project runs on Python 3.12: take image refreshes, not a new Python
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
