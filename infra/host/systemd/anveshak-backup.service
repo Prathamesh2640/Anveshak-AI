@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up the Anveshak database, encrypted
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/anveshak/backup.env
+EnvironmentFile=-/etc/anveshak/obs.env
+Environment=RCLONE_CONFIG=/etc/anveshak/rclone.conf
+ExecStart=/bin/bash /opt/anveshak/infra/host/backup.sh
+TimeoutStartSec=1h

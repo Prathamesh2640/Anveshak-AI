@@ -32,6 +32,68 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
 
+  backup-roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.3"
+      - run: uv sync --frozen
+      - run: sudo apt-get update && sudo apt-get install -y age rclone
+      - name: Start Postgres with generated throwaway secrets and migrate it
+        run: |
+          uv run python scripts/gen_env.py
+          docker compose --env-file .env -f infra/compose.dev.yml up -d --wait
+          uv run alembic upgrade head
+      - name: Back it up, restore it beside itself and compare
+        run: |
+          set -euo pipefail
+          export BACKUP_COMPOSE_PROJECT=anveshak-dev
+          export BACKUP_DIR="$RUNNER_TEMP/backups"
+          export BACKUP_RCLONE_REMOTE=":local:$RUNNER_TEMP/remote"
+          mkdir "$BACKUP_DIR" "$RUNNER_TEMP/remote"
+          key="$RUNNER_TEMP/age.key"
+          age-keygen -o "$key"
+          BACKUP_AGE_PUBLIC_KEY=$(age-keygen -y "$key")
+          export BACKUP_AGE_PUBLIC_KEY
+          pg=$(docker ps -q --filter label=com.docker.compose.project=anveshak-dev --filter label=com.docker.compose.service=postgres)
+          sql() {
+            local database=$1
+            shift
+            docker exec -u postgres "$pg" psql -U postgres -XAt -v ON_ERROR_STOP=1 -d "$database" "$@"
+          }
+
+          sql anveshak -c "INSERT INTO principals (id, kind, expires_at) SELECT gen_random_uuid(), 'session', now() + interval '1 day' FROM generate_series(1, 5)"
+          old="$RUNNER_TEMP/remote/anveshak-20000101T000000Z.dump.age"
+          recent="$RUNNER_TEMP/remote/anveshak-20000102T000000Z.dump.age"
+          touch -d '40 days ago' "$old"
+          touch -d '10 days ago' "$recent"
+
+          bash infra/host/backup.sh
+          if [ -e "$old" ]; then echo "a 40-day-old remote backup was kept"; exit 1; fi
+          if [ ! -e "$recent" ]; then echo "a 10-day-old remote backup was deleted"; exit 1; fi
+          [ -z "$(find "$BACKUP_DIR" -name '*.dump' -o -name '*.partial')" ]
+          if grep -aq PGDMP "$BACKUP_DIR"/*.dump.age; then echo "the backup is not encrypted"; exit 1; fi
+
+          export AGE_KEY_FILE="$key"
+          if bash infra/host/restore.sh anveshak; then echo "restored over the live database unasked"; exit 1; fi
+          bash infra/host/restore.sh anveshak_restore
+
+          counts="SELECT format('SELECT %L, count(*) FROM %I', tablename, tablename) FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec"
+          shape="SELECT relname, relowner::regrole, relrowsecurity, relacl FROM pg_class WHERE relnamespace = 'public'::regnamespace ORDER BY relname"
+          for database in anveshak anveshak_restore; do
+            echo "$counts" | docker exec -i -u postgres "$pg" psql -U postgres -XAt -v ON_ERROR_STOP=1 -d "$database" > "$RUNNER_TEMP/$database.counts"
+            sql "$database" -c "$shape" > "$RUNNER_TEMP/$database.shape"
+          done
+          grep -qx 'principals|5' "$RUNNER_TEMP/anveshak_restore.counts"
+          diff "$RUNNER_TEMP/anveshak.counts" "$RUNNER_TEMP/anveshak_restore.counts"
+          diff "$RUNNER_TEMP/anveshak.shape" "$RUNNER_TEMP/anveshak_restore.shape"
+          sql postgres -c 'DROP DATABASE anveshak_restore'
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
