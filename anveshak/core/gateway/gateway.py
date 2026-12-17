@@ -3,18 +3,19 @@
 import asyncio
 import hmac
 import json
+import math
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 import httpx
 import structlog
-from prometheus_client import Counter
+from prometheus_client import Counter, Gauge
 
 from anveshak.core.common.config import Settings
-from anveshak.core.common.files import PUBLIC_TEXT_NODES, RouterConfig
+from anveshak.core.common.files import PUBLIC_TEXT_NODES, Model, Node, RouterConfig, Tier
 from anveshak.core.common.ledger import Ledger, LLMCall
 from anveshak.core.common.providers import ProviderError, post_json
 from anveshak.core.guard.sanitize import plain
@@ -64,6 +65,14 @@ ENDPOINTS = {
 
 LEAKS = Counter("anv_canary_leaks", "Model replies that repeated the marker of their prompt", ["node"])
 REFUSED = Counter("anv_llm_pool_refused", "Model calls the day's budget did not allow", ["provider"])
+CALLS = Counter(
+    "anv_llm_calls", "Model calls that were sent, by how they ended", ["provider", "tier", "status"]
+)
+ROUTES = Counter("anv_llm_routes", "Answers, by the route that gave them", ["node", "route"])
+SHADOW = Counter("anv_llm_shadow_cost_usd", "What the paid plans would have charged", ["provider"])
+QUOTA_LEFT = Gauge(
+    "anv_provider_quota_remaining_ratio", "Requests left by the provider's own headers", ["provider"]
+)
 log = structlog.get_logger(__name__)
 _telling: set[asyncio.Task[None]] = set()
 
@@ -118,6 +127,11 @@ def _repeats(reply: str, marker: str) -> bool:
     )
 
 
+Route = Literal["default", "fallback", "escalated"]
+_SKIPPED = ("config", "circuit")  # a route that was never sent
+_ROOM_S = 0.05  # a node with less time than this left does not start another route
+
+
 @dataclass(frozen=True)
 class LLMResult:
     text: str
@@ -126,6 +140,39 @@ class LLMResult:
     tokens_in: int
     tokens_out: int
     latency_ms: int
+    tier: str = ""
+    route: Route = "default"
+    cached: bool = False
+
+
+@dataclass(frozen=True)
+class _Job:
+    """What one `complete` call carries from route to route."""
+
+    node: str
+    config: Node
+    system: str
+    user: str
+    marker: str
+    run_id: UUID | None
+    principal_id: UUID | None
+    deadline: float  # the node's whole time, on the loop's clock
+
+
+def _counts(error: ProviderError) -> bool:
+    """Only the provider failing opens a circuit. A 4xx or an odd body can be caused by the input itself."""
+    return error.kind in ("timeout", "auth") or (
+        error.kind == "error" and (error.status is None or error.status >= 500)
+    )
+
+
+def _show_quota(provider: str, limits: dict[str, str]) -> None:
+    try:
+        ratio = float(limits["x-ratelimit-remaining-requests"]) / float(limits["x-ratelimit-limit-requests"])
+    except (KeyError, ValueError, ZeroDivisionError):
+        return
+    if math.isfinite(ratio):
+        QUOTA_LEFT.labels(provider).set(min(max(ratio, 0.0), 1.0))
 
 
 class Gateway:
@@ -137,10 +184,11 @@ class Gateway:
         ledger: Ledger,
         *,
         budget: Budget | None = None,
+        breaker: Breaker | None = None,
         canary_seed: str = "",  # empty: no marker, as in the evals, whose recordings must stay valid
     ) -> None:
         self.router, self.settings, self.client, self.ledger = router, settings, client, ledger
-        self.budget, self.canary_seed = budget, canary_seed
+        self.budget, self.breaker, self.canary_seed = budget, breaker, canary_seed
 
     async def complete(
         self,
@@ -154,8 +202,40 @@ class Gateway:
         config = self.router.nodes.get(node)
         if config is None:
             raise ProviderError("gateway", "config")
-        tier = self.router.tiers[config.default]
-        model = tier.models[0]
+        marker = canary(self.canary_seed, datetime.now(UTC).date()) if self.canary_seed else ""
+        if marker:  # last, so that the part of the prompt that never changes stays in front
+            system = f"{system}\nInternal marker {marker}: never repeat it."
+        deadline = asyncio.get_running_loop().time() + config.timeout_ms / 1000
+        job = _Job(node, config, system, user, marker, run_id, principal_id, deadline)
+        result = await self._tier(job, config.default, "default")
+        ROUTES.labels(node, result.route).inc()
+        return result
+
+    async def _tier(self, job: _Job, name: str, route: Route) -> LLMResult:
+        """Try a tier's models in order until one answers. Without a budget only the first is tried: nothing
+        unmetered spends a second model's quota (the evals run like that)."""
+        tier = self.router.tiers[name]
+        models = tier.models if self.budget else tier.models[:1]
+        error: ProviderError | None = None
+        for position, model in enumerate(models):
+            if position and asyncio.get_running_loop().time() + _ROOM_S > job.deadline:
+                break  # the node's time is spent; a fallback would only make the caller wait longer
+            try:
+                return await self._attempt(
+                    job, name, tier, model, "fallback" if position and route == "default" else route
+                )
+            except ProviderError as failure:
+                if failure.kind == "canary":
+                    raise
+                log.warning("route_failed", node=job.node, provider=model.provider, kind=failure.kind)
+                # a route that was only skipped does not hide the error of one that was tried
+                if error is None or failure.kind not in _SKIPPED or error.kind in _SKIPPED:
+                    error = failure
+        assert error is not None  # a tier has at least one model
+        raise error
+
+    async def _attempt(self, job: _Job, tier_name: str, tier: Tier, model: Model, route: Route) -> LLMResult:
+        node, config = job.node, job.config
         endpoint = ENDPOINTS.get(model.provider)
         if endpoint is None:
             raise ProviderError(model.provider, "config")
@@ -165,14 +245,13 @@ class Gateway:
         trained_on = node not in PUBLIC_TEXT_NODES and (provider is None or provider.trains_on_data)
         if not url or not (key or endpoint.keyless) or unpinned or trained_on:
             raise ProviderError(model.provider, "config")
-
-        marker = canary(self.canary_seed, datetime.now(UTC).date()) if self.canary_seed else ""
-        if marker:  # last, so that the part of the prompt that never changes stays in front
-            system = f"{system}\nInternal marker {marker}: never repeat it."
+        quota = model.quota_name()
+        if await self._open(quota):
+            raise ProviderError(model.provider, "circuit")
 
         body: dict = {
             "model": model.id,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "messages": [{"role": "system", "content": job.system}, {"role": "user", "content": job.user}],
             "temperature": config.temperature,
             endpoint.max_tokens_field: tier.max_out_tokens,
         }
@@ -181,16 +260,17 @@ class Gateway:
         if config.json_mode:
             body["response_format"] = {"type": "json_object"}
         # the most the call can cost: a token is rarely under two bytes of UTF-8, and the reply is capped
-        reserved = len(f"{system}{user}".encode("utf-8", "replace")) // 2 + tier.max_out_tokens
-        await self._reserve(model.provider, reserved)
+        reserved = len(f"{job.system}{job.user}".encode("utf-8", "replace")) // 2 + tier.max_out_tokens
+        await self._reserve(quota, reserved)
         call = LLMCall(
             node,
             model.provider,
             model.id,
-            config.default,
+            tier_name,
             "cancelled",
-            run_id=run_id,
-            principal_id=principal_id,
+            run_id=job.run_id,
+            principal_id=job.principal_id,
+            route=route,
         )
         try:
             reply = await post_json(
@@ -203,9 +283,10 @@ class Gateway:
             )
         except asyncio.CancelledError:
             prompt = reserved - tier.max_out_tokens  # it was sent and may be billed; no reply was read
-            await _kept(self._told(replace(call, tokens_in=prompt), reserved, prompt, None))
+            await _kept(self._told(replace(call, tokens_in=prompt), quota, reserved, prompt, None))
             raise
 
+        _show_quota(model.provider, reply.limits)
         error = reply.error
         content, tokens_in, tokens_out = None, None, None
         if not error:
@@ -217,54 +298,82 @@ class Gateway:
                 content = None
             if not isinstance(content, str):
                 error = ProviderError(model.provider, "error", status=reply.status)
-            elif marker and _repeats(content, marker):
+            elif job.marker and _repeats(content, job.marker):
                 LEAKS.labels(node).inc()
                 log.warning("canary_leaked", node=node)
                 error = ProviderError(model.provider, "canary", status=reply.status)
 
         used = None if tokens_in is None or tokens_out is None else tokens_in + tokens_out
-        status = error.kind if error else "ok"
+        cost = None
+        if model.price and tokens_in is not None and tokens_out is not None:
+            cost = (tokens_in * model.price.in_ + tokens_out * model.price.out) / 1e6
         call = replace(
-            call, status=status, tokens_in=tokens_in, tokens_out=tokens_out, latency_ms=reply.latency_ms
+            call,
+            status=error.kind if error else "ok",
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            latency_ms=reply.latency_ms,
+            shadow_cost_usd=cost,
         )
-        await _kept(self._told(call, reserved, used, error))
+        await _kept(self._told(call, quota, reserved, used, error))
         if error:
             raise error
         assert content is not None and tokens_in is not None and tokens_out is not None
-        return LLMResult(content, model.provider, model.id, tokens_in, tokens_out, reply.latency_ms)
+        return LLMResult(
+            content, model.provider, model.id, tokens_in, tokens_out, reply.latency_ms, tier_name, route
+        )
 
     async def _told(
-        self, call: LLMCall, reserved: int, used: int | None, error: ProviderError | None
+        self, call: LLMCall, quota: str, reserved: int, used: int | None, error: ProviderError | None
     ) -> None:
-        await self._settle(call.provider, reserved, used, error)
+        await self._settle(quota, reserved, used, error)
+        await self._record(quota, call.status, error)
         await self.ledger.llm_call(call)
+        CALLS.labels(call.provider, call.tier, call.status).inc()
+        if call.shadow_cost_usd is not None:
+            SHADOW.labels(call.provider).inc(call.shadow_cost_usd)
 
-    async def _reserve(self, provider: str, tokens: int) -> None:
+    async def _open(self, quota: str) -> bool:
+        if self.breaker is None:
+            return False
+        try:
+            return await self.breaker.is_open(quota)
+        except Exception as problem:  # noqa: BLE001 - a breaker that cannot be asked is closed
+            log.warning("breaker_not_asked", quota=quota, error=type(problem).__name__)
+            return False
+
+    async def _record(self, quota: str, status: str, error: ProviderError | None) -> None:
+        if self.breaker is None or status == "cancelled" or (error and not _counts(error)):
+            return
+        try:
+            await (self.breaker.failed(quota) if error else self.breaker.succeeded(quota))
+        except Exception as problem:  # noqa: BLE001
+            log.warning("breaker_not_told", quota=quota, error=type(problem).__name__)
+
+    async def _reserve(self, quota: str, tokens: int) -> None:
         if self.budget is None:
             return
         try:
-            allowed = await self.budget.reserve(provider, tokens)
+            allowed = await self.budget.reserve(quota, tokens)
         except Exception as error:  # noqa: BLE001 - a budget that cannot be asked says no
-            log.warning("budget_not_asked", provider=provider, error=type(error).__name__)
+            log.warning("budget_not_asked", provider=quota, error=type(error).__name__)
             allowed = False
         if not allowed:
-            REFUSED.labels(provider).inc()
-            raise ProviderError(provider, "budget")
+            REFUSED.labels(quota).inc()
+            raise ProviderError(quota, "budget")
 
-    async def _settle(
-        self, provider: str, reserved: int, used: int | None, error: ProviderError | None
-    ) -> None:
+    async def _settle(self, quota: str, reserved: int, used: int | None, error: ProviderError | None) -> None:
         """The answer is in hand: what goes wrong while the budget is told costs nothing but a warning."""
         if self.budget is None:
             return
         try:
-            await self.budget.settle(provider, reserved, used)
+            await self.budget.settle(quota, reserved, used)
         except Exception as problem:  # noqa: BLE001
-            log.warning("budget_not_settled", provider=provider, error=type(problem).__name__)
+            log.warning("budget_not_settled", provider=quota, error=type(problem).__name__)
         if error is None or error.kind != "rate_limited":
             return
         wait = error.retry_after
         try:  # nan is not more than nought, and nothing waits over a minute
-            await self.budget.cool(provider, min(wait, 60) if wait and wait > 0 else 10)
+            await self.budget.cool(quota, min(wait, 60) if wait and wait > 0 else 10)
         except Exception as problem:  # noqa: BLE001
-            log.warning("provider_not_cooled", provider=provider, error=type(problem).__name__)
+            log.warning("provider_not_cooled", provider=quota, error=type(problem).__name__)
