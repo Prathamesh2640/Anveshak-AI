@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/png" href="/favicon-32.png" />
+    <link rel="stylesheet" href="/takedown.css" />
+    <title>Privacy at Anveshak</title>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy at Anveshak</h1>
+      <p>
+        Anveshak has no accounts and asks for no name, e-mail address or phone number. This page says what it keeps
+        when you search, for how long, and who else sees any of it.
+      </p>
+
+      <h2>What is taken out first</h2>
+      <p>
+        Before a search is stored or sent to any of the providers below, our server removes what looks like an e-mail
+        address, a payment address, a phone number, a PAN or another long id number. This works by pattern and can miss
+        things, so do not type what you would not want kept.
+      </p>
+
+      <h2>Your location</h2>
+      <p>
+        Anveshak never asks your device for your location, so coordinates from your device are never stored or logged.
+        If you type a latitude and longitude as two numbers with three or more decimal places, as a map gives them, they
+        are taken out of your search like the details above. A place written any other way, rounder numbers included,
+        is part of your text.
+      </p>
+
+      <h2>What is stored for you</h2>
+      <ul>
+        <li>
+          A session: a random id, with the dates it was made, last renewed and ends. Your browser holds it in one
+          cookie, <code>anv_s</code>, which scripts cannot read and which is used for nothing else.
+        </li>
+        <li>
+          Your searches: the text after the step above, what was understood from it (such as topic, language and
+          level), the results and summary points you were shown, and how long the search took.
+        </li>
+        <li>Your feedback: thumbs up, thumbs down or “not what I meant”, with a reason if one was sent.</li>
+      </ul>
+      <p>
+        A search through the API without a session is not stored as a search. Our logs hold no search text, and your IP
+        address is not written to them and is never stored as it is.
+      </p>
+
+      <h2>What is stored without your name on it</h2>
+      <ul>
+        <li>
+          Answers to recent searches, filed under a hash of the search so that the same search is not worked out twice.
+        </li>
+        <li>
+          When nothing good was found, the short topic that was read from the search and how often it was asked for, so
+          that sources can be added. This has no end date yet.
+        </li>
+        <li>
+          A record of each call to a provider: which one, when and how big, without any search text. A call made for
+          your search carries your session id until you delete your data. This has no end date yet.
+        </li>
+        <li>Descriptions of public web pages and short passages from them, which summaries quote.</li>
+      </ul>
+
+      <h2>For how long</h2>
+      <ul>
+        <li>
+          The session ends 30 days after you last used Anveshak (give or take a day), and never more than 90 days after
+          it began.
+        </li>
+        <li>
+          Your history lists the searches of the last 30 days. Older searches and your feedback stay stored, and are in
+          your export, until you delete them: Anveshak does not yet delete them on a timer. That is also true after your
+          session has ended, when the buttons below can no longer reach them.
+        </li>
+        <li>Cached answers, and whether a search could be served at all, are kept for 1 day.</li>
+        <li>
+          A description of a web page and the passages quoted from it are used for at most 30 days after the page was
+          read. After that they are not shown unless the page is read again.
+        </li>
+        <li>
+          After you delete your data, the random id of the deleted session stays on a refuse-list for 90 days, so that
+          its cookie cannot be used again.
+        </li>
+      </ul>
+
+      <h2>See it, take it, delete it</h2>
+      <p>
+        Open <strong>History</strong> on the search page. <strong>Export my data</strong> downloads what your session
+        holds as one file (a very large history is cut to the newest 2,000 searches). <strong>Delete my data</strong>
+        removes the session, its searches and its feedback at once. It does not remove what is stored without your name
+        on it: cached answers go within a day, and topic counts and provider records stay.
+      </p>
+
+      <h2>Who else sees anything</h2>
+      <ul>
+        <li>
+          <a href="https://groq.com/privacy-policy">Groq</a> receives your search text, after the step above, to
+          understand it and to write the summary points. With a follow-up it also receives the question before it.
+        </li>
+        <li>
+          <a href="https://www.tavily.com/privacy">Tavily</a> and <a href="https://exa.ai/privacy-policy">Exa</a> receive
+          your search text, after the step above and with the topic read from it, only when our own index has no good
+          answer and we search the web.
+        </li>
+        <li>
+          Google’s <a href="https://ai.google.dev/gemini-api/terms">Gemini</a> receives text of public web pages and
+          feeds, to describe them. On the free tier Google may train on that text. What you type is never sent to it.
+        </li>
+        <li>
+          <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> serves this site and passes your requests
+          to our server, so it sees them and your IP address. If we ask you to show that you are a person, its Turnstile
+          check is loaded in the page at that moment, and we send it the result of the check to verify.
+        </li>
+        <li>
+          <a href="https://tailscale.com/privacy-policy">Tailscale</a> carries the encrypted connection from Cloudflare
+          to our server.
+        </li>
+        <li>
+          A source you open is another site, with its own privacy rules. We do not tell it which search led you there.
+        </li>
+      </ul>
+
+      <h2>Video platforms</h2>
+      <p>
+        Anveshak does not use any video platform’s API today. If it does, anything obtained from one will be kept at most
+        30 days, and the notices that platform requires will be on this page.
+      </p>
+
+      <h2 id="security">Reporting a security problem</h2>
+      <p>
+        Report it privately
+        <a href="https://github.com/Prathamesh2640/Anveshak-AI/security/advisories/new">on GitHub</a>, and give us a
+        reasonable time to fix it before you write about it. Please test only with your own session and data, and do not
+        flood the service.
+      </p>
+
+      <h2>Questions</h2>
+      <p>
+        The address to write to, also for taking a page of yours out of Anveshak, is on the
+        <a href="/takedown.html">takedown page</a>.
+      </p>
+      <p><a href="/">Back to Anveshak</a></p>
+    </main>
+  </body>
+</html>

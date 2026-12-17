@@ -1,0 +1,5 @@
+Contact: https://github.com/Prathamesh2640/Anveshak-AI/security/advisories/new
+Expires: 2027-12-10T00:00:00Z
+Preferred-Languages: en, hi
+Policy: https://anveshak-ai.pages.dev/privacy.html#security
+Canonical: https://anveshak-ai.pages.dev/.well-known/security.txt

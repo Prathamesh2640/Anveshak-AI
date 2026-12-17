@@ -367,7 +367,24 @@ describe("the bot-check", () => {
       this.open = false;
     };
   });
-  afterEach(() => scripts().forEach((script) => script.remove()));
+  afterEach(() => {
+    scripts().forEach((script) => script.remove());
+    vi.unstubAllEnvs();
+  });
+
+  test.each([
+    ["the build's own key", "0x-ours", true, "0x-ours"],
+    ["the build's own key, in a production build too", "0x-ours", false, "0x-ours"],
+    ["Cloudflare's test key when a development server has none", "", true, "1x00000000000000000000AA"],
+    ["no key at all when a production build has none", "", false, ""],
+  ])("the check is drawn with %s", async (_, key, dev, expected) => {
+    vi.stubEnv("VITE_TURNSTILE_SITE_KEY", key);
+    vi.stubEnv("DEV", dev);
+    serve(CHALLENGE());
+    render(<App />);
+    ask();
+    expect((await widget()).sitekey).toBe(expected);
+  });
 
   test("Cloudflare's script is added only when the server asks for the check", async () => {
     serve({ events: FOUND });
@@ -388,9 +405,7 @@ describe("the bot-check", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].headers["X-Turnstile-Token"]).toBeUndefined();
 
-    const check = await widget();
-    expect(check.sitekey).toBe("1x00000000000000000000AA");
-    check.pass("token-1");
+    (await widget()).pass("token-1");
     await waitFor(() => expect(status().textContent).toBe("2 results. Good match."));
     expect(sent).toHaveLength(2);
     expect(sent[1].headers).toMatchObject({ "X-Anv-Client": "web", "X-Turnstile-Token": "token-1" });
@@ -500,5 +515,18 @@ describe("the takedown page", () => {
     const html = pages["../public/takedown.html"];
     expect(html).toContain("mailto:");
     expect(html).not.toMatch(/<script|<style|\sstyle=|\son\w+=/i);
+  });
+});
+
+describe("the footer", () => {
+  test.each([
+    ["Privacy", "/privacy.html"],
+    ["Remove a page from Anveshak", "/takedown.html"],
+    ["Source code", "https://github.com/Prathamesh2640/Anveshak-AI"],
+  ])("links %s to %s", (name, href) => {
+    serve({ events: FOUND });
+    render(<App />);
+    const link = within(screen.getByRole("contentinfo")).getByRole("link", { name });
+    expect(link.getAttribute("href")).toBe(href);
   });
 });

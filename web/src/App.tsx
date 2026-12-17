@@ -292,7 +292,9 @@ export default function App() {
       )}
     </main>
     <footer>
+      <a href="/privacy.html">Privacy</a>
       <a href="/takedown.html">Remove a page from Anveshak</a>
+      <a href="https://github.com/Prathamesh2640/Anveshak-AI">Source code</a>
     </footer>
     </>
   );

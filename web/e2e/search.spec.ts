@@ -283,7 +283,7 @@ test("the bot-check, with the keyboard alone, loaded only when asked for", async
   await page.keyboard.type("learn sql joins");
   await page.keyboard.press("Control+Enter");
   await expect(page.getByRole("dialog", { name: "One quick check" })).toBeVisible();
-  expect(elsewhere).toHaveLength(1);
+  await expect.poll(() => elsewhere).toHaveLength(1); // the dialog can be up before the request is reported
 
   await press(page, button(page, "I am a person"));
   await expect(status(page)).toHaveText("1 result. Good match.");
