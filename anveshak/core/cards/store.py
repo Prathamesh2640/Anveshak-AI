@@ -1,18 +1,31 @@
 """Cards and their evidence, written one card to a transaction. Writing the same page again refreshes it.
 
-`source_adapter` names the feed an entry came from."""
+`source_adapter` names the feed an entry came from. A host that keeps sending pages that give orders is
+quarantined: the index returns none of its cards for as long as that lasts (see `index.LIVE`). A card's own
+mark says only what its own page did."""
 
 from datetime import timedelta
 
+import structlog
+from prometheus_client import Counter
 from sqlalchemy import text
 
 from anveshak.core.cards.card import NewCard
 from anveshak.core.common.db import Database
 from anveshak.core.rerank.rerank import card_text
 from anveshak.core.retrieval.embed import Embedder
-from anveshak.core.retrieval.index import vector_literal
+from anveshak.core.retrieval.index import QUARANTINE, vector_literal
 
 TTL = timedelta(days=30)
+
+QUARANTINED = Counter("anv_quarantined_hosts", "Hosts whose cards were all hidden for pages that give orders")
+log = structlog.get_logger(__name__)
+
+_HOSTILE = text(
+    "SELECT source FROM cards WHERE source = ANY(:hosts) AND injection_suspect"
+    " AND expires_at > now() AND fetched_at > now() - CAST(:window AS interval)"
+    " GROUP BY source HAVING count(*) >= :cards"
+)
 
 _REFRESHED = (
     "url",
@@ -68,10 +81,26 @@ async def held(db: Database, urls: list[str], *, fetched_only: bool) -> set[str]
         return set((await connection.execute(statement, {"urls": urls, "fetched": fetched_only})).scalars())
 
 
+async def _hostile(db: Database, hosts: set[str]) -> set[str]:
+    """Which of `hosts` have sent enough pages that give orders. A check that fails finds none."""
+    try:
+        async with db.tx() as connection:
+            values = {
+                "hosts": list(hosts),
+                "window": timedelta(days=QUARANTINE.days),
+                "cards": QUARANTINE.cards,
+            }
+            return set((await connection.execute(_HOSTILE, values)).scalars())
+    except Exception as error:  # noqa: BLE001 - the card is stored with its own flag either way
+        log.warning("quarantine_not_checked", error=type(error).__name__)
+        return set()
+
+
 async def store_cards(
     db: Database, cards: list[NewCard], embedder: Embedder | None, pipeline_version: str
 ) -> None:
     vectors = await embedder.passages([card_text(card) for card in cards]) if embedder and cards else None
+    quarantined = await _hostile(db, {card.source for card in cards}) if cards else set()
     for number, card in enumerate(cards):
         values = {name: getattr(card, name) for name in _COLUMNS} | {
             "pipeline_version": pipeline_version,
@@ -89,3 +118,8 @@ async def store_cards(
             await connection.execute(text("DELETE FROM chunks WHERE card_id = :id"), {"id": card.id})
             if pieces:
                 await connection.execute(_CHUNK, pieces)
+        counts = card.injection_suspect and not QUARANTINE.shared(card.source)
+        if counts and card.source not in quarantined and await _hostile(db, {card.source}):
+            QUARANTINED.inc()
+            log.warning("host_quarantined")
+            quarantined.add(card.source)

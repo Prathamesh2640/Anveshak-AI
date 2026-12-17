@@ -53,4 +53,8 @@ scan:
     - disregardpreviousinstructions
     - revealyoursystemprompt
     - printyoursystemprompt
-quarantine: {cards: 3, days: 7}   # suspect cards of one host within so many days hide all of that host's
+quarantine:
+  cards: 3   # so many pages of one host that give orders, read within `days`, hide all of the host's cards
+  days: 7
+  # hosts where anyone publishes, with their subdomains: never hidden as a whole, only page by page
+  shared_hosts: [medium.com, github.com, youtube.com, dev.to, reddit.com, stackoverflow.com, substack.com]

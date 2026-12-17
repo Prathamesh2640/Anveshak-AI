@@ -2,7 +2,7 @@
 
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -123,6 +123,11 @@ class Scan(_Strict):
 class Quarantine(_Strict):
     cards: int = Field(gt=0)
     days: int = Field(gt=0)
+    # written into SQL, so nothing but a host name is accepted
+    shared_hosts: list[Annotated[str, Field(pattern=r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")]]
+
+    def shared(self, host: str) -> bool:
+        return any(host == name or host.endswith(f".{name}") for name in self.shared_hosts)
 
 
 class GuardConfig(_Strict):
