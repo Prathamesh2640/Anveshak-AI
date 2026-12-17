@@ -170,6 +170,22 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "PurgeOut": {
+        "properties": {
+          "purged": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Purged",
+            "type": "object"
+          }
+        },
+        "required": [
+          "purged"
+        ],
+        "title": "PurgeOut",
+        "type": "object"
+      },
       "TombstoneIn": {
         "additionalProperties": false,
         "properties": {
@@ -467,6 +483,31 @@
           }
         },
         "summary": "Set Flag",
+        "x-rate-limit-class": "admin"
+      }
+    },
+    "/admin/purge": {
+      "post": {
+        "operationId": "run_purge_admin_purge_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "No or wrong X-Admin-Token."
+          },
+          "409": {
+            "description": "A purge is already running."
+          }
+        },
+        "summary": "Run Purge",
         "x-rate-limit-class": "admin"
       }
     },

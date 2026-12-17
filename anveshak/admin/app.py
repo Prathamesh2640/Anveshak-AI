@@ -5,13 +5,14 @@ the api's settings know neither this token nor that password. Every route needs 
 leaves exactly one `audit_log` row, written in the transaction that does it.
 """
 
+import asyncio
 import hashlib
 import hmac
 import ipaddress
 import json
 import re
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, get_args
 from urllib.parse import urlsplit, urlunsplit
@@ -22,6 +23,7 @@ from fastapi import APIRouter, FastAPI, Query, Request
 from prometheus_client import Counter
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
@@ -30,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from anveshak.admin.purge import purge
 from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import AppError, error_response, register_error_handlers
@@ -168,6 +171,10 @@ class TombstoneIn(_Body):
 class TombstoneOut(BaseModel):
     tombstoned: bool
     removed: bool  # a card of that address existed
+
+
+class PurgeOut(BaseModel):
+    purged: dict[str, int]  # rows deleted, by table
 
 
 class EventOut(BaseModel):
@@ -371,6 +378,37 @@ async def take_down(body: TombstoneIn, request: Request) -> TombstoneOut:
     return TombstoneOut(tombstoned=True, removed=removed)
 
 
+@router.post(
+    "/admin/purge",
+    openapi_extra=_CLASS,
+    responses={409: {"description": "A purge is already running."}},
+)
+async def run_purge(request: Request) -> PurgeOut:
+    try:
+        deleted = await purge(request.app.state.db, request.app.state.redis_state, by="admin")
+    except _STORES_DOWN as error:
+        log.warning("admin_store_down", error=type(error).__name__)
+        raise AppError("upstream_unavailable", "A store did not answer.", 503) from error
+    if deleted is None:
+        raise AppError("conflict", "A purge is already running.", 409)
+    ACTIONS.labels("purge").inc()  # the purge wrote its own audit row
+    return PurgeOut(purged=deleted)
+
+
+PURGE_EVERY_S = 3600
+
+
+async def _hourly(db: Database, state: Redis) -> None:
+    while True:
+        await asyncio.sleep(
+            PURGE_EVERY_S
+        )  # first run an hour after start: a restart is not a reason to purge
+        try:
+            await purge(db, state)
+        except Exception:
+            log.exception("purge_failed")  # the next hour tries again
+
+
 def create_admin(settings: AdminSettings) -> FastAPI:
     setup_logging(settings.log_level)
     db = Database(settings, role="anv_maint", password=settings.anv_maint_password)
@@ -378,7 +416,11 @@ def create_admin(settings: AdminSettings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        hourly = asyncio.create_task(_hourly(db, state))
         yield
+        hourly.cancel()
+        with suppress(asyncio.CancelledError):
+            await hourly
         await db.close()
         await state.aclose()
 
