@@ -14,7 +14,7 @@ import structlog
 from prometheus_client import Counter
 
 from anveshak.core.common.config import Settings
-from anveshak.core.common.files import USER_TEXT_NODES, RouterConfig
+from anveshak.core.common.files import PUBLIC_TEXT_NODES, RouterConfig
 from anveshak.core.common.ledger import Ledger, LLMCall
 from anveshak.core.common.providers import ProviderError, post_json
 from anveshak.core.guard.sanitize import plain
@@ -44,13 +44,25 @@ async def _kept(work: Coroutine[Any, Any, None]) -> None:
 
 
 class Budget(Protocol):
-    """What each provider may still be asked today. The gateway only asks."""
+    """What each quota (a provider, or one of its models) may still be asked today. The gateway only asks."""
 
-    async def reserve(self, provider: str, tokens: int) -> bool: ...
+    async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool: ...
 
-    async def settle(self, provider: str, reserved: int, used: int | None) -> None: ...  # None: it failed
+    async def settle(self, quota: str, reserved: int, used: int | None) -> None: ...  # None: it failed
 
-    async def cool(self, provider: str, seconds: float) -> None: ...
+    async def cool(self, quota: str, seconds: float) -> None: ...
+
+    async def low(self, quota: str) -> bool: ...  # under the governor's floor: nobody escalates onto it
+
+
+class Breaker(Protocol):
+    """A quota whose last calls kept failing is skipped for a while. Redis down means closed."""
+
+    async def is_open(self, quota: str) -> bool: ...
+
+    async def failed(self, quota: str) -> None: ...
+
+    async def succeeded(self, quota: str) -> None: ...
 
 
 def canary(seed: str, today: date) -> str:
@@ -114,7 +126,7 @@ class Gateway:
         key = getattr(self.settings, setting).get_secret_value() if url else ""
         unpinned = model.id.startswith("<")
         provider = self.router.providers.get(model.provider)
-        trained_on = node in USER_TEXT_NODES and (provider is None or provider.trains_on_data)
+        trained_on = node not in PUBLIC_TEXT_NODES and (provider is None or provider.trains_on_data)
         if not key or unpinned or trained_on:
             raise ProviderError(model.provider, "config")
 

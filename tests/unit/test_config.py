@@ -88,3 +88,55 @@ def test_a_missing_setting_does_not_print_the_secrets_beside_it():
         Settings(_env_file=None, anv_app_password="fake-secret-value-0123456789")  # type: ignore[call-arg]
 
     assert "fake" not in str(refused.value) and "0123456789" not in str(refused.value)
+
+
+def _settings(**more):
+    given = {"anv_app_password": "p", "jwt_private_key_b64": "k", "jwt_kid": "k"}
+    given |= {"ip_hash_secret": "a" * 32, "canary_token_seed": "b" * 32}
+    return Settings(_env_file=None, **given | more)  # type: ignore[arg-type]
+
+
+def test_the_new_provider_settings_default_to_off():
+    settings = _settings()
+
+    assert settings.openrouter_api_key.get_secret_value() == ""
+    assert (settings.cf_account_id, settings.llama_url, settings.fault_provider) == ("", "", "")
+    assert (settings.max_inflight_searches, settings.worker_metrics_bind) == (20, "127.0.0.1")
+    assert settings.worker_metrics_port == 9101
+
+
+@pytest.mark.parametrize("spec", ["groq:500", "gemini:timeout", "groq:429"])
+def test_a_fault_drill_is_allowed_on_a_developer_machine(spec):
+    assert _settings(env="dev", fault_provider=spec).fault_provider == spec
+
+
+@pytest.mark.parametrize("env", ["prod", "staging"])
+def test_a_fault_drill_is_refused_anywhere_but_dev(env):
+    with pytest.raises(ValidationError):
+        _settings(env=env, fault_provider="groq:500")
+
+
+@pytest.mark.parametrize("spec", ["groq", "groq:404", ":500", "groq:500:x", "Groq:500"])
+def test_a_fault_drill_must_name_a_provider_and_a_fault(spec):
+    with pytest.raises(ValidationError):
+        _settings(env="dev", fault_provider=spec)
+
+
+@pytest.mark.parametrize("url", ["file:///x", "ftp://x", "localhost:8080", "javascript:1"])
+def test_the_local_model_url_must_be_http(url):
+    with pytest.raises(ValidationError):
+        _settings(llama_url=url)
+
+
+def test_the_local_model_url_may_be_http_or_https():
+    assert _settings(llama_url="http://127.0.0.1:8080").llama_url == "http://127.0.0.1:8080"
+
+
+@pytest.mark.parametrize("account", ["a/../b", "a b", "a?x=1", "a#"])
+def test_the_cloudflare_account_id_goes_into_a_url_so_it_is_plain(account):
+    with pytest.raises(ValidationError):
+        _settings(cf_account_id=account)
+
+
+def test_the_application_holds_no_telegram_or_grafana_setting():
+    assert not [name for name in Settings.model_fields if name.startswith(("telegram", "grafana"))]

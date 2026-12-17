@@ -230,9 +230,9 @@ return 1
 
 
 class LlmPool:
-    """One day's model calls for everybody, per provider (`gateway.Budget`). What it cannot count it refuses.
+    """One day's model calls for everybody, per quota name, a provider or one of its models (`gateway.Budget`). What it cannot count it refuses.
 
-    A provider with no known daily request limit gets nothing; one with no daily token limit is counted
+    A quota with no known daily request limit gets nothing; one with no daily token limit is counted
     in requests only.
     """
 
@@ -241,22 +241,23 @@ class LlmPool:
     ) -> None:
         self.state, self.quotas, self.share, self.strict = state, quotas, 100 - reserve_pct, strict
 
-    async def reserve(self, provider: str, tokens: int) -> bool:
-        quota = self.quotas.llm.get(provider)
-        if quota is None or quota.rpd is None:
+    async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool:
+        # ponytail: `batch` is accepted and ignored until the governor's share for background work (stage 5, task 7)
+        limits = self.quotas.llm.get(quota)
+        if limits is None or limits.rpd is None:
             return False
         whole = 200 if await self.strict() else 100
-        requests = quota.rpd * self.share // whole
-        most = -1 if quota.tpd is None else quota.tpd * self.share // whole
+        requests = limits.rpd * self.share // whole
+        most = -1 if limits.tpd is None else limits.tpd * self.share // whole
         day = datetime.now(UTC).date().isoformat()
         granted = await cast(
             Awaitable[int],
             self.state.eval(
                 _RESERVE,
                 3,
-                f"pool:req:{provider}:{day}",
-                f"pool:tok:{provider}:{day}",
-                f"cool:{provider}",
+                f"pool:req:{quota}:{day}",
+                f"pool:tok:{quota}:{day}",
+                f"cool:{quota}",
                 str(tokens),
                 str(requests),
                 str(most),
@@ -264,10 +265,13 @@ class LlmPool:
         )
         return bool(granted)
 
-    async def settle(self, provider: str, reserved: int, used: int | None) -> None:
+    async def settle(self, quota: str, reserved: int, used: int | None) -> None:
         # ponytail: a call that straddles midnight settles against the new day; the floor at 0 bounds it
-        key = f"pool:tok:{provider}:{datetime.now(UTC).date().isoformat()}"
+        key = f"pool:tok:{quota}:{datetime.now(UTC).date().isoformat()}"
         await cast(Awaitable[int], self.state.eval(_SETTLE, 1, key, str((used or 0) - reserved)))
 
-    async def cool(self, provider: str, seconds: float) -> None:
-        await self.state.set(f"cool:{provider}", "1", px=max(1, int(seconds * 1000)))
+    async def cool(self, quota: str, seconds: float) -> None:
+        await self.state.set(f"cool:{quota}", "1", px=max(1, int(seconds * 1000)))
+
+    async def low(self, quota: str) -> bool:
+        return False  # ponytail: the governor floor arrives with stage 5, task 7

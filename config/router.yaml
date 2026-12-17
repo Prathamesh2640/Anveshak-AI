@@ -20,3 +20,10 @@ nodes:
 providers:
   groq: {trains_on_data: false}
   gemini: {trains_on_data: true} # the free tier may
+# a quota's circuit opens after this many failures (timeouts, 5xx, bad keys) in window_s, for open_s seconds
+breaker: {failure_threshold: 5, window_s: 30, open_s: 60}
+# the semantic cache (L2): a stored answer is served when the query vectors' cosine is at least cosine_ge
+cache:
+  l2: {cosine_ge: 0.95, ttl_s: 86400, max_entries: 200}
+# background work (cards) may use batch_share of a quota's day and nothing under floor left; nobody escalates under it
+governor: {batch_share: 0.3, floor: 0.2}

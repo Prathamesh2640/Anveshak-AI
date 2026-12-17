@@ -19,8 +19,8 @@ PASSWORDS = (
     "ANV_MAINT_PASSWORD",
     "ANV_MONITOR_PASSWORD",
 )
-# for address hashing and cache keys, the prompt canaries, and the admin listener
-ADDED = ("IP_HASH_SECRET", "CANARY_TOKEN_SEED", "ADMIN_TOKEN")
+# for address hashing and cache keys, the prompt canaries, the admin listener, and Grafana's admin login
+ADDED = ("IP_HASH_SECRET", "CANARY_TOKEN_SEED", "ADMIN_TOKEN", "GRAFANA_ADMIN_PASSWORD")
 
 
 def _secrets() -> dict[str, str]:
