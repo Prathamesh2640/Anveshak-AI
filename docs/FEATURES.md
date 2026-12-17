@@ -230,3 +230,11 @@ What every page and feed goes through.
 - An attack set of 300 cases runs offline against a stand-in model that obeys everything, and reports what still
   reaches a person after each layer ([the table](../evals/reports/d5.md)). No link, image or prompt marker gets
   through all layers; plain words do wherever the patterns do not know them.
+
+## Running it on a server
+
+Written and checked on a development machine and in CI. Nothing is deployed.
+
+- A Caddy configuration for the door in front of the api: a request without the origin secret gets 403, only the
+  API's own paths are forwarded, `/metrics` is not one of them, bodies over 64 KB are refused, and the logs hold no
+  headers, query strings or addresses. It refuses to load while the secret is empty.
