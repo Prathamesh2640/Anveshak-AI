@@ -17,6 +17,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   acting for, and none when it is acting for nobody.
 - Deleting a session removes everything it owns.
 - The application cannot change plans, bans or flags, or rewrite the audit log.
+- A table of taken-down page addresses (`tombstones`) that only maintenance can write. A trigger on `cards` skips
+  any insert of an address on it, so a feed or a live lookup cannot bring the page back. Removing a card removes its
+  chunks and its places in saved results; the saved search stays.
 
 ## API skeleton
 
