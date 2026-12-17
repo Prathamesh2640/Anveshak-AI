@@ -63,6 +63,20 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   a week is quarantined: none of its cards are returned until those pages are older than a week or expire. Sites
   where anyone publishes (Medium, GitHub, YouTube and a few more) are never hidden as a whole, only page by page.
 
+## Admin listener
+
+- `python -m anveshak.admin serve` runs a second process on port 8081. It refuses to start unless it is bound to
+  this machine or the tailnet range (100.64.0.0/10) and `ADMIN_TOKEN` is at least 32 bytes. It holds the
+  maintenance database password; the api's settings know neither that nor the token.
+- Every request needs `X-Admin-Token` (one value, compared in constant time). The check runs before routing and
+  body parsing, so a wrong token gets a 403 and learns nothing; refused tries are counted and logged without the
+  token. No interactive docs.
+- Switch the five kill switches (`GET` and `PUT /admin/flags`), ban or unban a session or an address for 1 to 720
+  hours (an address ban ends at midnight UTC, when its hash changes), and read the last 1 to 720 hours of abuse
+  events (500 at most). The api sees a change on its next request.
+- Each action, reads included, writes one audit row in the transaction that does it. A Redis or Postgres that does
+  not answer gives a 503 and changes nothing.
+
 ## Request safety and logging
 
 - One error shape for every failure, with a request id.

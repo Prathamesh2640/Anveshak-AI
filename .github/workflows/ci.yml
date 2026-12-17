@@ -160,6 +160,6 @@ jobs:
           curl --fail --silent --show-error -H 'content-type: application/json' \
             -d '{"text": "learn sql", "stream": false}' http://127.0.0.1:8000/v1/search | tee answer.json
           grep -q '"state":"NOT_FOUND"' answer.json
-          docker run --rm --env-file app.env anveshak:ci python -c "import anveshak.workers.main"
+          docker run --rm --env-file app.env anveshak:ci python -c "import anveshak.workers.main, anveshak.admin.app"
       - if: failure()
         run: docker logs api || true
