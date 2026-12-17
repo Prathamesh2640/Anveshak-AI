@@ -86,6 +86,7 @@ async def test_a_reasoning_effort_is_sent_only_when_the_node_names_one(settings)
 
     thrifty = router().model_dump(by_alias=True)
     thrifty["nodes"]["summary"]["reasoning_effort"] = "low"
+    thrifty["tiers"]["T1"]["models"][0]["reasoning"] = True
     keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         for config in (RouterConfig.model_validate(thrifty), router()):

@@ -3,7 +3,7 @@
 import asyncio
 import hmac
 import json
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any, Protocol
@@ -19,13 +19,47 @@ from anveshak.core.common.ledger import Ledger, LLMCall
 from anveshak.core.common.providers import ProviderError, post_json
 from anveshak.core.guard.sanitize import plain
 
-# provider: (OpenAI-compatible chat URL, the setting that holds its key)
+
+@dataclass(frozen=True)
+class Endpoint:
+    """How to reach one provider's OpenAI-compatible chat API. The page for each is named in a comment."""
+
+    url: Callable[[Settings], str]  # "" when not set up
+    key: Callable[[Settings], str]
+    max_tokens_field: str = "max_completion_tokens"
+    keyless: bool = False  # a local server needs no key
+
+
+def _workers_ai(settings: Settings) -> str:
+    account = settings.cf_account_id
+    return (
+        f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions" if account else ""
+    )
+
+
+def _local(settings: Settings) -> str:
+    return f"{settings.llama_url.rstrip('/')}/v1/chat/completions" if settings.llama_url else ""
+
+
+# ponytail: Gemini's page (aistudio.google.com/docs/openai, 2026-12-18) does not list the token field; this one is
+# unchecked against a live call, as before. Workers AI documents `max_tokens` per model; OpenRouter and llama.cpp
+# take `max_tokens`. None of those three is sent `reasoning_effort` (their models are not marked `reasoning`).
 ENDPOINTS = {
-    "groq": ("https://api.groq.com/openai/v1/chat/completions", "groq_api_key"),
-    "gemini": (
-        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "gemini_api_key",
+    "groq": Endpoint(
+        lambda _: "https://api.groq.com/openai/v1/chat/completions",
+        lambda s: s.groq_api_key.get_secret_value(),
     ),
+    "gemini": Endpoint(
+        lambda _: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        lambda s: s.gemini_api_key.get_secret_value(),
+    ),
+    "openrouter": Endpoint(
+        lambda _: "https://openrouter.ai/api/v1/chat/completions",
+        lambda s: s.openrouter_api_key.get_secret_value(),
+        "max_tokens",
+    ),
+    "workers_ai": Endpoint(_workers_ai, lambda s: s.cf_ai_token.get_secret_value(), "max_tokens"),
+    "local": Endpoint(_local, lambda _: "", "max_tokens", keyless=True),
 }
 
 LEAKS = Counter("anv_canary_leaks", "Model replies that repeated the marker of their prompt", ["node"])
@@ -122,12 +156,14 @@ class Gateway:
             raise ProviderError("gateway", "config")
         tier = self.router.tiers[config.default]
         model = tier.models[0]
-        url, setting = ENDPOINTS.get(model.provider, ("", ""))
-        key = getattr(self.settings, setting).get_secret_value() if url else ""
+        endpoint = ENDPOINTS.get(model.provider)
+        if endpoint is None:
+            raise ProviderError(model.provider, "config")
+        url, key = endpoint.url(self.settings), endpoint.key(self.settings)
         unpinned = model.id.startswith("<")
         provider = self.router.providers.get(model.provider)
         trained_on = node not in PUBLIC_TEXT_NODES and (provider is None or provider.trains_on_data)
-        if not key or unpinned or trained_on:
+        if not url or not (key or endpoint.keyless) or unpinned or trained_on:
             raise ProviderError(model.provider, "config")
 
         marker = canary(self.canary_seed, datetime.now(UTC).date()) if self.canary_seed else ""
@@ -138,9 +174,9 @@ class Gateway:
             "model": model.id,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "temperature": config.temperature,
-            "max_completion_tokens": tier.max_out_tokens,
+            endpoint.max_tokens_field: tier.max_out_tokens,
         }
-        if config.reasoning_effort:
+        if config.reasoning_effort and model.reasoning:
             body["reasoning_effort"] = config.reasoning_effort
         if config.json_mode:
             body["response_format"] = {"type": "json_object"}
@@ -161,7 +197,7 @@ class Gateway:
                 self.client,
                 model.provider,
                 url,
-                {"Authorization": f"Bearer {key}"},
+                {"Authorization": f"Bearer {key}"} if key else {},
                 body,
                 config.timeout_ms / 1000,
             )
