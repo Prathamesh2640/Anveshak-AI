@@ -16,12 +16,12 @@ import structlog
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from prometheus_client import Counter
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis.exceptions import RedisError
 from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from anveshak.api.limits import HITS, address
+from anveshak.api.limits import HITS, address, charge_crisis, punish, route_class
 from anveshak.api.sessions import Caller, searching_principal
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.common.errors import AppError
@@ -29,8 +29,10 @@ from anveshak.core.common.ids import uuid7
 from anveshak.core.graph.discover import Ask, Deps, Event, discover
 from anveshak.core.graph.runs import previous_query, save_run
 from anveshak.core.guard.sanitize import plain
+from anveshak.core.guard.scan import caught
 from anveshak.core.guard.scrub import scrub_cut
 from anveshak.core.intent.intent import Format, Level, Overrides
+from anveshak.core.intent.safety import rule_class
 from anveshak.core.intent.scope import normalise
 from anveshak.core.retrieval.index import Filters
 from anveshak.core.tenancy.limits import Limits, keyed
@@ -226,6 +228,21 @@ async def _keep(deps: Deps, key: str, events: list[Event]) -> None:
         pass  # the next request works it out again
 
 
+async def _judge_query(request: Request, query: str, secret: bytes) -> None:
+    """Points for what is asked, taken before the search starts so that hanging up does not avoid them.
+    A person in crisis earns none, however they write and however often."""
+    if rule_class(query) == "crisis":
+        return
+    if caught(query, "query"):
+        await punish(request, "injection_hit")
+    await request.app.state.abuse.repeated(request.state.subjects, keyed(secret, "flood", normalise(query)))
+
+
+def _unsafe(event: Event) -> bool:
+    name, data = event
+    return name == "refusal" and data["reason"] == "safety"  # a crisis is not
+
+
 async def _run(ask: Ask, deps: Deps, events: list[Event]) -> None:
     async for event in discover(ask, deps):
         events.append(event)
@@ -300,6 +317,51 @@ def _failure(error: BaseException, run: str, trace_id: str) -> dict[str, Any]:
     return {"code": "internal", "trace_id": trace_id, "recoverable": False}
 
 
+def _frame(number: int, name: str, data: dict[str, Any]) -> str:
+    return f"id: {number}\nevent: {name}\ndata: {json.dumps(data)}\n\n"
+
+
+class Answered(Exception):
+    """A request that was answered before its route was reached."""
+
+    def __init__(self, response: Response) -> None:
+        self.response = response
+
+
+async def answered(_: Request, error: Exception) -> Response:
+    assert isinstance(error, Answered)
+    return error.response
+
+
+async def crisis_first(request: Request) -> None:
+    """Runs before `enforce`. A search that the crisis rule catches is answered here, so that no ban, limit,
+    bot-check, session or kill switch stands between a person and help. Anything else goes on as usual."""
+    if route_class(request) != "search":
+        return
+    raw = await request.body()
+    if len(raw) > MAX_BODY_BYTES:
+        return
+    started = time.perf_counter()
+    try:
+        body = SearchIn.model_validate_json(raw)
+        query = clean_query(body.text)
+    except (ValidationError, AppError):
+        return  # refused, in its turn, like any other request that cannot be read
+    if rule_class(query) != "crisis":
+        return
+    await charge_crisis(request)
+    ask = Ask(query, Filters(), Overrides(), principal=None, previous=None, run_id=uuid7())
+    events = [event async for event in discover(ask, request.app.state.deps)]  # ends at the rule
+    thread, headers = uuid7(), {"Cache-Control": "no-store"}
+    if body.stream:
+        frames = [("ack", {"run_id": str(ask.run_id), "thread_id": str(thread)}), *events]
+        said = "".join(_frame(number, *event) for number, event in enumerate(frames, 1))
+        raise Answered(Response(said, media_type="text/event-stream", headers=headers))
+    latency_ms = round((time.perf_counter() - started) * 1000)
+    out = SearchOut(run_id=ask.run_id, thread_id=thread, latency_ms=latency_ms, **fold(events))
+    raise Answered(Response(out.model_dump_json(), media_type="application/json", headers=headers))
+
+
 async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str) -> AsyncGenerator[str]:
     loop = asyncio.get_running_loop()
     run, number = str(ask.run_id), 0
@@ -307,7 +369,7 @@ async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str
     def frame(name: str, data: dict[str, Any]) -> str:
         nonlocal number
         number += 1
-        return f"id: {number}\nevent: {name}\ndata: {json.dumps(data)}\n\n"
+        return _frame(number, name, data)
 
     kept = await _cached(deps, key)
     await _announce(deps, run, ask.principal)
@@ -343,6 +405,8 @@ async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str
                     last = "error", _failure(error, run, request.state.request_id)
                 break
             events.append(event)
+            if _unsafe(event):
+                await punish(request, "unsafe_prompt")
             if event[0] == "done":
                 took = {"latency_ms": round((loop.time() - started) * 1000)} if kept else {}
                 last = "done", event[1] | took
@@ -410,7 +474,7 @@ async def search(
     started = time.perf_counter()
     deps: Deps = request.app.state.deps
     policy = request.state.policy
-    plan = policy.plan_for(principal)
+    plan = request.state.plan  # the caller's, halved if they are being throttled
     read_only = policy.flags.get("read_only", False)
     web = principal is not None and not read_only and not policy.flags.get("disable_live_web")
     if not web:
@@ -437,6 +501,7 @@ async def search(
     subject = f"p:{principal}" if principal else f"ip:{address(request)}"
     if not await limits.hold_stream(subject, str(ask.run_id), plan.streams):
         HITS.labels("streams").inc()
+        await punish(request, "burst_over_limit")
         raise AppError(
             "rate_limited",
             "One search at a time. Wait for the running one to finish.",
@@ -444,6 +509,12 @@ async def search(
             headers={"Retry-After": "5"},
         )
     release = partial(limits.release_stream, subject, str(ask.run_id))
+    try:
+        await _judge_query(request, query, secret)
+    except BaseException:
+        with anyio.CancelScope(shield=True):
+            await release()
+        raise
 
     if body.stream:
         stream = _EventStream(
@@ -470,6 +541,8 @@ async def search(
                 raise AppError("upstream_unavailable", "Search is unavailable. Try again.", 503) from error
             await _keep(deps, key, events)
 
+        if any(map(_unsafe, events)):
+            await punish(request, "unsafe_prompt")
         answer = fold(events)
         await _save(request, ask, thread, answer)
     finally:

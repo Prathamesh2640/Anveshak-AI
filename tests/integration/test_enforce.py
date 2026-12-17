@@ -221,8 +221,6 @@ async def test_read_only_refuses_what_changes_and_still_searches(api, switch, ma
 
     assert (await api.post("/v1/sessions")).status_code == 503
     assert (await api.post("/v1/feedback", json=feedback, headers=mine)).status_code == 503
-    deleted = await api.delete("/v1/sessions/me", headers=mine)
-    assert (deleted.status_code, deleted.json()["error"]["code"]) == (503, "read_only")
     assert (await api.get("/v1/history", headers=mine)).status_code == 200
 
     before = await maint.fetchval("SELECT count(*) FROM principals")
@@ -230,6 +228,14 @@ async def test_read_only_refuses_what_changes_and_still_searches(api, switch, ma
     assert answered.status_code == 200, answered.text
     assert "set-cookie" not in answered.headers
     assert await maint.fetchval("SELECT count(*) FROM principals") == before
+
+
+async def test_read_only_still_lets_a_person_delete_their_data(api, switch, maint):
+    mine = await searches.session(api)
+    await switch("read_only")
+
+    assert (await api.delete("/v1/sessions/me", headers=mine)).status_code == 204
+    assert not await maint.fetchval("SELECT count(*) FROM principals WHERE id = $1", sid_of(mine))
 
 
 async def test_read_only_keeps_no_run_of_a_session_that_searches(api, switch, maint):

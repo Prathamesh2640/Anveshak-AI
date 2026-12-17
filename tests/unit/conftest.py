@@ -1,5 +1,6 @@
 import pytest
 
+from anveshak.core.tenancy.abuse import Abuse, Standing
 from anveshak.core.tenancy.limits import Limits, Policy, Verdict
 
 
@@ -27,6 +28,20 @@ class OpenLimits(Limits):
         pass
 
 
+class NoAbuse(Abuse):
+    """Nobody has done anything wrong in a unit test."""
+
+    async def add(self, subjects, kind) -> None:
+        pass
+
+    async def standing(self, subjects) -> Standing:
+        return Standing(0, 0, False, {})
+
+    async def repeated(self, subjects, digest) -> None:
+        pass
+
+
 @pytest.fixture(autouse=True)
 def open_limits(monkeypatch):
     monkeypatch.setattr("anveshak.api.app.Limits", OpenLimits)
+    monkeypatch.setattr("anveshak.api.app.Abuse", NoAbuse)
