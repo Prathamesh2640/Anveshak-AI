@@ -28,6 +28,15 @@ export type SearchIn = {
   thread_id?: string;
 };
 
+/** A helpline shown with a crisis, as configured on the server. */
+export type Helpline = {
+  name: string;
+  phone: string | null;
+  url: string | null;
+  languages: string[];
+  hours: string | null;
+};
+
 export type Frame = { id?: string; event: string; data: string };
 
 export const LOST = "The connection was lost before the answer was complete. Try again.";
@@ -40,6 +49,27 @@ export class ApiError extends Error {
     readonly code?: string,
   ) {
     super(message);
+  }
+}
+
+/** What we say for a refusal that the person can wait out; the server's own words for anything else. */
+function explain(code: string | undefined, headers: Headers): string | undefined {
+  const header = headers.get("retry-after");
+  const wait = header && /^\d{1,7}$/.test(header) ? Number(header) : null;
+  // the person's own clock time, rounded up so that they are not sent back a minute early
+  const until = () => {
+    const at = new Date(Math.ceil((Date.now() + wait! * 1000) / 60_000) * 60_000);
+    return [at.getHours(), at.getMinutes()].map((part) => String(part).padStart(2, "0")).join(":");
+  };
+  switch (code) {
+    case "quota_exceeded":
+      return `You have reached today's limit. Try again ${wait === null ? "tomorrow" : `after ${until()}`}.`;
+    case "rate_limited":
+      return wait === null ? undefined : `Please wait ${wait} ${wait === 1 ? "second" : "seconds"}.`;
+    case "blocked":
+      return wait === null ? "Access is paused. Try again later." : `Access is paused until ${until()}.`;
+    case "maintenance":
+      return "Anveshak is paused for maintenance. Try again in a few minutes.";
   }
 }
 
@@ -68,12 +98,12 @@ export async function call(path: string, init: RequestInit = {}): Promise<Respon
   const response = await fetch(path, {
     ...init,
     credentials: "same-origin",
-    headers: { "X-Anv-Client": "web", ...(init.body ? { "Content-Type": "application/json" } : {}) },
+    headers: { "X-Anv-Client": "web", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
   });
   if (response.ok) return response;
   const body = await response.json().catch(() => null);
   throw new ApiError(
-    body?.error?.message ?? `The server answered ${response.status}.`,
+    explain(body?.error?.code, response.headers) ?? body?.error?.message ?? `The server answered ${response.status}.`,
     body?.error?.trace_id ?? response.headers.get("x-request-id") ?? undefined,
     response.status,
     body?.error?.code,
@@ -90,8 +120,10 @@ export async function search(
   body: SearchIn,
   onEvent: (name: string, data: any) => void,
   signal: AbortSignal,
+  token?: string,
 ): Promise<void> {
-  const response = await call("/v1/search", { method: "POST", body: JSON.stringify(body), signal });
+  const headers: Record<string, string> = token ? { "X-Turnstile-Token": token } : {};
+  const response = await call("/v1/search", { method: "POST", body: JSON.stringify(body), headers, signal });
   if (!response.body) throw new ApiError(LOST);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

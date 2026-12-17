@@ -1,7 +1,8 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { cancel, type Format, type Level, pastRun, search } from "./api";
+import { ApiError, cancel, type Format, type Helpline, type Level, pastRun, search } from "./api";
+import Challenge from "./Challenge";
 import History from "./History";
-import Results from "./Results";
+import Results, { safeUrl } from "./Results";
 import { announce, apply, blank, failure, reopened, type View } from "./view";
 
 const TYPES: [string, Format | ""][] = [
@@ -17,12 +18,34 @@ type Running = { controller: AbortController; runId?: string };
 /** A saved search takes the focus when it appears: the button that opened it is gone. */
 const focusHeading = (heading: HTMLElement | null) => heading?.focus();
 
+function Helplines({ items }: { items: Helpline[] }) {
+  return (
+    <ul className="helplines" aria-label="Where to get help">
+      {items.map((line, i) => {
+        const digits = line.phone?.replace(/[^\d+]/g, "");
+        const url = line.url && safeUrl(line.url);
+        return (
+          <li key={i}>
+            <strong>{line.name}</strong>
+            {line.phone && <span>{digits ? <a href={`tel:${digits}`}>{line.phone}</a> : line.phone}</span>}
+            {line.url && <span>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{line.url}</a> : line.url}</span>}
+            {line.languages.length > 0 && <span>{line.languages.join(", ")}</span>}
+            {line.hours && <span>{line.hours}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function App() {
   const [text, setText] = useState("");
   const [type, setType] = useState<Format | "">("");
   const [level, setLevel] = useState<Level | "">("");
   const [view, setView] = useState<View | null>(null);
   const [notice, setNotice] = useState(""); // said when there is no search on the page
+  /** repeats the search that the server wants a bot-check for, with the token */
+  const [check, setCheck] = useState<((token: string) => void) | null>(null);
   const running = useRef<Running | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -39,6 +62,7 @@ export default function App() {
 
   /** Ends the search in flight, if any: the server is told first, then the connection is closed. */
   function halt() {
+    setCheck(null);
     const current = running.current;
     if (!current) return;
     running.current = null;
@@ -47,7 +71,7 @@ export default function App() {
     else close();
   }
 
-  async function run(query: string, types: Format | "", chosen: Level | "", threadId?: string) {
+  async function run(query: string, types: Format | "", chosen: Level | "", threadId?: string, token?: string) {
     halt();
     const mine: Running = { controller: new AbortController() };
     running.current = mine;
@@ -68,14 +92,31 @@ export default function App() {
           setView((now) => now && apply(now, name, data));
         },
         mine.controller.signal,
+        token,
       );
       if (running.current === mine) running.current = null;
     } catch (error) {
       if (running.current !== mine) return;
       running.current = null;
       mine.controller.abort();
+      if (error instanceof ApiError && error.code === "challenge_required") {
+        if (!token) {
+          setCheck(() => (passed: string) => {
+            box.current?.focus(); // the dialog is about to go
+            void run(query, types, chosen, threadId, passed);
+          });
+          return setView((now) => now && { ...now, phase: "check" });
+        }
+        error = new ApiError("The check did not pass. Try again later.", (error as ApiError).traceId);
+      }
       setView((now) => now && failure(now, error));
     }
+  }
+
+  function dismiss() {
+    setCheck(null);
+    setView((now) => now && failure(now, new ApiError("The check was not completed, so nothing was searched.")));
+    box.current?.focus();
   }
 
   /** Reopening uses the same slot as a search, so whichever a person asked for last is what they see. */
@@ -144,6 +185,7 @@ export default function App() {
   const answered = view && !view.refusal;
 
   return (
+    <>
     <main className={view ? undefined : "start"}>
       <History
         latest={view?.phase === "done" && !view.saved ? view.runId : undefined}
@@ -220,10 +262,13 @@ export default function App() {
         {view ? announce(view) : notice}
       </p>
 
+      {!!view?.resources?.length && <Helplines items={view.resources} />}
+      {check && <Challenge onToken={check} onCancel={dismiss} />}
+
       {view?.error && (
-        <div role="alert" className="banner error">
+        <div role="alert" className={view.error.code === "maintenance" ? "banner" : "banner error"}>
           <p>{view.error.message}</p>
-          {view.error.traceId && (
+          {view.error.traceId && view.error.code !== "maintenance" && (
             <p>
               Reference: <code>{view.error.traceId}</code>
             </p>
@@ -246,5 +291,9 @@ export default function App() {
         <Results cards={view.cards} runId={view.phase === "done" || view.saved ? view.runId : undefined} />
       )}
     </main>
+    <footer>
+      <a href="/takedown.html">Remove a page from Anveshak</a>
+    </footer>
+    </>
   );
 }

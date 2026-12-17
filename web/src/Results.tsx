@@ -9,7 +9,7 @@ const EVIDENCE: Record<string, string> = {
 };
 
 /** A link only for a full http or https address: anything else from a server is shown as plain text. */
-function safeUrl(url: string): string | null {
+export function safeUrl(url: string): string | null {
   try {
     const parsed = new URL(url);
     return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
