@@ -20,7 +20,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from anveshak.api.sessions import Caller, current_principal
+from anveshak.api.sessions import Caller, searching_principal
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.common.errors import AppError
 from anveshak.core.common.ids import uuid7
@@ -242,6 +242,8 @@ async def _save(request: Request, ask: Ask, thread: UUID, answer: dict[str, Any]
     was judged."""
     if ask.principal is None or answer["refusal"] is not None or answer["intent"] is None:
         return
+    if request.state.policy.flags.get("read_only"):
+        return
     try:
         await save_run(request.app.state.db, ask.principal, ask.run_id, thread, ask.text, answer)
     except (SQLAlchemyError, OSError) as error:
@@ -388,7 +390,7 @@ async def search(
     request: Request,
     response: Response,
     body: SearchIn,
-    principal: Annotated[UUID | None, Depends(current_principal)],
+    principal: Annotated[UUID | None, Depends(searching_principal)],
 ) -> Any:
     """A browser or a session gets five results and keeps a history; an anonymous call gets three.
 

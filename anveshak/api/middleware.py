@@ -1,4 +1,5 @@
-"""Request id, body cap, security headers, last-resort error, access log and duration metric.
+"""Request id, body cap, our origin and JSON only on /v1, security headers, last-resort error, access log and
+duration metric.
 
 Plain ASGI rather than BaseHTTPMiddleware so that streamed responses pass through untouched.
 """
@@ -51,9 +52,20 @@ async def _read_body(receive: Receive) -> bytes | None:
             return bytes(body)
 
 
+def _refused(method: str, headers: Headers, body: bytes, origin: str) -> tuple[str, str, int] | None:
+    """Why an /v1 request is not read at all, or None. No CORS: a preflight is refused like any other page."""
+    sent = headers.get("origin")
+    if method == "OPTIONS" or (sent is not None and sent != origin):
+        return "forbidden", "This request did not come from the Anveshak web app.", 403
+    kind = headers.get("content-type", "").partition(";")[0].strip().lower()
+    if body and kind != "application/json":
+        return "invalid_request", "Send the body as application/json.", 415
+    return None
+
+
 class RequestMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
+    def __init__(self, app: ASGIApp, origin: str) -> None:
+        self.app, self.origin = app, origin
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -86,6 +98,12 @@ class RequestMiddleware:
                     )
                     await refusal(scope, receive, send_with_headers)
                     return
+                path = scope["path"]
+                if path == "/v1" or path.startswith("/v1/"):
+                    refused = _refused(scope["method"], Headers(scope=scope), body, self.origin)
+                    if refused:
+                        await error_response(*refused, request_id)(scope, receive, send_with_headers)
+                        return
 
                 replayed = False
 

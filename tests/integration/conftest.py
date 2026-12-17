@@ -1,6 +1,7 @@
 """Integration tests need the development services: .\\scripts\\dev.ps1 up"""
 
 import os
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -43,3 +44,10 @@ async def maint():
     connection = await connect("anv_maint")  # BYPASSRLS: seeds and inspects every row
     yield connection
     await connection.close()
+
+
+@pytest.fixture(autouse=True)
+def own_counters(monkeypatch):
+    """Rate limits are counted per address, and every test comes from the same one. A secret of its own gives
+    each test address hashes, and so counters, of its own."""
+    monkeypatch.setenv("IP_HASH_SECRET", secrets.token_hex(32))

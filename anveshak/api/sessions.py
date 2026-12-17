@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyCookie, APIKeyHeader
 from pydantic import BaseModel
 
+from anveshak.api.limits import charge_new_session, charge_search, policy_of
 from anveshak.core.common.errors import AppError
 from anveshak.core.tenancy.sessions import Session, Sessions
 from anveshak.core.tenancy.tokens import Claims
@@ -55,7 +56,13 @@ async def _identify(
     token = header or cookie
     if not token:
         return None
-    claims = await request.app.state.sessions.check(token, allow_revoked)
+    # checked once per request: the answer is kept with it
+    kept = getattr(request.state, "claims", None)
+    if kept is not None and kept[:2] == (token, allow_revoked):
+        claims: Claims | None = kept[2]
+    else:
+        claims = await request.app.state.sessions.check(token, allow_revoked)
+        request.state.claims = token, allow_revoked, claims
     if claims is None:
         return None
     from_cookie = not header
@@ -96,11 +103,20 @@ async def current_principal(request: Request, response: Response, found: Caller)
         if fresh:
             _hand_over(response, sessions, fresh, as_cookie=from_cookie)
             return fresh.sid
-    if not _is_web(request):
+    if not _is_web(request) or (await policy_of(request)).flags.get("read_only"):
         return None
+    await charge_new_session(request)
     created = await sessions.create()
     _hand_over(response, sessions, created, as_cookie=True)
     return created.sid
+
+
+async def searching_principal(
+    request: Request, response: Response, principal: Annotated[UUID | None, Depends(current_principal)]
+) -> UUID | None:
+    """Who is searching, once the search has been counted against them and their address."""
+    await charge_search(request, response, principal)
+    return principal
 
 
 @router.post(
@@ -117,6 +133,7 @@ async def create_session(request: Request, response: Response, found: Caller) ->
         # replacing the cookie would strand the old session's data: nobody else holds its token
         return SessionOut(expires_at=found[0].exp)
     sessions: Sessions = request.app.state.sessions
+    await charge_new_session(request)
     session = await sessions.create()
     web = _is_web(request)
     _hand_over(response, sessions, session, as_cookie=web)

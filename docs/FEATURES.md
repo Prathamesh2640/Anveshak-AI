@@ -34,6 +34,18 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Changes made with the cookie are accepted only from the web app's own origin.
 - If the stores cannot be reached, requests are refused, never passed unchecked.
 
+## Limits and kill switches
+
+- Every route has a rate-limit class. A session has a plan (searches a minute and a day), an address has its own
+  request rate and daily searches, and new sessions are counted per address. Counters live in Redis and are changed
+  atomically; addresses are kept only as a keyed hash that changes every day.
+- A refusal says `429`, with `Retry-After` in whole seconds and the remaining allowance in `X-RateLimit-*` headers.
+  If the counters cannot be read, the request is refused.
+- Plans and switches are read from the database at most ten seconds late: maintenance refuses the API, read-only
+  stops new sessions, writes and stored history.
+- `/v1` answers only our own web origin where a browser states one, takes JSON bodies only and answers no
+  preflight.
+
 ## Request safety and logging
 
 - One error shape for every failure, with a request id.
