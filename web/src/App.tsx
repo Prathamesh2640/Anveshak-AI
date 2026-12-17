@@ -1,5 +1,4 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import mark from "../../brand/icon-192.png";
 import { cancel, type Format, type Level, pastRun, search } from "./api";
 import History from "./History";
 import Results from "./Results";
@@ -154,7 +153,7 @@ export default function App() {
 
       <header>
         <h1>
-          <img src={mark} alt="" width="40" height="40" />
+          <img src="/icon-192.png" alt="" width="40" height="40" />
           <span lang="hi">अन्वेषक</span> ANVESHAK
         </h1>
         <p>Describe what you need. Get the few best sources, or an honest “not found”.</p>
