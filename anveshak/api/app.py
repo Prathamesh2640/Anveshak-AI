@@ -15,7 +15,7 @@ from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import register_error_handlers
-from anveshak.core.common.files import load_retrieval, load_router, load_tenancy
+from anveshak.core.common.files import load_quotas, load_retrieval, load_router, load_tenancy
 from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
@@ -26,7 +26,7 @@ from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
 from anveshak.core.retrieval.index import Index
 from anveshak.core.retrieval.search import Exa, Tavily, WebSearch
-from anveshak.core.tenancy.limits import Limits
+from anveshak.core.tenancy.limits import Limits, LlmPool
 from anveshak.core.tenancy.sessions import Sessions
 from anveshak.core.tenancy.tokens import load_keys
 
@@ -67,9 +67,19 @@ def create_app(settings: Settings) -> FastAPI:
     reader = Polite(Fetcher(agent), redis_cache, redis_state, agent=agent)
     live = LiveWeb(searches, reader, db, None) if searches else None  # no key: no slot is ever spent
     limits = Limits(redis_state, db, tenancy)
+
+    async def strict() -> bool:
+        return (await limits.policy()).flags.get("strict_limits", False)
+
+    quotas = load_quotas(ROOT / "config" / "quotas.yaml")
     deps = Deps(
         gateway=Gateway(
-            router, settings, client, ledger, canary_seed=settings.canary_token_seed.get_secret_value()
+            router,
+            settings,
+            client,
+            ledger,
+            budget=LlmPool(redis_state, quotas, tenancy.llm_pool.reserve_pct, strict),
+            canary_seed=settings.canary_token_seed.get_secret_value(),
         ),
         index=Index(db, retrieval),
         embedder=None,

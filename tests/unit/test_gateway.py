@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from datetime import UTC, date, datetime
@@ -382,6 +383,62 @@ async def test_a_failed_call_gives_its_tokens_back(answer, settings):
 
     estimate = budget.told[0][2]
     assert budget.told[1:] == [("settle", "groq", estimate, None)]
+
+
+async def test_a_call_that_is_cancelled_is_still_settled_for_its_prompt_and_recorded(settings):
+    sent = asyncio.Event()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        sent.set()
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    budget, ledger = Budget(), MemoryLedger()
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        gateway = Gateway(router(), keyed, client, ledger, budget=budget)
+        call = asyncio.create_task(gateway.complete("summary", "s" * 100, "q" * 100))
+        await sent.wait()
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await call
+
+    estimate = budget.told[0][2]
+    assert budget.told[1:] == [("settle", "groq", estimate, estimate - 321)]
+    (row,) = ledger.llm_calls
+    assert (row.status, row.tokens_in, row.tokens_out) == ("cancelled", estimate - 321, None)
+
+
+async def test_a_cancel_that_arrives_while_the_budget_is_told_does_not_lose_the_record(settings):
+    telling, go, recorded = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    class Slow(Budget):
+        async def settle(self, provider: str, reserved: int, used: int | None) -> None:
+            telling.set()
+            await go.wait()
+            await super().settle(provider, reserved, used)
+
+    class Noted(MemoryLedger):
+        async def llm_call(self, call):
+            await super().llm_call(call)
+            recorded.set()
+
+    budget, ledger = Slow(), Noted()
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=OK))
+    async with httpx.AsyncClient(transport=transport) as client:
+        gateway = Gateway(router(), keyed, client, ledger, budget=budget)
+        call = asyncio.create_task(gateway.complete("summary", "rules", "question"))
+        await telling.wait()
+        call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await call
+        go.set()
+        async with asyncio.timeout(5):
+            await recorded.wait()
+
+    assert budget.told[-1][0] == "settle" and budget.told[-1][3] == 135
+    assert [row.status for row in ledger.llm_calls] == ["ok"]
 
 
 @pytest.mark.parametrize(

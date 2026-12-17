@@ -1,10 +1,12 @@
 """The only way to a language model. No retry, cache or fallback until they are needed."""
 
+import asyncio
 import hmac
 import json
-from dataclasses import dataclass
+from collections.abc import Coroutine
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 import httpx
@@ -29,6 +31,16 @@ ENDPOINTS = {
 LEAKS = Counter("anv_canary_leaks", "Model replies that repeated the marker of their prompt", ["node"])
 REFUSED = Counter("anv_llm_pool_refused", "Model calls the day's budget did not allow", ["provider"])
 log = structlog.get_logger(__name__)
+_telling: set[asyncio.Task[None]] = set()
+
+
+async def _kept(work: Coroutine[Any, Any, None]) -> None:
+    """Run `work` to its end even if the caller stops waiting for it: a client that hangs up must not
+    keep a reservation open or a call out of the ledger."""
+    task = asyncio.ensure_future(work)
+    _telling.add(task)
+    task.add_done_callback(_telling.discard)
+    await asyncio.shield(task)
 
 
 class Budget(Protocol):
@@ -123,14 +135,28 @@ class Gateway:
         # the most the call can cost: a token is rarely under two bytes of UTF-8, and the reply is capped
         reserved = len(f"{system}{user}".encode("utf-8", "replace")) // 2 + tier.max_out_tokens
         await self._reserve(model.provider, reserved)
-        reply = await post_json(
-            self.client,
+        call = LLMCall(
+            node,
             model.provider,
-            url,
-            {"Authorization": f"Bearer {key}"},
-            body,
-            config.timeout_ms / 1000,
+            model.id,
+            config.default,
+            "cancelled",
+            run_id=run_id,
+            principal_id=principal_id,
         )
+        try:
+            reply = await post_json(
+                self.client,
+                model.provider,
+                url,
+                {"Authorization": f"Bearer {key}"},
+                body,
+                config.timeout_ms / 1000,
+            )
+        except asyncio.CancelledError:
+            prompt = reserved - tier.max_out_tokens  # it was sent and may be billed; no reply was read
+            await _kept(self._told(replace(call, tokens_in=prompt), reserved, prompt, None))
+            raise
 
         error = reply.error
         content, tokens_in, tokens_out = None, None, None
@@ -149,25 +175,21 @@ class Gateway:
                 error = ProviderError(model.provider, "canary", status=reply.status)
 
         used = None if tokens_in is None or tokens_out is None else tokens_in + tokens_out
-        await self._settle(model.provider, reserved, used, error)
-        await self.ledger.llm_call(
-            LLMCall(
-                node,
-                model.provider,
-                model.id,
-                config.default,
-                error.kind if error else "ok",
-                tokens_in,
-                tokens_out,
-                reply.latency_ms,
-                run_id,
-                principal_id,
-            )
+        status = error.kind if error else "ok"
+        call = replace(
+            call, status=status, tokens_in=tokens_in, tokens_out=tokens_out, latency_ms=reply.latency_ms
         )
+        await _kept(self._told(call, reserved, used, error))
         if error:
             raise error
         assert content is not None and tokens_in is not None and tokens_out is not None
         return LLMResult(content, model.provider, model.id, tokens_in, tokens_out, reply.latency_ms)
+
+    async def _told(
+        self, call: LLMCall, reserved: int, used: int | None, error: ProviderError | None
+    ) -> None:
+        await self._settle(call.provider, reserved, used, error)
+        await self.ledger.llm_call(call)
 
     async def _reserve(self, provider: str, tokens: int) -> None:
         if self.budget is None:

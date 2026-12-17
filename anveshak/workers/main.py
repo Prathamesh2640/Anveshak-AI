@@ -9,13 +9,14 @@ from arq.connections import RedisSettings
 
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
-from anveshak.core.common.files import load_quotas, load_router
+from anveshak.core.common.files import load_quotas, load_router, load_tenancy
 from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
 from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
+from anveshak.core.tenancy.limits import Limits, LlmPool
 from anveshak.workers.ingest import CardBudget, ingest_feed
 
 ROOT = Path(__file__).parents[2]
@@ -38,14 +39,22 @@ async def startup(ctx: dict) -> None:
     state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
     cache = connect(settings.redis_cache_host, settings.redis_cache_port, settings.redis_password)
     client = httpx.AsyncClient()
+    quotas = load_quotas(ROOT / "config" / "quotas.yaml")
+    tenancy = load_tenancy(ROOT / "config" / "tenancy.yaml")
+    limits = Limits(state, database, tenancy)
+
+    async def strict() -> bool:
+        return (await limits.policy()).flags.get("strict_limits", False)
+
     gateway = Gateway(
         load_router(ROOT / "config" / "router.yaml"),
         settings,
         client,
         DbLedger(database),
+        budget=LlmPool(state, quotas, tenancy.llm_pool.reserve_pct, strict),
         canary_seed=settings.canary_token_seed.get_secret_value(),
     )
-    quota = load_quotas(ROOT / "config" / "quotas.yaml").llm.get("gemini")
+    quota = quotas.llm.get("gemini")
     agent = settings.fetch_user_agent
     ctx.update(
         db=database,

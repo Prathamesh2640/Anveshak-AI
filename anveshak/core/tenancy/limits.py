@@ -7,9 +7,9 @@ import hashlib
 import hmac
 import ipaddress
 import json
-from collections.abc import Awaitable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, cast
 from uuid import UUID
 
@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import AppError
-from anveshak.core.common.files import PerIp, PlanLimits, Tenancy
+from anveshak.core.common.files import PerIp, PlanLimits, Quotas, Tenancy
 
 log = structlog.get_logger(__name__)
 
@@ -208,3 +208,66 @@ class Limits:
             await self.state.zrem(f"streams:{key}", run)
         except Exception as error:  # noqa: BLE001 - the slot frees itself
             log.warning("stream_release_failed", error=type(error).__name__)
+
+
+_RESERVE = """
+if redis.call('EXISTS', KEYS[3]) == 1 then return 0 end
+local tokens, most = tonumber(ARGV[1]), tonumber(ARGV[3])
+if tonumber(redis.call('GET', KEYS[1]) or '0') >= tonumber(ARGV[2]) then return 0 end
+if most >= 0 and tonumber(redis.call('GET', KEYS[2]) or '0') + tokens > most then return 0 end
+redis.call('INCR', KEYS[1])
+redis.call('INCRBY', KEYS[2], tokens)
+redis.call('EXPIRE', KEYS[1], 172800)
+redis.call('EXPIRE', KEYS[2], 172800)
+return 1
+"""
+
+_SETTLE = """
+if redis.call('INCRBY', KEYS[1], ARGV[1]) < 0 then redis.call('SET', KEYS[1], 0) end
+redis.call('EXPIRE', KEYS[1], 172800)
+return 1
+"""
+
+
+class LlmPool:
+    """One day's model calls for everybody, per provider (`gateway.Budget`). What it cannot count it refuses.
+
+    A provider with no known daily request limit gets nothing; one with no daily token limit is counted
+    in requests only.
+    """
+
+    def __init__(
+        self, state: Redis, quotas: Quotas, reserve_pct: int, strict: Callable[[], Awaitable[bool]]
+    ) -> None:
+        self.state, self.quotas, self.share, self.strict = state, quotas, 100 - reserve_pct, strict
+
+    async def reserve(self, provider: str, tokens: int) -> bool:
+        quota = self.quotas.llm.get(provider)
+        if quota is None or quota.rpd is None:
+            return False
+        whole = 200 if await self.strict() else 100
+        requests = quota.rpd * self.share // whole
+        most = -1 if quota.tpd is None else quota.tpd * self.share // whole
+        day = datetime.now(UTC).date().isoformat()
+        granted = await cast(
+            Awaitable[int],
+            self.state.eval(
+                _RESERVE,
+                3,
+                f"pool:req:{provider}:{day}",
+                f"pool:tok:{provider}:{day}",
+                f"cool:{provider}",
+                str(tokens),
+                str(requests),
+                str(most),
+            ),
+        )
+        return bool(granted)
+
+    async def settle(self, provider: str, reserved: int, used: int | None) -> None:
+        # ponytail: a call that straddles midnight settles against the new day; the floor at 0 bounds it
+        key = f"pool:tok:{provider}:{datetime.now(UTC).date().isoformat()}"
+        await cast(Awaitable[int], self.state.eval(_SETTLE, 1, key, str((used or 0) - reserved)))
+
+    async def cool(self, provider: str, seconds: float) -> None:
+        await self.state.set(f"cool:{provider}", "1", px=max(1, int(seconds * 1000)))
