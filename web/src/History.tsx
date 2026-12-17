@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { ApiError, deleteData, exportData, history, type HistoryItem, LOST } from "./api";
+import { ApiError, deleteData, exportData, history, type HistoryItem, LOST, noSession } from "./api";
 import { LABELS } from "./view";
 
 type Props = {
@@ -41,7 +41,7 @@ export default function History({ latest, onOpen, onDeleted }: Props) {
       (error) => {
         if (!current) return;
         setRuns("none");
-        if (!(error instanceof ApiError && error.status === 403)) setNote(explain(error));
+        if (!noSession(error)) setNote(explain(error));
       },
     );
     return () => {

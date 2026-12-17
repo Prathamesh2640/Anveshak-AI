@@ -200,6 +200,57 @@ describe("a session's data", () => {
   });
 });
 
+describe("a refused delete", () => {
+  async function erase() {
+    render(<App />);
+    openHistory();
+    await waitFor(() => expect(button("Delete my data")).toBeTruthy());
+    fireEvent.click(button("Delete my data"));
+    fireEvent.click(button("Delete everything"));
+  }
+
+  test("is not called a success while the history can still be read", async () => {
+    const sent = serve({ "DELETE /v1/sessions/me": () => refused(403) });
+    await erase();
+    await waitFor(() => expect(panel().textContent).toContain("trace-7"));
+    expect(sent.at(-1)?.call).toBe("GET /v1/history?limit=20");
+    expect(status().textContent).not.toContain("deleted");
+  });
+
+  test.each([500, 503])("is not called a success when the history then answers %i", async (code) => {
+    let reads = 0;
+    serve({
+      "GET /v1/history?limit=20": () => (reads++ ? refused(code) : json({ runs: [ITEM] })),
+      "DELETE /v1/sessions/me": () => refused(403),
+    });
+    await erase();
+    await waitFor(() => expect(panel().textContent).toContain("trace-7"));
+    expect(status().textContent).not.toContain("deleted");
+  });
+
+  test("is not called a success when access is paused", async () => {
+    let reads = 0;
+    const paused = () => json({ error: { code: "blocked", message: "No.", trace_id: "trace-7" } }, 403);
+    serve({
+      "GET /v1/history?limit=20": () => (reads++ ? paused() : json({ runs: [ITEM] })),
+      "DELETE /v1/sessions/me": paused,
+    });
+    await erase();
+    await waitFor(() => expect(panel().textContent).toContain("trace-7"));
+    expect(status().textContent).not.toContain("deleted");
+  });
+
+  test("is a success when there is no session left to read either", async () => {
+    let reads = 0;
+    serve({
+      "GET /v1/history?limit=20": () => (reads++ ? refused(403) : json({ runs: [ITEM] })),
+      "DELETE /v1/sessions/me": () => refused(403),
+    });
+    await erase();
+    await waitFor(() => expect(status().textContent).toBe("Your data was deleted."));
+  });
+});
+
 describe("feedback", () => {
   test.each([
     ["Helpful", "up"],
