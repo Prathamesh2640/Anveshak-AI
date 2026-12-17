@@ -73,3 +73,7 @@ uv run python -m evals.run s3 --summaries 20             # our own search beside
 uv run python -m evals.grade d1 --pool s3                # grade what both found, without seeing which
 uv run python -m evals.scope                             # the gate that decides what can be served
 ```
+
+## Licence
+
+The code is under the [Apache License 2.0](LICENSE).
