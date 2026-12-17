@@ -1,4 +1,5 @@
-# Free-tier limits, as of 2026-12-13. Change a number here and nothing else. null means unknown: live runs refuse.
+# Free-tier limits, as of 2026-12-13. Change a number here and nothing else. null means unknown. The gateway refuses
+# a provider with rpd null and counts one with tpd null in requests only; evals and ingest want their numbers set.
 llm:
   # rpd and tpm read from the response headers; rpm and tpd from console.groq.com/docs/rate-limits. Per model.
   groq: {rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000}
