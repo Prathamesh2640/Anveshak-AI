@@ -66,6 +66,7 @@ def create_app(settings: Settings) -> FastAPI:
     agent = settings.fetch_user_agent
     reader = Polite(Fetcher(agent), redis_cache, redis_state, agent=agent)
     live = LiveWeb(searches, reader, db, None) if searches else None  # no key: no slot is ever spent
+    limits = Limits(redis_state, db, tenancy)
     deps = Deps(
         gateway=Gateway(
             router, settings, client, ledger, canary_seed=settings.canary_token_seed.get_secret_value()
@@ -77,6 +78,7 @@ def create_app(settings: Settings) -> FastAPI:
         config=retrieval,
         settings=settings,
         state=redis_state,
+        limits=limits,
         live=live,
         missing=partial(record_missing, db),
     )
@@ -108,7 +110,7 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.state.db, app.state.redis_state, app.state.redis_cache = db, redis_state, redis_cache
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
-    app.state.deps, app.state.limits = deps, Limits(redis_state, db, tenancy)
+    app.state.deps, app.state.limits = deps, limits
     app.add_middleware(RequestMiddleware, origin=settings.public_base_url.rstrip("/"))
     register_error_handlers(app)
     app.include_router(health.router)

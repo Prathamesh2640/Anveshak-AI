@@ -35,7 +35,7 @@ from anveshak.core.common.files import (
 )
 from anveshak.core.common.ledger import DbLedger, Ledger, LLMCall, MemoryLedger
 from anveshak.core.gateway.gateway import Gateway
-from anveshak.core.graph.discover import MAX_RESULTS, CardIndex, search_terms
+from anveshak.core.graph.discover import CardIndex, search_terms
 from anveshak.core.intent import intent as intent_module
 from anveshak.core.intent.intent import Overrides, extract_intent
 from anveshak.core.intent.scope import rule_verdict
@@ -66,6 +66,7 @@ from evals.transport import Capped, CapReached, Recorder, ReplayMiss
 MIN_CARDS = 500  # under this the measurement is of an empty index, not of the search
 VARIANTS = ("fts", "vector", "hybrid", "final")
 _TOP = 10
+SHOWN = 5  # results a session is shown
 TOKENS_PER_INTENT, TOKENS_PER_SUMMARY = 950, 1800  # for the estimate printed before a run
 _STEPS = [round(0.2 + 0.05 * step, 2) for step in range(11)]
 _FALSE_ANSWER_COST = 3
@@ -326,7 +327,7 @@ class S3Run:
             return
 
         found.summaries += 1
-        shown = [card for card, _ in ranked[: MAX_RESULTS["session"]]]
+        shown = [card for card, _ in ranked[:SHOWN]]
         before = _quotes("pass"), _quotes("fail")
         chunks = await self.index.chunks([card.id for card in shown])
         try:
@@ -403,7 +404,7 @@ class S3Run:
                     "quote_pass_rate": round(found.verified / offered, 4) if offered else None,
                 }
             for row, state, answered in found.d3:
-                top = (answered or [])[: MAX_RESULTS["session"]]
+                top = (answered or [])[:SHOWN]
                 results: list[tuple[str | None, float | None]] = [(canonical_url(c.url), p) for c, p in top]
                 results = results or [(None, None)]  # nothing found is still a row
                 for number, (link, p) in enumerate(results, 1):

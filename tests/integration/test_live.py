@@ -2,18 +2,24 @@
 
 import asyncio
 import hashlib
-from datetime import date
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
 
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
+from anveshak.core.common.files import load_tenancy
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.common.redis import connect
 from anveshak.core.graph.live import LiveWeb, record_missing, take_live_slot
 from anveshak.core.guard.fetch import FetchRefused, Page
 from anveshak.core.retrieval.search import SearchHit
+from anveshak.core.tenancy.limits import Limits
+
+ROOT = Path(__file__).parents[2]
 
 WORDS = " ".join(f"word{n}" for n in range(250))
 SNIPPET = "words only the search provider wrote"
@@ -130,17 +136,44 @@ async def test_a_query_that_is_only_an_address_spends_nothing(database):
     assert search.asked == []
 
 
-async def test_the_day_has_a_cap_and_a_store_that_is_down_gives_no_slot(state, dead_port):
-    day = date(2000, 1, 1 + uuid4().int % 28)
-    await state.delete(f"live:{day.isoformat()}")
+@pytest.fixture
+async def day(state):
+    """A day of its own, so the count is this test's alone."""
+    day = date(1900, 1, 1) + timedelta(days=uuid4().int % 30_000)
+    await state.delete(f"live:{day}")
+    yield day
+    await state.delete(f"live:{day}", *await state.keys(f"live:p:*:{day}"))
 
-    assert [await take_live_slot(state, 2, day) for _ in range(3)] == [True, True, False]
-    assert 0 < await state.ttl(f"live:{day.isoformat()}") <= 2 * 86_400
-    await state.delete(f"live:{day.isoformat()}")
+
+def counted_in(client) -> Limits:
+    return Limits(client, cast(Any, None), load_tenancy(ROOT / "config" / "tenancy.yaml"))
+
+
+async def test_a_session_has_its_own_share_of_the_day_and_a_refusal_costs_nobody_else(state, day):
+    limits, person = counted_in(state), uuid4()
+
+    assert [await take_live_slot(limits, person, 2, 40, day) for _ in range(3)] == [True, True, False]
+    assert await state.get(f"live:{day}") == "2"
+    assert 0 < await state.ttl(f"live:{day}") <= 2 * 86_400
+    assert 0 < await state.ttl(f"live:p:{person}:{day}") <= 2 * 86_400
+
+
+async def test_fifty_sessions_at_once_stay_inside_the_days_cap(state, day):
+    limits, people = counted_in(state), [uuid4() for _ in range(50)]
+
+    taken = await asyncio.gather(*(take_live_slot(limits, p, 2, 40, day) for p in people for _ in range(3)))
+
+    assert sum(taken) == 40 and await state.get(f"live:{day}") == "40"
+    assert all(sum(taken[n : n + 3]) <= 2 for n in range(0, 150, 3))
+
+
+async def test_no_slot_without_an_allowance_or_when_the_count_cannot_be_kept(state, day, dead_port):
+    assert await take_live_slot(counted_in(state), uuid4(), 0, 40, day) is False
+    assert await state.get(f"live:{day}") is None
 
     down = connect("127.0.0.1", dead_port, Settings().redis_password)
     try:
-        assert await take_live_slot(down, 2, day) is False
+        assert await take_live_slot(counted_in(down), uuid4(), 2, 40, day) is False
     finally:
         await down.aclose()
 

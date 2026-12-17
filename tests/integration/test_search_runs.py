@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 from uuid import UUID, uuid4
 
+import jwt
 import pytest
 from sqlalchemy import text
 
@@ -12,6 +13,7 @@ from anveshak.api.app import create_app
 from anveshak.core.cards.card import Source, make_cards
 from anveshak.core.cards.store import store_cards
 from anveshak.core.common.config import Settings
+from anveshak.core.tenancy.limits import unavailable
 
 from ..conftest import client_for
 from ..unit.fakes import Embedder, Gateway, Index, Reranker, card
@@ -190,3 +192,61 @@ async def test_a_new_browser_keeps_its_session_cookie_on_a_streamed_answer(api, 
     assert response.headers["set-cookie"].startswith("anv_s=")
     run_id = json.loads(response.text.split("data: ", 1)[1].split("\n", 1)[0])["run_id"]
     assert await maint.fetchval("SELECT state FROM runs WHERE id = $1", UUID(run_id)) == "FOUND"
+
+
+def slots_of(headers: dict[str, str]) -> str:
+    claims = jwt.decode(headers["X-Session-Token"], options={"verify_signature": False})
+    return f"streams:p:{claims['sid']}"
+
+
+async def test_a_session_runs_one_search_at_a_time(api):
+    quick = api.app.state.deps.index
+    api.use(index=Endless(quick.found))
+    mine = await session(api)
+    store, body = api.app.state.redis_state, {"text": "how do sql joins work"}
+    started = asyncio.create_task(api.post("/v1/search", json=body, headers=mine))
+    async with asyncio.timeout(3):
+        while not await store.zcard(slots_of(mine)):
+            await asyncio.sleep(0.02)
+    (run_id,) = await store.zrange(slots_of(mine), 0, -1)
+
+    second = await api.post("/v1/search", json=body, headers=mine)
+
+    assert (second.status_code, second.json()["error"]["code"]) == (429, "rate_limited")
+    assert "one search at a time" in second.json()["error"]["message"].lower()
+    assert second.headers["retry-after"].isdigit()
+    assert await store.zrange(slots_of(mine), 0, -1) == [run_id]  # the first is untouched
+
+    async with asyncio.timeout(3):
+        while (await api.post(f"/v1/search/{run_id}/cancel", headers=mine)).status_code != 202:
+            await asyncio.sleep(0.02)
+    await started
+    assert await store.zcard(slots_of(mine)) == 0
+    api.use(index=quick)
+    assert (await search(api, mine))["state"] == "FOUND"
+
+
+async def test_a_search_that_runs_out_of_time_gives_its_slot_back(api):
+    api.use(index=Endless(api.app.state.deps.index.found))
+    mine = await session(api)
+
+    answer = await search(api, mine, max_wait_ms=1000)
+
+    assert answer["degraded"] is True
+    assert await api.app.state.redis_state.zcard(slots_of(mine)) == 0
+
+
+async def test_no_work_starts_when_a_slot_cannot_be_counted(api, monkeypatch):
+    gateway = Gateway()
+    api.use(gateway=gateway)
+    mine = await session(api)
+
+    async def down(*args, **kwargs):
+        raise unavailable(ConnectionError())
+
+    monkeypatch.setattr(api.app.state.limits, "hold_stream", down)
+
+    response = await api.post("/v1/search", json={"text": "how do sql joins work"}, headers=mine)
+
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "upstream_unavailable")
+    assert gateway.calls == []

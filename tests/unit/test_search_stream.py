@@ -1,6 +1,7 @@
 """POST /v1/search as a stream of events, and stopping one."""
 
 import asyncio
+import contextlib
 import json
 from dataclasses import replace
 from uuid import uuid4
@@ -262,3 +263,42 @@ async def test_a_run_stopped_before_its_safety_was_judged_is_not_kept(api, monke
     sent = frames((await stream(api)).text)
 
     assert sent[-1][1] == "error" and kept == []
+
+
+async def test_the_slot_is_given_back_when_the_client_is_gone_before_the_first_byte(api, monkeypatch):
+    held, freed = [], []
+
+    async def hold(key, run, limit, ttl_s=130):
+        held.append((key, run))
+        return True
+
+    async def release(key, run):
+        freed.append((key, run))
+
+    monkeypatch.setattr(api.app.state.limits, "hold_stream", hold)
+    monkeypatch.setattr(api.app.state.limits, "release_stream", release)
+    messages = [{"type": "http.request", "body": json.dumps({"text": QUERY}).encode(), "more_body": False}]
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "method": "POST",
+        "path": "/v1/search",
+        "raw_path": b"/v1/search",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json"), (b"host", b"test")],
+        "scheme": "https",
+        "server": ("test", 443),
+        "client": ("127.0.0.1", 1),
+    }
+
+    async def receive():
+        return messages.pop() if messages else {"type": "http.disconnect"}
+
+    async def send(_):
+        raise OSError("the client is gone")
+
+    with contextlib.suppress(Exception):
+        async with asyncio.timeout(3):
+            await api.app(scope, receive, send)
+
+    assert len(held) == 1 and freed == held

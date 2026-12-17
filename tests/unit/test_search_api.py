@@ -244,9 +244,33 @@ async def test_a_follow_up_is_not_answered_with_another_conversations_answer(api
     from anveshak.core.retrieval.index import Filters
 
     def key(previous):
-        return _cache_key(Ask("for beginners", Filters(), Overrides(), None, previous, uuid4()))
+        return _cache_key(Ask("for beginners", Filters(), Overrides(), None, previous, uuid4()), b"s", 0)
 
     assert key("sql joins") != key(None) != key("write my essay")
+
+
+def test_a_cache_key_needs_the_servers_secret_and_changes_with_the_generation_and_the_plan():
+    import hashlib
+
+    from anveshak.api.search import _cache_key
+    from anveshak.core import PIPELINE_VERSION
+    from anveshak.core.graph.discover import Ask
+    from anveshak.core.intent.intent import Overrides
+    from anveshak.core.retrieval.index import Filters
+
+    ask = Ask("sql joins", Filters(), Overrides(), None, None, uuid4())
+    key = _cache_key(ask, b"one secret", 0)
+
+    parts = [PIPELINE_VERSION, 0, 5, "sql joins", "", [[], None, None], [None, []]]
+    plain = [json.dumps(parts), json.dumps(parts, sort_keys=True, separators=(",", ":"))]
+    assert not {hashlib.sha256(p.encode()).hexdigest() for p in plain} & {key.removeprefix("search:")}
+    assert key == _cache_key(replace(ask, run_id=uuid4(), principal=uuid4()), b"one secret", 0)
+    others = [
+        _cache_key(ask, b"another", 0),
+        _cache_key(ask, b"one secret", 1),
+        _cache_key(replace(ask, max_results=3), b"one secret", 0),
+    ]
+    assert len({key, *others}) == 4
 
 
 @pytest.mark.parametrize("piece", ["\u3316", "\ufdfa", "a.", "a@", "1.111 ", "-", ".", "_ab@cd"])

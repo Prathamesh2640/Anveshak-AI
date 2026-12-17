@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -9,12 +10,13 @@ from pydantic import SecretStr
 from anveshak.core.common.files import load_router
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.gateway.gateway import Gateway
-from anveshak.core.intent.scope import MAX_CHARS, MESSAGES, check_scope, rule_verdict
+from anveshak.core.intent.scope import MAX_CHARS, MESSAGES, check_scope, rule_verdict, scope_cache_key
 
 ROUTER = load_router(Path(__file__).parents[2] / "config" / "router.yaml")
 
 
 async def run(settings, reply, text="a course on SQL", key="gsk-test", **options):
+    options.setdefault("secret", b"test")
     sent: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -160,3 +162,22 @@ async def test_a_link_is_refused_even_after_a_question(settings):
     result, sent, _ = await run(settings, 500, text="www.example.com", previous="best SQL course")
 
     assert (result.verdict, sent) == ("link", [])
+
+
+def test_a_verdict_is_kept_under_a_name_nobody_can_compute_without_the_secret():
+    args = ("a course on SQL", None, "model-1", "the prompt")
+    key = scope_cache_key(b"one secret", *args)
+
+    plain = json.dumps(["model-1", "the prompt", "", "a course on sql"])
+    assert hashlib.sha256(plain.encode()).hexdigest() not in key
+    assert key == scope_cache_key(b"one secret", "  A course  on SQL", None, "model-1", "the prompt")
+    assert (
+        len(
+            {
+                key,
+                scope_cache_key(b"another", *args),
+                scope_cache_key(b"one secret", "a course on SQL", "joins", "model-1", "the prompt"),
+            }
+        )
+        == 3
+    )
