@@ -7,21 +7,45 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-# these read what a person typed: never on a provider that trains on what it is sent
-USER_TEXT_NODES = frozenset({"scope", "intent", "summary"})
+# only these read public page text and may go to a provider that trains on what it is sent; any other node
+# (a new one included) reads what a person typed
+PUBLIC_TEXT_NODES = frozenset({"card"})
 
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class Price(_Strict):
+    """What the provider's paid plan would charge, in US dollars per million tokens (never paid: a shadow cost)."""
+
+    in_: float = Field(alias="in", ge=0)
+    out: float = Field(ge=0)
+
+
 class Model(_Strict):
     provider: str
     id: str
+    quota: str | None = (
+        None  # the pool, cool-down and circuit this model counts against; default: the provider
+    )
+    reasoning: bool = False  # only a reasoning model is sent `reasoning_effort`
+    price: Price | None = None
+
+    def quota_name(self) -> str:
+        return self.quota or self.provider
+
+    @model_validator(mode="after")
+    def _only_free_openrouter_models(self) -> "Model":
+        if self.provider == "openrouter" and not self.id.endswith(":free"):
+            raise ValueError(
+                f"openrouter model {self.id!r}: only ids ending in :free, so nothing is ever billed"
+            )
+        return self
 
 
 class Tier(_Strict):
-    models: list[Model] = Field(min_length=1)
+    models: list[Model] = Field(min_length=1)  # the first answers; the rest are tried in order when it fails
     max_out_tokens: int = Field(gt=0)
 
 
@@ -31,28 +55,61 @@ class Node(_Strict):
     json_mode: bool = Field(alias="json")
     timeout_ms: int = Field(gt=0)
     reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = None  # for reasoning models only
+    escalate_to: str | None = (
+        None  # a tier tried once when the caller's judge scores the answer below the bar
+    )
+    escalate_below: float = Field(1.0, ge=0, le=1)
+    cache_ttl_s: int | None = Field(None, gt=0)  # identical prompts reuse a good answer; temperature 0 only
 
 
 class Provider(_Strict):
     trains_on_data: bool
 
 
+class BreakerConfig(_Strict):
+    failure_threshold: int = Field(gt=0)
+    window_s: int = Field(gt=0)
+    open_s: int = Field(gt=0)
+
+
+class L2Config(_Strict):
+    cosine_ge: float = Field(ge=0.8, le=1)
+    ttl_s: int = Field(gt=0)
+    max_entries: int = Field(gt=0)
+
+
+class GovernorConfig(_Strict):
+    batch_share: float = Field(gt=0, le=1)  # the most of a quota's day that background work may use
+    floor: float = Field(ge=0, lt=1)  # under this share left: no background work, no escalation
+
+
 class RouterConfig(_Strict):
     tiers: dict[str, Tier]
     nodes: dict[str, Node]
     providers: dict[str, Provider]
+    breaker: BreakerConfig
+    cache: dict[str, L2Config]
+    governor: GovernorConfig
 
     @model_validator(mode="after")
     def _every_name_resolves(self) -> "RouterConfig":
+        for name, tier in self.tiers.items():
+            for model in tier.models:
+                if model.provider not in self.providers:
+                    raise ValueError(f"tier {name}: no provider {model.provider}")
         for name, node in self.nodes.items():
-            if node.default not in self.tiers:
-                raise ValueError(f"node {name}: no tier {node.default}")
-            for model in self.tiers[node.default].models:
-                provider = self.providers.get(model.provider)
-                if provider is None:
-                    raise ValueError(f"node {name}: no provider {model.provider}")
-                if name in USER_TEXT_NODES and provider.trains_on_data:
-                    raise ValueError(f"node {name}: {model.provider} trains on what it is sent")
+            if node.cache_ttl_s and node.temperature != 0:
+                raise ValueError(f"node {name}: a cache needs temperature 0")
+            reachable = [node.default, *([node.escalate_to] if node.escalate_to else [])]
+            for tier_name in reachable:
+                if tier_name not in self.tiers:
+                    raise ValueError(f"node {name}: no tier {tier_name}")
+            if name in PUBLIC_TEXT_NODES:
+                continue
+            for tier_name in reachable:
+                for model in self.tiers[tier_name].models:
+                    if self.providers[model.provider].trains_on_data:
+                        raise ValueError(f"node {name}: {model.provider} trains on what it is sent")
         return self
 
 
@@ -209,6 +266,16 @@ def load_retrieval(path: Path) -> RetrievalConfig:
 
 def load_quotas(path: Path) -> Quotas:
     return _load(path, Quotas)
+
+
+def check_quotas(router: RouterConfig, quotas: Quotas) -> None:
+    """Every model counts against a quota that quotas.yaml lists: a misspelt name is an error at start."""
+    for tier_name, tier in router.tiers.items():
+        for model in tier.models:
+            if model.quota_name() not in quotas.llm:
+                raise ValueError(
+                    f"tier {tier_name}: model {model.id} has no quota {model.quota_name()} in quotas.yaml"
+                )
 
 
 def load_guard(path: Path) -> GuardConfig:

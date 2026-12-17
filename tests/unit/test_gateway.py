@@ -20,6 +20,13 @@ OK = json.loads((Path(__file__).parents[1] / "fixtures" / "providers" / "groq_ok
 KEY = "gsk-key-that-must-not-leak"
 
 
+SHARED = {
+    "breaker": {"failure_threshold": 5, "window_s": 30, "open_s": 60},
+    "cache": {"l2": {"cosine_ge": 0.95, "ttl_s": 60, "max_entries": 10}},
+    "governor": {"batch_share": 0.3, "floor": 0.2},
+}
+
+
 def router(json_mode: bool = True) -> RouterConfig:
     return RouterConfig.model_validate(
         {
@@ -28,6 +35,7 @@ def router(json_mode: bool = True) -> RouterConfig:
                 "summary": {"default": "T1", "temperature": 0.2, "json": json_mode, "timeout_ms": 6000}
             },
             "providers": {"groq": {"trains_on_data": False}},
+            **SHARED,
         }
     )
 
@@ -144,6 +152,7 @@ def two_providers(nodes: dict[str, str]) -> dict:
         },
         "nodes": {name: {"default": tier, **node} for name, tier in nodes.items()},
         "providers": {"groq": {"trains_on_data": False}, "gemini": {"trains_on_data": True}},
+        **SHARED,
     }
 
 

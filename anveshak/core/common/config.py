@@ -1,6 +1,7 @@
+import re
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,9 +44,40 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     tavily_api_key: SecretStr = SecretStr("")
     exa_api_key: SecretStr = SecretStr("")
+    openrouter_api_key: SecretStr = SecretStr("")  # an account with no credit: only :free models can answer
+    cf_account_id: str = ""  # Workers AI: goes into the URL, so plain characters only
+    cf_ai_token: SecretStr = SecretStr("")
+    llama_url: str = ""  # a local llama.cpp server, http or https; empty: no local model
+    fault_provider: str = ""  # `groq:500`: that provider's calls fail, to rehearse a fall back; dev only
 
     app_tag: str = "dev"  # the release, written into every answer's manifest
     scope_gate_enforce: bool = False  # a model's "no" only counts when true; rules always refuse
     live_web_daily_cap: int = 40  # live lookups a day, for everyone together
     model_dir: Path = Path("models")  # missing files: full-text search only
+    max_inflight_searches: int = Field(20, gt=0)  # more at once in this process: busy, retry in 5 s
+    worker_metrics_bind: str = "127.0.0.1"
+    worker_metrics_port: int = Field(9101, gt=0, lt=65536)
     fetch_user_agent: str = "AnveshakBot/0.1"  # sent with every page we fetch; robots.txt rules match it
+
+    @field_validator("cf_account_id")
+    @classmethod
+    def _plain_account(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]*", value):
+            raise ValueError("cf_account_id holds letters, digits, - and _ only")
+        return value
+
+    @field_validator("llama_url")
+    @classmethod
+    def _http_only(cls, value: str) -> str:
+        if value and not re.match(r"https?://[^/\s]", value):
+            raise ValueError("llama_url must start with http:// or https://")
+        return value
+
+    @model_validator(mode="after")
+    def _drills_only_in_dev(self) -> "Settings":
+        if self.fault_provider:
+            if not re.fullmatch(r"[a-z_]+:(429|500|timeout)", self.fault_provider):
+                raise ValueError("fault_provider is <provider>:<429|500|timeout>")
+            if self.env != "dev":
+                raise ValueError("fault_provider works only with env=dev")
+        return self

@@ -124,24 +124,59 @@ class Reranker:
 
 
 class Budget:
-    """The day's model budget as the gateway sees it: says yes or no, and records what it was told."""
+    """The day's model budget as the gateway sees it: says yes or no, and records what it was told.
 
-    def __init__(self, allow: bool | Exception = True, broken: bool = False) -> None:
-        self.allow, self.broken = allow, broken
+    `allow` answers for every quota; `refuse` names quotas that answer no; `under` names those under the floor.
+    """
+
+    def __init__(
+        self,
+        allow: bool | Exception = True,
+        broken: bool = False,
+        refuse: frozenset[str] = frozenset(),
+        under: frozenset[str] = frozenset(),
+    ) -> None:
+        self.allow, self.broken, self.refuse, self.under = allow, broken, refuse, under
         self.told: list[tuple] = []
 
-    async def reserve(self, provider: str, tokens: int) -> bool:
-        self.told.append(("reserve", provider, tokens))
+    async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool:
+        self.told.append(("reserve", quota, tokens))
         if isinstance(self.allow, Exception):
             raise self.allow
-        return self.allow
+        return self.allow and quota not in self.refuse
 
-    async def settle(self, provider: str, reserved: int, used: int | None) -> None:
-        self.told.append(("settle", provider, reserved, used))
+    async def settle(self, quota: str, reserved: int, used: int | None) -> None:
+        self.told.append(("settle", quota, reserved, used))
         if self.broken:
             raise OSError("the store is gone")
 
-    async def cool(self, provider: str, seconds: float) -> None:
-        self.told.append(("cool", provider, seconds))
+    async def cool(self, quota: str, seconds: float) -> None:
+        self.told.append(("cool", quota, seconds))
+        if self.broken:
+            raise OSError("the store is gone")
+
+    async def low(self, quota: str) -> bool:
+        return quota in self.under
+
+
+class Breaker:
+    """Circuits as the gateway sees them: `opened` names the open ones; failures and successes are recorded."""
+
+    def __init__(self, opened: frozenset[str] = frozenset(), broken: bool = False) -> None:
+        self.opened, self.broken = opened, broken
+        self.told: list[tuple[str, str]] = []
+
+    async def is_open(self, quota: str) -> bool:
+        if self.broken:
+            raise OSError("the store is gone")
+        return quota in self.opened
+
+    async def failed(self, quota: str) -> None:
+        self.told.append(("failed", quota))
+        if self.broken:
+            raise OSError("the store is gone")
+
+    async def succeeded(self, quota: str) -> None:
+        self.told.append(("succeeded", quota))
         if self.broken:
             raise OSError("the store is gone")

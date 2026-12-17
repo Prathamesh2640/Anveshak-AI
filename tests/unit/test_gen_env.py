@@ -60,3 +60,12 @@ def test_an_old_env_gains_the_new_secrets_and_loses_nothing(tmp_path, old):
     assert all(len(env[name] or "") >= 32 for name in ADDED)
 
     assert add_missing(target) == [] and target.read_text(encoding="utf-8") == first
+
+
+def test_a_grafana_password_is_made_and_never_the_admin_token(tmp_path):
+    create(EXAMPLE, tmp_path / ".env")
+    env = dotenv_values(tmp_path / ".env")
+
+    assert "GRAFANA_ADMIN_PASSWORD" in ADDED
+    assert len(env["GRAFANA_ADMIN_PASSWORD"] or "") >= 32
+    assert env["GRAFANA_ADMIN_PASSWORD"] != env["ADMIN_TOKEN"]

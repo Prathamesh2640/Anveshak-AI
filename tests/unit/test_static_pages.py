@@ -32,7 +32,9 @@ def _providers() -> list[str]:
     keyed = {f.removesuffix("_api_key") for f in Settings.model_fields if f.endswith("_api_key")}
     router = yaml.safe_load((ROOT / "config" / "router.yaml").read_text(encoding="utf-8"))
     routed = {model["provider"] for tier in router["tiers"].values() for model in tier["models"]}
-    return sorted(keyed | routed | set(router["providers"]))
+    # a local model is our own server, not someone who handles a request; "workers_ai" is written "Workers AI"
+    names = (keyed | routed | set(router["providers"])) - {"local"}
+    return sorted(name.replace("_", " ") for name in names)
 
 
 @pytest.mark.parametrize("provider", [*_providers(), "cloudflare", "tailscale"])
