@@ -238,3 +238,7 @@ Written and checked on a development machine and in CI. Nothing is deployed.
 - A Caddy configuration for the door in front of the api: a request without the origin secret gets 403, only the
   API's own paths are forwarded, `/metrics` is not one of them, bodies over 64 KB are refused, and the logs hold no
   headers, query strings or addresses. It refuses to load while the secret is empty.
+- A deploy script for the host, run by a systemd timer every five minutes: when the `prod` image moves it pulls the new
+  digest, migrates, starts it and asks it through the proxy whether it is ready and running the right commit. If not,
+  the last good image is put back and a Telegram message says so. Tested against stand-ins for Docker and the
+  registry; it has not deployed anything, and the image it expects is not published yet.
