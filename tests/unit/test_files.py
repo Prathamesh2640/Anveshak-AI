@@ -149,3 +149,61 @@ def test_the_committed_router_has_the_breaker_cache_and_governor_sections():
     committed = yaml.safe_load((ROOT / "config" / "router.yaml").read_text(encoding="utf-8"))
 
     assert {"breaker", "cache", "governor"} <= set(committed)
+
+
+# the committed router.yaml: every route a node can reach
+
+
+def _committed():
+    root = Path(__file__).parents[2] / "config"
+    return load_router(root / "router.yaml"), load_quotas(root / "quotas.yaml")
+
+
+def _reachable(router: RouterConfig, node: str) -> list[tuple[str, str]]:
+    config = router.nodes[node]
+    names = [config.default, *([config.escalate_to] if config.escalate_to else [])]
+    return [(m.provider, m.id) for name in names for m in router.tiers[name].models]
+
+
+@pytest.mark.parametrize("node", ["scope", "intent", "summary"])
+def test_what_a_person_types_reaches_no_provider_that_trains_on_it(node):
+    router, _ = _committed()
+
+    providers = {provider for provider, _ in _reachable(router, node)}
+
+    assert providers and not [p for p in providers if router.providers[p].trains_on_data]
+
+
+def test_a_card_may_use_gemini_openrouter_and_then_groq_20b():
+    router, _ = _committed()
+
+    assert _reachable(router, "card") == [
+        ("gemini", "gemini-3.5-flash-lite"),
+        ("openrouter", "google/gemma-4-31b-it:free"),
+        ("groq", "openai/gpt-oss-20b"),
+    ]
+
+
+def test_summary_and_intent_try_a_stronger_tier_once_and_scope_does_not():
+    router, _ = _committed()
+
+    assert [router.nodes[n].escalate_to for n in ("scope", "intent", "summary")] == [None, "T2", "T2"]
+    assert (router.nodes["intent"].cache_ttl_s, router.nodes["summary"].cache_ttl_s) == (86400, None)
+
+
+def test_every_quota_a_route_names_is_listed_and_no_model_is_paid():
+    router, quotas = _committed()
+
+    check_quotas(router, quotas)
+    models = [m for tier in router.tiers.values() for m in tier.models]
+    assert all(m.provider != "openrouter" or m.id.endswith(":free") for m in models)
+    assert all(not m.id.startswith("<") for m in models)  # every id is pinned
+
+
+def test_the_stronger_tier_has_no_numbers_yet_so_the_pool_refuses_it():
+    router, quotas = _committed()
+
+    big = quotas.llm["groq-120b"]
+
+    assert (big.rpd, big.tpd) == (None, None)  # the owner reads them from the headers (OW5a)
+    assert router.tiers["T2"].models[0].quota_name() == "groq-120b"

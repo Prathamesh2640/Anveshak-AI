@@ -111,6 +111,15 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Keys travel in headers only, every call has a timeout, and unusable links are dropped.
 - Every request is counted in a ledger that holds no query text. The application can add to it but not edit,
   backdate or lower what a provider has cost.
+- Each step has a list of models and tries the next when one fails, is cooling after a rate limit, has no key or has
+  its circuit open (five failures in 30 seconds stop a model for a minute). Besides Groq and Gemini the list can reach
+  Cloudflare Workers AI, OpenRouter's free models and a local llama.cpp server, only on free tiers. What a person types
+  never goes to a provider that may train on it; public page text may. Each model counts against its own quota.
+- A summary or intent that a check scores poorly (unverified quotes, a language that does not fit the script) gets one
+  try on a stronger model when its quota has room, and the better answer is kept. Intents are remembered for a day
+  under a keyed hash, never the text.
+- Every attempt is recorded with its route (default, fallback or escalated), its token counts and what a paid plan
+  would have charged, and each model call is linked to its search. A drill switch makes one provider fail in dev only.
 
 ## Baseline and evaluation
 

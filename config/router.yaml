@@ -1,25 +1,48 @@
 # Which model serves which step. Only what the code reads is listed.
+# A tier is tried in order: the next model answers when the one before it fails, is cooling or has no key.
+# price = what the provider's paid plan charges per million tokens (a shadow cost, never paid). Sources, read 2026-12-18:
+#   Groq console.groq.com/docs/model/openai/gpt-oss-20b ($0.17/$0.36) and .../gpt-oss-120b ($0.33/$0.71)
+#   Workers AI developers.cloudflare.com/workers-ai/models/gpt-oss-20b ($0.20/$0.30) and .../gpt-oss-120b ($0.35/$0.75)
+#   Gemini aistudio.google.com/docs/pricing (3.5 Flash-Lite standard tier $0.30/$2.50); local and :free models have none
 tiers:
   T1:
     models:
-      - {provider: groq, id: "openai/gpt-oss-20b", reasoning: true} # lightest chat model this key lists (2026-12-13)
+      - {provider: groq, id: "openai/gpt-oss-20b", reasoning: true, price: {in: 0.17, out: 0.36}} # lightest chat model this key lists (2026-12-13)
+      - {provider: workers_ai, id: "@cf/openai/gpt-oss-20b", price: {in: 0.20, out: 0.30}} # when CF_ACCOUNT_ID and CF_AI_TOKEN are set
+      - {provider: groq, id: "openai/gpt-oss-120b", quota: groq-120b, reasoning: true, price: {in: 0.33, out: 0.71}} # own per-model quota
+      - {provider: local, id: "llama.cpp"} # when LLAMA_URL is set
     max_out_tokens: 1600 # five summaries of three quoted bullets, reasoning included
   T0: # the smallest job: can this prompt be served at all
     models:
-      - {provider: groq, id: "openai/gpt-oss-20b", reasoning: true}
+      - {provider: groq, id: "openai/gpt-oss-20b", reasoning: true, price: {in: 0.17, out: 0.36}}
+      - {provider: workers_ai, id: "@cf/openai/gpt-oss-20b", price: {in: 0.20, out: 0.30}}
+      - {provider: groq, id: "openai/gpt-oss-120b", quota: groq-120b, reasoning: true, price: {in: 0.33, out: 0.71}}
+      - {provider: local, id: "llama.cpp"}
     max_out_tokens: 256 # reasoning tokens count here
+  T2: # one stronger try for a weak summary or intent; never the first choice
+    models:
+      - {provider: groq, id: "openai/gpt-oss-120b", quota: groq-120b, reasoning: true, price: {in: 0.33, out: 0.71}}
+      - {provider: workers_ai, id: "@cf/openai/gpt-oss-120b", price: {in: 0.35, out: 0.75}}
+    max_out_tokens: 1600
   TP: # public page text only: may go to a provider that trains on what it is sent
     models:
-      - {provider: gemini, id: "gemini-3.5-flash-lite", reasoning: true} # newest Flash-Lite this key lists (2026-12-13)
+      - {provider: gemini, id: "gemini-3.5-flash-lite", reasoning: true, price: {in: 0.30, out: 2.50}} # newest Flash-Lite this key lists (2026-12-13)
+      - {provider: openrouter, id: "google/gemma-4-31b-it:free"} # free models only, 20 requests a minute; listed 2026-12-18
+      - {provider: groq, id: "openai/gpt-oss-20b", reasoning: true, price: {in: 0.17, out: 0.36}} # background work, last
     max_out_tokens: 1200
 nodes:
   card: {default: TP, temperature: 0.0, json: true, timeout_ms: 8000, reasoning_effort: minimal}
-  summary: {default: T1, temperature: 0.2, json: true, timeout_ms: 6000, reasoning_effort: low}
+  summary: {default: T1, temperature: 0.2, json: true, timeout_ms: 6000, reasoning_effort: low, escalate_to: T2, escalate_below: 0.8}
   scope: {default: T0, temperature: 0.0, json: true, timeout_ms: 1500, reasoning_effort: low}
-  intent: {default: T1, temperature: 0.0, json: true, timeout_ms: 1500, reasoning_effort: low}
+  intent: {default: T1, temperature: 0.0, json: true, timeout_ms: 1500, reasoning_effort: low, escalate_to: T2, escalate_below: 1.0, cache_ttl_s: 86400}
 providers:
   groq: {trains_on_data: false}
   gemini: {trains_on_data: true} # the free tier may
+  openrouter: {trains_on_data: true} # free models may keep and train on prompts: public page text only
+  # developers.cloudflare.com/workers-ai/platform/data-usage (2026-12-18): "Cloudflare does not use Customer Content
+  # processed by Workers AI to train AI models."
+  workers_ai: {trains_on_data: false}
+  local: {trains_on_data: false} # our own process
 # a quota's circuit opens after this many failures (timeouts, 5xx, bad keys) in window_s, for open_s seconds
 breaker: {failure_threshold: 5, window_s: 30, open_s: 60}
 # the semantic cache (L2): a stored answer is served when the query vectors' cosine is at least cosine_ge
