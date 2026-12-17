@@ -132,6 +132,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   empty, results, history, not-found, error, rate-limited, maintenance, crisis, bot-check and takedown views.
 - The built page comes with a strict content security policy for static hosting: no inline code, and nothing from
   other sites but Cloudflare's bot-check. The end-to-end tests run under the same headers. Not deployed yet.
+- A Cloudflare Pages Function for the public site's API paths: it forwards only `/v1/`, `/healthz`, `/openapi.json`
+  and `/docs`, only named headers, and adds the secret and the visitor's address that our server will ask for, in
+  place of anything the client claimed. Tested; not deployed, and the server does not check the secret yet.
 
 ## Scope gate
 
