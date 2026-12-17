@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the Anveshak containers off private networks
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/anveshak/infra/host/setup.sh --firewall
+
+[Install]
+WantedBy=multi-user.target
