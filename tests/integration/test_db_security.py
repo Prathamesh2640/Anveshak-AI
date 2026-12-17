@@ -1,5 +1,7 @@
 """Row-level security and role rights. Needs the development services: .\\scripts\\dev.ps1 up"""
 
+import runpy
+
 import asyncpg
 import pytest
 from sqlalchemy import text
@@ -9,7 +11,7 @@ from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.ids import uuid7
 
-from .conftest import connect, migrate
+from .conftest import ROOT, connect, migrate
 
 OWNED = ("runs", "feedback", "session_memory", "usage_daily", "run_results")
 NEW_TABLES = ("cards", "chunks", "run_results", "index_requests")
@@ -502,3 +504,82 @@ async def test_the_application_can_flag_a_card_but_never_clear_the_flag(maint):
         await transaction.rollback()
     finally:
         await connection.close()
+
+
+ABUSE_ROW = "INSERT INTO abuse_events (kind, points, action) VALUES ('test', 1, 'none')"
+
+
+async def test_the_application_reads_the_plans_and_the_kill_switches():
+    connection = await connect("anv_app")
+    try:
+        plans = {r["plan"] for r in await connection.fetch("SELECT plan FROM plans")}
+        flags = {r["key"] for r in await connection.fetch("SELECT key FROM flags")}
+    finally:
+        await connection.close()
+
+    assert {"anon", "keyed"} <= plans
+    assert {"read_only", "disable_live_web", "disable_trip", "maintenance", "strict_limits"} <= flags
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE plans SET limits = '{}'",
+        "DELETE FROM plans",
+        "INSERT INTO flags (key, value) VALUES ('test', 'true')",
+        "DELETE FROM flags",
+        "SELECT * FROM abuse_events",
+        "UPDATE abuse_events SET points = 0",
+        "DELETE FROM abuse_events",
+    ],
+)
+async def test_the_application_cannot_move_its_own_limits_or_rewrite_the_abuse_log(statement):
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+async def test_the_application_appends_to_the_abuse_log():
+    connection = await connect("anv_app")
+    try:
+        transaction = connection.transaction()
+        await transaction.start()
+        assert await connection.execute(ABUSE_ROW) == "INSERT 0 1"
+        await transaction.rollback()
+    finally:
+        await connection.close()
+
+
+async def test_the_admin_sql_role_cannot_read_the_abuse_log():
+    connection = await connect("anv_pub_ro")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute("SELECT * FROM public.abuse_events")
+    finally:
+        await connection.close()
+
+
+async def test_seeding_again_keeps_a_switch_the_owner_has_turned(maint):
+    migration = runpy.run_path(str(ROOT / "migrations" / "versions" / "0009_limits.py"))
+    seeds = [s for s in migration["STATEMENTS"] if s.lstrip().startswith("INSERT")]
+    assert len(seeds) == 2
+    transaction = maint.transaction()
+    await transaction.start()
+    try:
+        await maint.execute("UPDATE flags SET value = 'true' WHERE key = 'read_only'")
+        for statement in seeds:
+            await maint.execute(statement)
+        assert await maint.fetchval("SELECT value FROM flags WHERE key = 'read_only'") == "true"
+    finally:
+        await transaction.rollback()
+
+
+async def test_a_sessions_feedback_on_a_run_is_found_by_an_index(maint):
+    found = await maint.fetchval(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'feedback_owner_run_idx'"
+    )
+
+    assert found is not None and "(principal_id, run_id)" in found
