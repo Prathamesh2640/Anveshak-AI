@@ -1,0 +1,9 @@
+# Limits that are not stored per plan (the plans themselves are rows in Postgres), and how abuse is scored.
+keyless: {searches_per_min: 1, searches_per_day: 3, live_web_per_day: 0, streams: 1, max_results: 3}
+per_ip: {searches_per_day: 200, requests_per_min: 60, sessions_per_hour: 10}
+llm_pool: {reserve_pct: 20}   # of each provider's daily allowance, never given to searches
+abuse:
+  weights: {burst_over_limit: 5, unsafe_prompt: 10, injection_hit: 8, botcheck_fail: 6, identical_flood: 4}
+  half_life_min: 30
+  thresholds: {botcheck: 20, throttle: 40, ban_1h: 60, ban_24h: 90}
+  identical_flood: {repeats: 3, window_s: 600}
