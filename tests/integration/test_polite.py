@@ -2,7 +2,6 @@
 
 import asyncio
 import hashlib
-import itertools
 import time
 from uuid import uuid4
 
@@ -64,17 +63,27 @@ async def test_a_path_the_site_forbids_is_never_asked_for(stores):
     assert [url for url, _ in web.asked] == [f"{site}/robots.txt"]
 
 
-async def test_the_rules_are_read_once_and_the_site_is_asked_once_a_second(stores):
-    web, site = Web(), host()
-    polite = Polite(web, *stores)
+async def test_the_rules_are_read_once_and_every_request_waits_for_the_slot(stores):
+    # Nothing is timed: Redis expires keys by the wall clock, which can step on a CI machine.
+    web, site, state, waits = Web(), host(), stores[1], []
+    key, get = f"polite:{site.removeprefix('https://')}", web.get
 
+    async def give_up(seconds):
+        waits.append(seconds)
+        await state.delete(key)
+
+    async def holding(url, **kwargs):  # the slot stays taken for a minute after every request
+        page = await get(url, **kwargs)
+        await state.set(key, 1, px=60_000)
+        return page
+
+    web.get = holding
+    polite = Polite(web, *stores, sleep=give_up)
     await polite.get(f"{site}/a")
     await polite.get(f"{site}/b")
 
-    urls = [url for url, _ in web.asked]
-    assert urls == [f"{site}/robots.txt", f"{site}/a", f"{site}/b"]
-    moments = [moment for _, moment in web.asked]
-    assert all(later - earlier >= 0.9 for earlier, later in itertools.pairwise(moments))
+    assert [url for url, _ in web.asked] == [f"{site}/robots.txt", f"{site}/a", f"{site}/b"]
+    assert len(waits) == 2  # robots.txt found the slot free; /a and /b found it taken
 
 
 @pytest.mark.parametrize("status, allowed", [(404, True), (410, True), (403, False), (500, False)])
@@ -168,14 +177,21 @@ async def test_a_redirected_robots_file_keeps_the_pace_of_where_it_goes(stores):
 
 
 async def test_a_name_with_a_trailing_dot_shares_the_pace(stores):
-    web, site = Web(), host()
-    polite = Polite(web, *stores)
+    state, site, waits = stores[1], host(), []
+    key = f"polite:{site.removeprefix('https://')}"
 
+    async def give_up(seconds):
+        waits.append(seconds)
+        await state.delete(key)
+
+    polite = Polite(Web(), *stores, sleep=give_up)
     await polite.get(f"{site}/a")
+    await state.set(key, 1, px=60_000)
+    waits.clear()
+
     await polite.get(f"{site}./b")
 
-    moments = [moment for _, moment in web.asked]
-    assert moments[-1] - moments[1] >= 0.9
+    assert len(waits) == 1
 
 
 @pytest.mark.parametrize(
