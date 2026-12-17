@@ -6,15 +6,16 @@ from functools import partial
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, Response
+from fastapi import Depends, FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from anveshak.api import feedback, health, runs, search, sessions
+from anveshak.api.limits import REFUSALS, enforce
 from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import register_error_handlers
-from anveshak.core.common.files import load_retrieval, load_router
+from anveshak.core.common.files import load_retrieval, load_router, load_tenancy
 from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
@@ -25,6 +26,7 @@ from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
 from anveshak.core.retrieval.index import Index
 from anveshak.core.retrieval.search import Exa, Tavily, WebSearch
+from anveshak.core.tenancy.limits import Limits
 from anveshak.core.tenancy.sessions import Sessions
 from anveshak.core.tenancy.tokens import load_keys
 
@@ -53,6 +55,7 @@ def create_app(settings: Settings) -> FastAPI:
         prompt.read_text(encoding="utf-8")
     router = load_router(ROOT / "config" / "router.yaml")
     retrieval = load_retrieval(ROOT / "config" / "retrieval.yaml")
+    tenancy = load_tenancy(ROOT / "config" / "tenancy.yaml")
     client, ledger = httpx.AsyncClient(), DbLedger(db)
     keyed = {"exa": (Exa, settings.exa_api_key), "tavily": (Tavily, settings.tavily_api_key)}
     searches: list[WebSearch] = [
@@ -100,11 +103,13 @@ def create_app(settings: Settings) -> FastAPI:
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,
         lifespan=lifespan,
+        dependencies=[Depends(enforce)],
+        responses=REFUSALS,
     )
     app.state.db, app.state.redis_state, app.state.redis_cache = db, redis_state, redis_cache
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
-    app.state.deps = deps
-    app.add_middleware(RequestMiddleware)
+    app.state.deps, app.state.limits = deps, Limits(redis_state, db, tenancy)
+    app.add_middleware(RequestMiddleware, origin=settings.public_base_url.rstrip("/"))
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(sessions.router)

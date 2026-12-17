@@ -17,9 +17,17 @@ _CODE_FOR_STATUS = {
 
 
 class AppError(Exception):
-    def __init__(self, code: str, message: str, status: int = 400, details: Any = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status: int = 400,
+        details: Any = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code, self.message, self.status, self.details = code, message, status, details
+        self.headers = headers
 
 
 def error_response(
@@ -35,7 +43,9 @@ def error_response(
 
 
 async def _app_error(request: Request, exc: AppError) -> JSONResponse:
-    return error_response(exc.code, exc.message, exc.status, request.state.request_id, exc.details)
+    return error_response(
+        exc.code, exc.message, exc.status, request.state.request_id, exc.details, exc.headers
+    )
 
 
 async def _http_error(request: Request, exc: HTTPException) -> JSONResponse:

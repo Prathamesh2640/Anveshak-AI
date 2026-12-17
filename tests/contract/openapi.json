@@ -1145,6 +1145,18 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not allowed, or sent by a web page that is not ours"
+          },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
+          },
+          "503": {
+            "description": "A store cannot be reached, or the service is in maintenance or read-only"
           }
         },
         "summary": "The process is alive",
@@ -1170,6 +1182,15 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not allowed, or sent by a web page that is not ours"
+          },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A service is not reachable; details name it"
@@ -1212,6 +1233,9 @@
           "404": {
             "description": "This session has no such run"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1221,6 +1245,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A store cannot be reached"
@@ -1291,6 +1318,9 @@
           "403": {
             "description": "No valid session"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1300,6 +1330,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A store cannot be reached"
@@ -1352,6 +1385,9 @@
           "404": {
             "description": "This session has no such run"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1361,6 +1397,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A store cannot be reached"
@@ -1413,6 +1452,9 @@
           "413": {
             "description": "The body is over 8 KB or the text over 2,000 characters"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1422,6 +1464,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A store cannot be reached"
@@ -1475,6 +1520,9 @@
           "404": {
             "description": "No such run is running"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1484,6 +1532,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A store cannot be reached"
@@ -1522,6 +1573,12 @@
           "403": {
             "description": "A session cookie was sent from outside our web page"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
+          },
           "503": {
             "description": "A store cannot be reached"
           }
@@ -1558,6 +1615,12 @@
           "403": {
             "description": "No valid session"
           },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
+          },
           "503": {
             "description": "A store cannot be reached"
           }
@@ -1586,6 +1649,12 @@
           },
           "403": {
             "description": "No valid session, or not sent by our web page"
+          },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
             "description": "A store cannot be reached"
