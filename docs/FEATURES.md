@@ -77,6 +77,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Take a page down (`POST /admin/tombstones`, an `http` or `https` address): its canonical address is recorded, its
   card, chunks and places in saved results are deleted, and the result-cache generation goes up by one so no cached
   answer that showed it can be found. Every spelling of the page (http or https, with or without `www.`, a default port, a trailing dot, a login in the address, lower-case percent escapes) is removed and cannot be stored or fetched again, whatever its source. The request waits at most 3 seconds for the table lock, else 503.
+- An hourly purge (and `POST /admin/purge`, or `python -m anveshak.admin purge`) deletes, in batches of 1,000 under a
+  ten-minute Redis lock: expired sessions with everything they own, expired chunks, expired cards no saved run shows,
+  and abuse, model and provider logs older than 90 days. Each run writes one audit row with the counts.
 - Each action, reads included, writes one audit row in the transaction that does it. A Redis or Postgres that does
   not answer gives a 503 and changes nothing.
 
