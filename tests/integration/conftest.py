@@ -1,5 +1,6 @@
 """Integration tests need the development services: .\\scripts\\dev.ps1 up"""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +11,9 @@ from dotenv import dotenv_values
 
 ROOT = Path(__file__).parents[2]
 ENV = {k: v or "" for k, v in dotenv_values(ROOT / ".env").items()}
+# Never the development database: the environment wins over .env for Settings and for alembic.
+ENV["DB_NAME"] += "_test"
+os.environ["DB_NAME"] = ENV["DB_NAME"]
 
 
 def migrate() -> subprocess.CompletedProcess[str]:

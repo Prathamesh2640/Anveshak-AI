@@ -34,3 +34,8 @@ async def test_metrics_record_request_durations_and_stay_out_of_the_schema():
 
     assert 'anv_request_duration_seconds_count{route="/healthz"}' in metrics
     assert "/metrics" not in schema["paths"]
+
+
+async def test_the_tests_have_their_own_database(maint):
+    assert Settings().db_name.endswith("_test")
+    assert await maint.fetchval("SELECT current_database()") == Settings().db_name

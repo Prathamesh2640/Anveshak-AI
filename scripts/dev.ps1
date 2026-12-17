@@ -12,6 +12,7 @@ switch ($Command) {
         # WSL stops an idle distro even with containers running; one hidden process keeps it alive.
         Start-Process wsl.exe -ArgumentList '-d', $distro, '--', 'sleep', 'infinity' -WindowStyle Hidden
         wsl.exe @compose up -d --wait
+        if ($LASTEXITCODE -eq 0) { wsl.exe @compose exec -T postgres bash /docker-entrypoint-initdb.d/01-test-db.sh }
     }
     'migrate' { uv run alembic upgrade head }
     'check' { uv run python scripts/check_env.py }
