@@ -1,8 +1,8 @@
 /** What the page shows for one search, and how each event of its stream changes it. */
-import { ApiError, type Card, LOST, type PastRun, type State } from "./api";
+import { ApiError, type Card, type Helpline, LOST, type PastRun, type State } from "./api";
 
 export type View = {
-  phase: "searching" | "done" | "stopped" | "failed";
+  phase: "searching" | "check" | "done" | "stopped" | "failed";
   query: string;
   runId?: string;
   threadId?: string;
@@ -13,9 +13,10 @@ export type View = {
   caution: boolean;
   cards: Card[];
   refusal?: string;
+  resources?: Helpline[];
   /** opened from history rather than searched just now */
   saved?: boolean;
-  error?: { message: string; traceId?: string };
+  error?: { message: string; traceId?: string; code?: string };
 };
 
 export const blank = (query: string, phase: View["phase"] = "searching"): View => ({
@@ -60,7 +61,8 @@ export function apply(view: View, name: string, data: any): View {
         cards: view.cards.map((card) => (card.id === data.card_id ? { ...card, summary: data.bullets } : card)),
       };
     case "refusal":
-      return { ...view, phase: "done", refusal: data.message }; // no "done" follows a refusal
+      // no "done" follows a refusal
+      return { ...view, phase: "done", refusal: data.message, resources: data.resources ?? [] };
     case "done":
       return { ...view, phase: data.cancelled ? "stopped" : "done", degraded: view.degraded || !!data.degraded };
     case "error":
@@ -79,7 +81,7 @@ export function failure(view: View, error: unknown): View {
   return {
     ...view,
     phase: "failed",
-    error: { message: known ? error.message : LOST, traceId: known ? error.traceId : undefined },
+    error: known ? { message: error.message, traceId: error.traceId, code: error.code } : { message: LOST },
   };
 }
 
@@ -94,6 +96,7 @@ export const LABELS: Record<State, string> = {
 export function announce(view: View): string {
   const count = `${view.cards.length} ${view.cards.length === 1 ? "result" : "results"}`;
   if (view.refusal) return view.refusal;
+  if (view.phase === "check") return "One quick check is needed before this search can run.";
   if (view.phase === "searching") return view.cards.length ? `Searching. ${count} so far.` : "Searching…";
   if (view.phase === "stopped") return `Stopped. ${count}.`;
   if (view.phase === "failed") return "";

@@ -116,14 +116,20 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Says plainly when nothing was found, when a request is refused, when an answer is weaker than usual and when the
   connection broke.
 - Text from sources is shown as text only, and only http and https addresses become links. Nothing is loaded from
-  any other site, and the page's scripts keep nothing in the browser.
+  any other site, except Cloudflare's bot-check at the moment the server asks for one, and the page's scripts keep
+  nothing in the browser.
+- Ready for the server's limits: says how long to wait, when the day's limit ends, until when access is paused and
+  when the service is down for maintenance. When a bot-check is asked for, shows it in the page's only dialog and
+  sends the same search again, once.
+- A crisis answer lists the helplines configured on the server, with the number as a link that dials it.
+- A static page, linked from the footer, says how to have a page removed from Anveshak.
 - Works from the keyboard and at 360 pixels wide, follows the light or dark setting and announces progress to
   screen readers. The first load is about 70 KB of JavaScript.
 - A history panel lists this browser's past searches and reopens them. From it a person can download everything
   the session holds, or delete it all after a second yes.
 - Each result takes a thumbs up, a thumbs down or "not what I meant".
 - End-to-end tests run the built page in a real browser against a stand-in API, with an accessibility scan of the
-  empty, results, history, not-found and error views.
+  empty, results, history, not-found, error, rate-limited, maintenance, crisis, bot-check and takedown views.
 
 ## Scope gate
 

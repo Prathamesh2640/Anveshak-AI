@@ -284,6 +284,47 @@ button[aria-disabled="true"][aria-pressed="false"] {
   color: var(--muted);
 }
 
+.helplines {
+  padding: 0;
+  list-style: none;
+}
+
+.helplines li {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--panel);
+  border-radius: 0.75rem;
+}
+
+dialog {
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+dialog button {
+  margin-top: 0.75rem;
+}
+
+footer {
+  padding: 0 1rem 1.5rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

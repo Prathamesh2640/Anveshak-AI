@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "./App";
 
 type Sent = { url: string; method: string; headers: Record<string, string>; body: any; signal?: AbortSignal };
@@ -313,5 +313,192 @@ describe("text from the server", () => {
     for (const source of Object.values(sources)) {
       expect(source).not.toMatch(/dangerouslySetInnerHTML|innerHTML|localStorage|sessionStorage|eval\(/);
     }
+  });
+});
+
+const refused = (status: number, code: string, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ error: { code, message: "No.", trace_id: "trace-4" } }), { status, headers });
+
+describe("limits", () => {
+  test.each([
+    [429, "quota_exceeded", { "Retry-After": "600" }, /^You have reached today's limit\. Try again after \d\d:\d\d\./],
+    [429, "rate_limited", { "Retry-After": "20" }, /^Please wait 20 seconds\./],
+    [403, "blocked", { "Retry-After": "3600" }, /^Access is paused until \d\d:\d\d\./],
+  ])("%i %s is explained", async (status, code, headers: Record<string, string>, said) => {
+    serve(refused(status, code, headers));
+    render(<App />);
+    ask();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(said));
+  });
+
+  test("maintenance is a notice, not an error with a reference", async () => {
+    serve(refused(503, "maintenance", { "Retry-After": "300" }));
+    render(<App />);
+    ask();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/paused for maintenance/));
+    expect(screen.getByRole("alert").className).toBe("banner");
+    expect(screen.getByRole("alert").textContent).not.toContain("trace-4");
+  });
+});
+
+describe("the bot-check", () => {
+  const scripts = () => document.querySelectorAll<HTMLScriptElement>('script[src*="challenges.cloudflare.com"]');
+  const CHALLENGE = () => refused(403, "challenge_required");
+
+  /** Plays Cloudflare's part: the script has arrived, and `pass` solves the widget it drew. */
+  async function widget() {
+    await waitFor(() => expect(scripts()).toHaveLength(1));
+    const drawn: { sitekey: string; callback: (token: string) => void }[] = [];
+    vi.stubGlobal("turnstile", {
+      render: (_: Element, options: (typeof drawn)[number]) => String(drawn.push(options)),
+      remove: () => {},
+    });
+    act(() => void scripts()[0].dispatchEvent(new Event("load")));
+    await waitFor(() => expect(drawn.length).toBeGreaterThan(0));
+    return { sitekey: drawn.at(-1)!.sitekey, pass: (token: string) => act(() => drawn.at(-1)!.callback(token)) };
+  }
+
+  beforeEach(() => {
+    // jsdom has the element but not the method
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+  afterEach(() => scripts().forEach((script) => script.remove()));
+
+  test("Cloudflare's script is added only when the server asks for the check", async () => {
+    serve({ events: FOUND });
+    render(<App />);
+    expect(scripts()).toHaveLength(0);
+    ask();
+    await waitFor(() => expect(status().textContent).toBe("2 results. Good match."));
+    expect(scripts()).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the same search is sent again, once, with the token", async () => {
+    const sent = serve(CHALLENGE(), { events: FOUND });
+    render(<App />);
+    ask();
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "One quick check" })).toBeTruthy());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].headers["X-Turnstile-Token"]).toBeUndefined();
+
+    const check = await widget();
+    expect(check.sitekey).toBe("1x00000000000000000000AA");
+    check.pass("token-1");
+    await waitFor(() => expect(status().textContent).toBe("2 results. Good match."));
+    expect(sent).toHaveLength(2);
+    expect(sent[1].headers).toMatchObject({ "X-Anv-Client": "web", "X-Turnstile-Token": "token-1" });
+    expect(sent[1].body).toEqual(sent[0].body);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a second refusal is an error, not another check", async () => {
+    const sent = serve(CHALLENGE());
+    render(<App />);
+    ask();
+    (await widget()).pass("token-1");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("The check did not pass"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent).toHaveLength(2);
+  });
+
+  test("closing the check searches nothing", async () => {
+    const sent = serve(CHALLENGE());
+    render(<App />);
+    ask();
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("The check was not completed");
+    expect(sent).toHaveLength(1);
+    expect(document.activeElement).toBe(box());
+  });
+
+  test("Escape closes it too", async () => {
+    serve(CHALLENGE());
+    render(<App />);
+    ask();
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("says when the check cannot be loaded, and loads it afresh the next time", async () => {
+    serve(CHALLENGE());
+    render(<App />);
+    ask();
+    await waitFor(() => expect(scripts()).toHaveLength(1));
+    act(() => void scripts()[0].dispatchEvent(new Event("error")));
+    expect(screen.getByRole("dialog").textContent).toContain("could not be loaded");
+    expect(scripts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    ask();
+    await waitFor(() => expect(scripts()).toHaveLength(1));
+  });
+});
+
+describe("a crisis", () => {
+  const helpline = {
+    name: "Example Line",
+    phone: "1800-000 0000",
+    url: "https://help.example/",
+    languages: ["Hindi", "English"],
+    hours: "24 hours",
+  };
+  const crisis = (resources: object[]): { events: [string, object][] } => ({
+    events: [ACK, ["refusal", { reason: "crisis", message: "You do not have to face this alone.", resources }]],
+  });
+
+  test("lists each helpline under the message, with its number to tap", async () => {
+    serve(crisis([helpline]));
+    render(<App />);
+    ask();
+    await waitFor(() => expect(status().textContent).toBe("You do not have to face this alone."));
+    const item = within(screen.getByRole("list", { name: "Where to get help" })).getByRole("listitem");
+    expect(item.textContent).toContain("Example Line");
+    expect(item.textContent).toContain("Hindi, English");
+    expect(item.textContent).toContain("24 hours");
+    expect(within(item).getByRole("link", { name: "1800-000 0000" }).getAttribute("href")).toBe("tel:18000000000");
+    expect(within(item).getByRole("link", { name: "https://help.example/" }).getAttribute("href")).toBe(
+      "https://help.example/",
+    );
+  });
+
+  test.each(["javascript:alert(1)", "data:text/html,x"])("an address %s is not a link", async (url) => {
+    serve(crisis([{ ...helpline, phone: null, hours: null, url }]));
+    render(<App />);
+    ask();
+    await waitFor(() => expect(screen.getByText("Example Line")).toBeTruthy());
+    expect(within(screen.getByRole("list", { name: "Where to get help" })).queryByRole("link")).toBeNull();
+  });
+
+  test("with no helpline configured, only the message is shown", async () => {
+    serve(crisis([]));
+    render(<App />);
+    ask();
+    await waitFor(() => expect(status().textContent).toBe("You do not have to face this alone."));
+    expect(screen.queryByRole("list", { name: "Where to get help" })).toBeNull();
+  });
+});
+
+describe("the takedown page", () => {
+  test("is linked from the footer", () => {
+    serve({ events: FOUND });
+    render(<App />);
+    const link = within(screen.getByRole("contentinfo")).getByRole("link", { name: "Remove a page from Anveshak" });
+    expect(link.getAttribute("href")).toBe("/takedown.html");
+  });
+
+  test("is static: no script and no inline style", () => {
+    const pages = import.meta.glob<string>("../public/takedown.html", { query: "?raw", import: "default", eager: true });
+    const html = pages["../public/takedown.html"];
+    expect(html).toContain("mailto:");
+    expect(html).not.toMatch(/<script|<style|\sstyle=|\son\w+=/i);
   });
 });

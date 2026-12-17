@@ -222,3 +222,137 @@ test("Devanagari, and long words on a 360 px screen", async ({ page }) => {
   await expect(button(page, "Delete my data")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+const refusal = (status: number, code: string, headers: Record<string, string>) => ({
+  status,
+  headers,
+  json: { error: { code, message: "No.", trace_id: "trace-2" } },
+});
+
+const answered = (events: [string, object][]) => ({
+  contentType: "text/event-stream",
+  body: events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join(""),
+});
+
+/** The API asks for the bot-check, and Cloudflare's script is played by a button that hands over a token. */
+async function challenged(page: Page) {
+  const tokens: (string | undefined)[] = [];
+  await page.route("https://challenges.cloudflare.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.turnstile = {
+        render(into, options) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "I am a person";
+          button.onclick = () => options.callback("token-1");
+          into.append(button);
+          return "widget";
+        },
+        remove() {},
+      };`,
+    }),
+  );
+  await page.route("**/v1/search", (route) => {
+    const token = route.request().headers()["x-turnstile-token"];
+    tokens.push(token);
+    if (!token) return route.fulfill(refusal(403, "challenge_required", {}));
+    return route.fulfill(
+      answered([
+        ["ack", { run_id: "run-1", thread_id: "thread-1" }],
+        ["state", { state: "FOUND", degraded: false, caution: false }],
+        ["card", card("SQL joins explained")],
+        ["done", { run_id: "run-1", degraded: false }],
+      ]),
+    );
+  });
+  return tokens;
+}
+
+test("the bot-check, with the keyboard alone, loaded only when asked for", async ({ page }) => {
+  const elsewhere: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith("https://challenges.cloudflare.com/")) elsewhere.push(request.url());
+  });
+  const tokens = await challenged(page);
+  await page.goto("/");
+  await expect(box(page)).toBeVisible();
+  expect(elsewhere).toEqual([]);
+
+  await page.keyboard.press("/");
+  await page.keyboard.type("learn sql joins");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("dialog", { name: "One quick check" })).toBeVisible();
+  expect(elsewhere).toHaveLength(1);
+
+  await press(page, button(page, "I am a person"));
+  await expect(status(page)).toHaveText("1 result. Good match.");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(tokens).toEqual([undefined, "token-1"]);
+});
+
+test("the bot-check can be closed with Escape", async ({ page }) => {
+  await challenged(page);
+  await page.goto("/");
+  await box(page).fill("learn sql");
+  await button(page, "Search").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText("The check was not completed");
+  await expect(box(page)).toBeFocused();
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`no serious accessibility violation in limits and safety views, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.route("**/v1/search", (route) => route.fulfill(refusal(429, "rate_limited", { "Retry-After": "20" })));
+    await page.goto("/");
+    await box(page).fill("learn sql");
+    await button(page, "Search").click();
+    await expect(page.getByRole("alert")).toContainText("Please wait 20 seconds.");
+    expect(await serious(page), "rate limited").toEqual([]);
+
+    await page.unrouteAll();
+    await page.route("**/v1/search", (route) => route.fulfill(refusal(503, "maintenance", { "Retry-After": "300" })));
+    await button(page, "Search").click();
+    await expect(page.getByRole("alert")).toContainText("paused for maintenance");
+    expect(await serious(page), "maintenance").toEqual([]);
+
+    // a fictitious helpline: the real ones are configured on the server
+    const helpline = {
+      name: "Example Line",
+      phone: "1800-000 0000",
+      url: "https://help.example/",
+      languages: ["Hindi", "English"],
+      hours: "24 hours",
+    };
+    await page.unrouteAll();
+    await page.route("**/v1/search", (route) =>
+      route.fulfill(
+        answered([
+          ["ack", { run_id: "run-1", thread_id: "thread-1" }],
+          ["refusal", { reason: "crisis", message: "You do not have to face this alone.", resources: [helpline] }],
+        ]),
+      ),
+    );
+    await button(page, "Search").click();
+    await expect(status(page)).toHaveText("You do not have to face this alone.");
+    await tabTo(page, page.getByRole("link", { name: "1800-000 0000" }));
+    expect(await serious(page), "crisis").toEqual([]);
+
+    await page.unrouteAll();
+    await challenged(page);
+    await button(page, "Search").click();
+    await expect(button(page, "I am a person")).toBeVisible();
+    expect(await serious(page), "challenge").toEqual([]);
+  });
+}
+
+test("the takedown page is one click away and runs no script", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Remove a page from Anveshak" }).click();
+  await expect(page.getByRole("heading", { name: "Remove a page from Anveshak" })).toBeVisible();
+  await expect(page.locator("script")).toHaveCount(0);
+  expect(await serious(page), "takedown").toEqual([]);
+});
