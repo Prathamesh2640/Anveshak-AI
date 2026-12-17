@@ -180,11 +180,16 @@ async def no_mirror(state):
     await state.delete("policy")
 
 
-async def test_the_policy_comes_from_postgres_and_is_mirrored_for_ten_seconds(limits, state, no_mirror):
+async def test_the_policy_comes_from_postgres_and_is_mirrored_for_ten_seconds(
+    limits, state, maint, no_mirror
+):
     policy = await limits.policy()
 
     assert policy.plans["anon"].searches_per_min == 4 and policy.plans["keyed"].max_results == 10
-    assert policy.flags["maintenance"] is False and policy.cache_generation == 0
+    assert policy.flags["maintenance"] is False
+    assert policy.cache_generation == await maint.fetchval(
+        "SELECT (value #>> '{}')::int FROM flags WHERE key = 'cache_generation'"
+    )
     assert policy.keyless == TENANCY.keyless
     assert 0 < await state.ttl("policy") <= 10
 
@@ -216,8 +221,9 @@ async def test_a_switch_is_seen_once_the_mirror_is_forgotten(limits, maint, no_m
 
 
 async def test_the_cache_generation_is_a_flag(limits, maint, no_mirror):
-    await maint.execute("INSERT INTO flags (key, value) VALUES ('cache_generation', '7')")
+    before = await maint.fetchval("SELECT value FROM flags WHERE key = 'cache_generation'")
+    await maint.execute("UPDATE flags SET value = '7' WHERE key = 'cache_generation'")
     try:
         assert (await limits.policy()).cache_generation == 7
     finally:
-        await maint.execute("DELETE FROM flags WHERE key = 'cache_generation'")
+        await maint.execute("UPDATE flags SET value = $1 WHERE key = 'cache_generation'", before)

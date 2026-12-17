@@ -583,3 +583,110 @@ async def test_a_sessions_feedback_on_a_run_is_found_by_an_index(maint):
     )
 
     assert found is not None and "(principal_id, run_id)" in found
+
+
+async def test_the_application_cannot_write_tombstones_but_can_read_them():
+    connection = await connect("anv_app")
+    try:
+        await connection.fetch("SELECT canonical_url FROM tombstones")
+        for statement in (
+            "INSERT INTO tombstones (canonical_url) VALUES ('https://x.example/a')",
+            "UPDATE tombstones SET reason = 'x'",
+            "DELETE FROM tombstones",
+        ):
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await connection.execute(statement)
+    finally:
+        await connection.close()
+
+
+async def test_a_page_taken_down_is_not_stored_again_new_or_as_a_refresh(db, maint):
+    from anveshak.core.cards.card import Source, make_cards
+    from anveshak.core.cards.store import store_cards
+
+    base = f"https://takedown.example/{uuid7().hex}"
+    words = " ".join(f"word{n}" for n in range(250))
+
+    async def made(url: str):
+        return await make_cards([Source(url, "web", "web", "Page", "", [], words, None, None, "en")], None)
+
+    (kept,) = await made(f"{base}/kept")
+    (gone,) = await made(f"{base}/gone?utm_source=x")
+    try:
+        await store_cards(db, [kept, gone], None, "test")
+        assert await maint.fetchval("SELECT count(*) FROM cards WHERE id = ANY($1)", [kept.id, gone.id]) == 2
+        await maint.execute("INSERT INTO tombstones (canonical_url) VALUES ($1)", gone.canonical_url)
+
+        stamp = "SELECT fetched_at FROM cards WHERE id = $1"
+        before = await maint.fetchval(stamp, gone.id)
+        await store_cards(db, [gone], None, "test")  # a refresh of a card that is there: refused
+        assert await maint.fetchval(stamp, gone.id) == before
+        await maint.execute("DELETE FROM cards WHERE id = $1", gone.id)
+        (again,) = await made(f"{base.replace('takedown', 'TAKEDOWN')}/gone?fbclid=y")
+        await store_cards(db, [again, kept], None, "test")  # new: no card, no chunks, no error
+
+        assert await maint.fetchval("SELECT count(*) FROM cards WHERE id = $1", gone.id) == 0
+        assert await maint.fetchval("SELECT count(*) FROM chunks WHERE card_id = $1", gone.id) == 0
+        assert await maint.fetchval("SELECT count(*) FROM cards WHERE id = $1", kept.id) == 1
+    finally:
+        await maint.execute("DELETE FROM tombstones WHERE canonical_url = $1", gone.canonical_url)
+        await maint.execute("DELETE FROM cards WHERE canonical_url LIKE $1", f"{base}%")
+
+
+async def test_removing_a_card_takes_its_chunks_and_results_with_it_and_keeps_the_run(maint, two_principals):
+    a, _ = two_principals
+    run = await maint.fetchval("SELECT id FROM runs WHERE principal_id = $1", a)
+    card = await maint.fetchval("SELECT card_id FROM run_results WHERE run_id = $1", run)
+    await maint.execute(
+        "INSERT INTO chunks (id, card_id, ord, text, expires_at) VALUES ($1, $2, 0, 't', now())",
+        f"{card}:0",
+        card,
+    )
+
+    await maint.execute("DELETE FROM cards WHERE id = $1", card)  # as anv_maint
+
+    assert await maint.fetchval("SELECT count(*) FROM chunks WHERE card_id = $1", card) == 0
+    assert await maint.fetchval("SELECT count(*) FROM run_results WHERE card_id = $1", card) == 0
+    assert await maint.fetchval("SELECT count(*) FROM runs WHERE id = $1", run) == 1
+
+
+async def test_the_cache_generation_starts_at_zero_and_a_card_s_results_are_found_by_an_index(maint):
+    assert await maint.fetchval("SELECT value FROM flags WHERE key = 'cache_generation'") is not None
+    found = await maint.fetchval("SELECT indexdef FROM pg_indexes WHERE indexname = 'run_results_card_idx'")
+    assert found is not None and "(card_id)" in found
+
+
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "http://x.example/p%2fq",
+        "https://www.x.example/p%2Fq",
+        "https://x.example:443/p%2Fq",
+        "http://x.example:80/p%2Fq",
+        "https://x.example./p%2Fq",
+        "https://user:pw@x.example/p%2Fq",
+        "https://u@www.x.example.:443/p%2fq",
+    ],
+)
+async def test_every_spelling_of_one_address_has_the_same_takedown_key(maint, variant):
+    key = "SELECT takedown_key($1)"
+
+    assert await maint.fetchval(key, variant) == await maint.fetchval(key, "https://x.example/p%2Fq")
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "https://x.example/p%2Fq/r",
+        "https://x.example/P%2Fq",
+        "https://x.example/p%2Fq?id=1",
+        "https://y.example/p%2Fq",
+        "https://wwwx.example/p%2Fq",
+        "https://sub.x.example/p%2Fq",
+        "https://x.example:8443/p%2Fq",
+    ],
+)
+async def test_another_page_has_another_takedown_key(maint, other):
+    key = "SELECT takedown_key($1)"
+
+    assert await maint.fetchval(key, other) != await maint.fetchval(key, "https://x.example/p%2Fq")
