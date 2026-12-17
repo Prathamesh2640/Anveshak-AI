@@ -37,6 +37,7 @@ export class ApiError extends Error {
     message: string,
     readonly traceId?: string,
     readonly status?: number,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -75,7 +76,13 @@ export async function call(path: string, init: RequestInit = {}): Promise<Respon
     body?.error?.message ?? `The server answered ${response.status}.`,
     body?.error?.trace_id ?? response.headers.get("x-request-id") ?? undefined,
     response.status,
+    body?.error?.code,
   );
+}
+
+/** A plain 403 is how a caller without a session is answered. A ban is a 403 too, and says nothing about that. */
+export function noSession(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && (error.code ?? "forbidden") === "forbidden";
 }
 
 /** Streams one search to `onEvent`. Throws when the stream ends before it has said how it ended. */
@@ -147,7 +154,13 @@ export async function deleteData(): Promise<void> {
   try {
     await call("/v1/sessions/me", { method: "DELETE" });
   } catch (error) {
-    if (!(error instanceof ApiError && error.status === 403)) throw error; // no session: nothing is held
+    if (!noSession(error)) throw error;
+    // a request from a foreign origin is refused the same way: only a history that is refused too means nothing is held
+    const held = await history().then(
+      () => true,
+      (again) => !noSession(again),
+    );
+    if (held) throw error;
   }
 }
 
