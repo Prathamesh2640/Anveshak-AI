@@ -120,11 +120,11 @@ class TokenGate:
         await self.app(scope, receive, send)
 
 
-_SUBJECT = re.compile(r"p:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ip:[0-9a-f]{32}")
+SUBJECT = re.compile(r"p:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ip:[0-9a-f]{32}")
 
 
 def _subject(value: str) -> str:
-    if not _SUBJECT.fullmatch(value):
+    if not SUBJECT.fullmatch(value):
         raise ValueError("a subject is p:<session id> or ip:<32 hex>")
     return value
 
