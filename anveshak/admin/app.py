@@ -1,0 +1,330 @@
+"""The admin listener: kill switches, bans and the abuse log, for one operator, on this machine or the tailnet.
+
+A process of its own (SEC-A10, SEC-A12): it holds the maintenance database role and reads no untrusted text, and
+the api's settings know neither this token nor that password. Every route needs `X-Admin-Token`, and every action
+leaves exactly one `audit_log` row, written in the transaction that does it.
+"""
+
+import hashlib
+import hmac
+import ipaddress
+import json
+import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal, get_args
+from uuid import UUID
+
+import structlog
+from fastapi import APIRouter, FastAPI, Query, Request
+from prometheus_client import Counter
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from redis.exceptions import RedisError
+from sqlalchemy import text
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.ext.asyncio import AsyncConnection
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from anveshak.api.middleware import RequestMiddleware
+from anveshak.core.common.db import Database
+from anveshak.core.common.errors import AppError, error_response, register_error_handlers
+from anveshak.core.common.logging import setup_logging
+from anveshak.core.common.redis import connect
+from anveshak.core.guard.scrub import scrub_cut
+from anveshak.core.tenancy.abuse import BANS
+from anveshak.core.tenancy.limits import POLICY_KEY
+
+ACTIONS = Counter("anv_admin_actions_total", "Admin actions, and refused attempts as `denied`", ["action"])
+log = structlog.get_logger(__name__)
+
+_DAY = 86_400
+_STORES_DOWN = (RedisError, OSError, InterfaceError, OperationalError, PoolTimeoutError)
+_ADDRESSES = [
+    ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "100.64.0.0/10")
+]  # loopback, tailnet
+
+
+def allowed_bind(host: str) -> bool:
+    """Only this machine or the tailnet. A name, a wildcard or a LAN address is a listener the owner did not mean."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(address in network for network in _ADDRESSES)
+
+
+class AdminSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    log_level: str = "INFO"
+    db_host: str = "127.0.0.1"
+    db_port: int = 5432
+    db_name: str = "anveshak"
+    anv_maint_password: SecretStr
+    redis_state_host: str = "127.0.0.1"
+    redis_state_port: int = 6379
+    redis_password: SecretStr = SecretStr("")
+    admin_token: SecretStr
+    admin_bind: str = "127.0.0.1"
+    admin_port: int = 8081
+
+    @field_validator("admin_token")
+    @classmethod
+    def _long_enough(cls, token: SecretStr) -> SecretStr:
+        value = token.get_secret_value()
+        printable = all(33 <= ord(char) <= 126 for char in value)  # a header value: no spaces, no controls
+        if len(value) < 32 or not printable:
+            raise ValueError("ADMIN_TOKEN must be at least 32 printable ASCII characters, without spaces")
+        return token
+
+    @field_validator("admin_bind")
+    @classmethod
+    def _near(cls, host: str) -> str:
+        if not allowed_bind(host):
+            raise ValueError("ADMIN_BIND must be a loopback or tailnet (100.64.0.0/10) address")
+        return host
+
+
+class TokenGate:
+    """Before routing, so a wrong token learns nothing about which paths exist, and before the body is parsed."""
+
+    def __init__(self, app: ASGIApp, token: str) -> None:
+        self.app, self.digest = app, hashlib.sha256(token.encode()).digest()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        if scope["type"] == "http":
+            sent = Headers(scope=scope).getlist("x-admin-token")
+            # both sides hashed, so the comparison takes the same time whatever length was sent
+            sent_digest = (
+                hashlib.sha256(sent[0].encode("utf-8", "replace")).digest() if len(sent) == 1 else b""
+            )
+            if not hmac.compare_digest(sent_digest, self.digest):
+                ACTIONS.labels("denied").inc()
+                log.warning("admin_denied", method=scope["method"])
+                refusal = error_response("forbidden", "Not allowed.", 403, scope["state"]["request_id"])
+                await refusal(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+_SUBJECT = re.compile(r"p:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ip:[0-9a-f]{32}")
+
+
+def _subject(value: str) -> str:
+    if not _SUBJECT.fullmatch(value):
+        raise ValueError("a subject is p:<session id> or ip:<32 hex>")
+    return value
+
+
+Subject = Annotated[str, AfterValidator(_subject)]
+Flag = Literal["read_only", "disable_live_web", "disable_trip", "maintenance", "strict_limits"]
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class FlagIn(_Body):
+    value: bool
+
+
+class FlagsOut(BaseModel):
+    flags: dict[str, bool]
+
+
+class BanIn(_Body):
+    subject: Subject
+    hours: int = Field(ge=1, le=720)
+    reason: str = Field("", max_length=200)
+
+
+class BanOut(BaseModel):
+    subject: str
+    expires_in_s: int  # 0 once lifted
+
+
+class EventOut(BaseModel):
+    id: int
+    at: datetime
+    principal: str | None
+    ip_hash: str | None
+    kind: str
+    points: int
+    action: str | None
+
+
+class EventsOut(BaseModel):
+    events: list[EventOut]
+
+
+router = APIRouter(responses={403: {"description": "No or wrong X-Admin-Token."}})
+_CLASS: dict[str, Any] = {"x-rate-limit-class": "admin"}  # one operator, one token: no bucket to spend
+
+
+@asynccontextmanager
+async def _tx(request: Request) -> AsyncIterator[AsyncConnection]:
+    """One transaction as the maintenance role. A store that does not answer rolls it back and is a 503."""
+    try:
+        async with request.app.state.db.tx() as connection:
+            yield connection
+    except _STORES_DOWN as error:
+        log.warning("admin_store_down", error=type(error).__name__)
+        raise AppError("upstream_unavailable", "A store did not answer.", 503) from error
+
+
+async def _audit(connection: AsyncConnection, event: str, target: str | None, meta: dict[str, Any]) -> None:
+    await connection.execute(
+        text(
+            "INSERT INTO audit_log (actor, event, target, meta)"
+            " VALUES ('admin', :event, :target, CAST(:meta AS jsonb))"
+        ),
+        {"event": event, "target": target, "meta": json.dumps(meta)},
+    )
+
+
+async def _flags(connection: AsyncConnection) -> dict[str, bool]:
+    rows = await connection.execute(
+        text("SELECT key, value FROM flags WHERE key = ANY(:names)"), {"names": list(get_args(Flag))}
+    )
+    return {row.key: row.value is True for row in rows}
+
+
+async def _forget_policy(request: Request, *, quietly: bool = False) -> None:
+    """The api reads the switches through a 10 s mirror; without it the next request reads the table."""
+    try:
+        await request.app.state.redis_state.delete(POLICY_KEY)
+    except _STORES_DOWN as error:
+        if not quietly:
+            raise
+        log.warning("admin_policy_not_forgotten", error=type(error).__name__)
+
+
+@router.get("/admin/flags", openapi_extra=_CLASS)
+async def get_flags(request: Request) -> FlagsOut:
+    async with _tx(request) as connection:
+        flags = await _flags(connection)
+        await _audit(connection, "flags_read", None, {})
+    ACTIONS.labels("flags_read").inc()
+    return FlagsOut(flags=flags)
+
+
+@router.put("/admin/flags/{name}", openapi_extra=_CLASS)
+async def set_flag(name: Flag, body: FlagIn, request: Request) -> FlagsOut:
+    async with _tx(request) as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO flags (key, value) VALUES (:key, to_jsonb(CAST(:value AS boolean)))"
+                " ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()"
+            ),
+            {"key": name, "value": body.value},
+        )
+        await _audit(connection, "flag_set", name, {"value": body.value})
+        flags = await _flags(connection)
+        await _forget_policy(request)  # last step: a Redis that is down undoes the rest
+    # ponytail: a commit that fails after this leaves the mirror dropped and the flag unchanged, which is harmless
+    await _forget_policy(request, quietly=True)  # an api that refilled the mirror from the old row meanwhile
+    ACTIONS.labels("flag_set").inc()
+    return FlagsOut(flags=flags)
+
+
+@router.post("/admin/bans", openapi_extra=_CLASS)
+async def ban(body: BanIn, request: Request) -> BanOut:
+    seconds = body.hours * 3600
+    if body.subject.startswith("ip:"):  # tomorrow the address has another name
+        seconds = min(seconds, _DAY - int(datetime.now(UTC).timestamp()) % _DAY)
+    reason = scrub_cut(body.reason, 200)
+    kind, _, value = body.subject.partition(":")
+    async with _tx(request) as connection:
+        await _audit(
+            connection, "ban", body.subject, {"hours": body.hours, "seconds": seconds, "reason": reason}
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO abuse_events (principal_id, ip_hash, kind, points, action)"
+                " VALUES (:principal, :ip, 'admin', 0, 'ban')"
+            ),
+            {
+                "principal": UUID(value) if kind == "p" else None,
+                "ip": bytes.fromhex(value) if kind == "ip" else None,
+            },
+        )
+        # last step. ponytail: a commit that fails after it leaves a ban with no row; the ban is the safe side
+        await request.app.state.redis_state.set(f"ban:{body.subject}", "1", ex=seconds)
+    BANS.labels("admin").inc()
+    ACTIONS.labels("ban").inc()
+    return BanOut(subject=body.subject, expires_in_s=seconds)
+
+
+@router.delete("/admin/bans/{subject}", openapi_extra=_CLASS)
+async def unban(subject: Subject, request: Request) -> BanOut:
+    async with _tx(request) as connection:
+        await _audit(connection, "unban", subject, {})
+        # the score too, or the next wrong move would put the subject straight back
+        await request.app.state.redis_state.delete(f"ban:{subject}", f"abuse:{subject}")
+    ACTIONS.labels("unban").inc()
+    return BanOut(subject=subject, expires_in_s=0)
+
+
+@router.get("/admin/events", openapi_extra=_CLASS)
+async def get_events(request: Request, hours: Annotated[int, Query(ge=1, le=720)] = 24) -> EventsOut:
+    async with _tx(request) as connection:
+        rows = await connection.execute(
+            text(
+                "SELECT id, created_at, principal_id, ip_hash, kind, points, action FROM abuse_events"
+                " WHERE created_at > now() - make_interval(hours => :hours)"
+                " ORDER BY created_at DESC, id DESC LIMIT 500"
+            ),
+            {"hours": hours},
+        )
+        events = [
+            EventOut(
+                id=row.id,
+                at=row.created_at,
+                principal=str(row.principal_id) if row.principal_id else None,
+                ip_hash=bytes(row.ip_hash).hex() if row.ip_hash else None,
+                kind=row.kind,
+                points=row.points,
+                action=row.action,
+            )
+            for row in rows
+        ]
+        await _audit(connection, "events_read", None, {"hours": hours, "rows": len(events)})
+    ACTIONS.labels("events_read").inc()
+    return EventsOut(events=events)
+
+
+def create_admin(settings: AdminSettings) -> FastAPI:
+    setup_logging(settings.log_level)
+    db = Database(settings, role="anv_maint", password=settings.anv_maint_password)
+    state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        yield
+        await db.close()
+        await state.aclose()
+
+    # no interactive docs and no schema URL: the contract is a file in the repository
+    app = FastAPI(
+        title="Anveshak admin",
+        version="0.1.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        redirect_slashes=False,
+        lifespan=lifespan,
+    )
+    app.state.db, app.state.redis_state = db, state
+    # outermost last: the request id and the body cap come first, then the token, then the routes
+    app.add_middleware(TokenGate, token=settings.admin_token.get_secret_value())
+    app.add_middleware(RequestMiddleware, origin="")
+    register_error_handlers(app)
+    app.include_router(router)
+    return app

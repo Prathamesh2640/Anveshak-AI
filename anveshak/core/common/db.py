@@ -1,21 +1,32 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Protocol
 from uuid import UUID
 
+from pydantic import SecretStr
 from sqlalchemy import URL, text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
-from anveshak.core.common.config import Settings
+
+class DbPlace(Protocol):
+    db_host: str
+    db_port: int
+    db_name: str
 
 
 class Database:
-    """Connections as the least-privileged application role."""
+    """Connections as the least-privileged application role, unless the maintenance process names its own."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self, settings: DbPlace, *, role: str = "anv_app", password: SecretStr | None = None
+    ) -> None:
+        if password is None:
+            password = getattr(settings, "anv_app_password")  # noqa: B009 - only the api's settings have it
+        assert password is not None
         url = URL.create(
             "postgresql+asyncpg",
-            username="anv_app",
-            password=settings.anv_app_password.get_secret_value(),
+            username=role,
+            password=password.get_secret_value(),
             host=settings.db_host,
             port=settings.db_port,
             database=settings.db_name,
