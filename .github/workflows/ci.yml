@@ -84,7 +84,7 @@ jobs:
           bash infra/host/restore.sh anveshak_restore
 
           counts="SELECT format('SELECT %L, count(*) FROM %I', tablename, tablename) FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec"
-          shape="SELECT relname, relowner::regrole, relrowsecurity, relacl FROM pg_class WHERE relnamespace = 'public'::regnamespace ORDER BY relname"
+          shape="SELECT relname, relowner::regrole, relrowsecurity, coalesce(relacl, acldefault(CASE relkind WHEN 'S' THEN 's'::\"char\" ELSE 'r'::\"char\" END, relowner)) FROM pg_class WHERE relnamespace = 'public'::regnamespace ORDER BY relname"
           for database in anveshak anveshak_restore; do
             echo "$counts" | docker exec -i -u postgres "$pg" psql -U postgres -XAt -v ON_ERROR_STOP=1 -d "$database" > "$RUNNER_TEMP/$database.counts"
             sql "$database" -c "$shape" > "$RUNNER_TEMP/$database.shape"
