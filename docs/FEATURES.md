@@ -82,6 +82,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   and abuse, model and provider logs older than 90 days. Each run writes one audit row with the counts.
 - Each action, reads included, writes one audit row in the transaction that does it. A Redis or Postgres that does
   not answer gives a 503 and changes nothing.
+- `uv run anv-admin` is the command-line client for all of this: `flags get|set`, `ban`, `unban`, `events`,
+  `tombstone` and `purge`. It reads `ADMIN_TOKEN` and `ADMIN_URL` (default `http://127.0.0.1:8081`) from the
+  environment or `.env`, sends nothing without a token, follows no redirects and never prints the token.
 
 ## Request safety and logging
 

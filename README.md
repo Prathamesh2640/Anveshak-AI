@@ -61,6 +61,24 @@ uv run arq anveshak.workers.main.WorkerSettings  # work through the queue
 uv run python -m anveshak.workers.status         # what is in the index
 ```
 
+## Admin
+
+The admin listener is a separate process that only accepts a loopback or tailnet address (`ADMIN_BIND`, default
+`127.0.0.1`, port 8081) and needs `ADMIN_TOKEN` of at least 32 bytes in `.env`:
+
+```powershell
+uv run python -m anveshak.admin serve
+uv run anv-admin flags get
+uv run anv-admin flags set <flag> false
+uv run anv-admin ban <p:uuid | ip:hash> --hours 24 --reason "abuse"
+uv run anv-admin unban <subject>
+uv run anv-admin events --hours 24
+uv run anv-admin tombstone <url> --reason "takedown request"
+uv run anv-admin purge
+```
+
+Every action is written to the audit log. `ADMIN_URL` points the client elsewhere.
+
 ## Measuring
 
 The eval sets were checked by a model (`checked_by` on each row); grades are a person's unless marked `by`

@@ -24,6 +24,17 @@ dependencies = [
   "arq>=0.28.0",
 ]
 
+[project.scripts]
+anv-admin = "anveshak.admin.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""  # the package sits beside migrations/, config/ and tests/, not under src/
+module-name = "anveshak"
+
 [dependency-groups]
 dev = [
     "pytest",
