@@ -32,10 +32,12 @@ def test_the_committed_configs_load():
     assert set(router.nodes) == {"summary", "scope", "intent", "card"}
     # only public page text goes to a provider that trains on what it is sent
     assert router.providers["gemini"].trains_on_data is True
-    trained_on = {
+    trained_on = {  # through the default tier, the escalation tier and every fallback
         name
         for name, node in router.nodes.items()
-        for model in router.tiers[node.default].models
+        for tier_name in (node.default, node.escalate_to)
+        if tier_name
+        for model in router.tiers[tier_name].models
         if router.providers[model.provider].trains_on_data
     }
     assert trained_on == {"card"}
