@@ -130,6 +130,58 @@ class GuardConfig(_Strict):
     quarantine: Quarantine
 
 
+class PlanLimits(_Strict):
+    searches_per_min: int = Field(gt=0)
+    searches_per_day: int = Field(gt=0)
+    live_web_per_day: int = Field(ge=0)
+    streams: int = Field(gt=0)
+    max_results: int = Field(gt=0)
+
+
+class PerIp(_Strict):
+    searches_per_day: int = Field(gt=0)
+    requests_per_min: int = Field(gt=0)
+    sessions_per_hour: int = Field(gt=0)
+
+
+class LlmPoolConfig(_Strict):
+    reserve_pct: int = Field(ge=0, lt=100)
+
+
+class AbuseWeights(_Strict):
+    burst_over_limit: int = Field(gt=0)
+    unsafe_prompt: int = Field(gt=0)
+    injection_hit: int = Field(gt=0)
+    botcheck_fail: int = Field(gt=0)
+    identical_flood: int = Field(gt=0)
+
+
+class AbuseThresholds(_Strict):
+    botcheck: int = Field(gt=0)
+    throttle: int = Field(gt=0)
+    ban_1h: int = Field(gt=0)
+    ban_24h: int = Field(gt=0)
+
+
+class IdenticalFlood(_Strict):
+    repeats: int = Field(gt=0)
+    window_s: int = Field(gt=0)
+
+
+class AbuseRules(_Strict):
+    weights: AbuseWeights
+    half_life_min: float = Field(gt=0)
+    thresholds: AbuseThresholds
+    identical_flood: IdenticalFlood
+
+
+class Tenancy(_Strict):
+    keyless: PlanLimits
+    per_ip: PerIp
+    llm_pool: LlmPoolConfig
+    abuse: AbuseRules
+
+
 class RetrievalConfig(_Strict):
     retrieval: Retrieval
     pgvector: Pgvector
@@ -156,3 +208,7 @@ def load_quotas(path: Path) -> Quotas:
 
 def load_guard(path: Path) -> GuardConfig:
     return _load(path, GuardConfig)
+
+
+def load_tenancy(path: Path) -> Tenancy:
+    return _load(path, Tenancy)
