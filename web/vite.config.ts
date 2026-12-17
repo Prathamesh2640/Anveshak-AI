@@ -14,6 +14,6 @@ function headers(): Record<string, string> {
 export default defineConfig({
   server: { port: 5173, strictPort: true, proxy: { "/v1": "http://127.0.0.1:8000" } },
   preview: { headers: headers() },
-  // the tests live in src; e2e belongs to Playwright
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  // the tests live beside the code; e2e belongs to Playwright
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}", "functions/**/*.test.ts"] },
 });
