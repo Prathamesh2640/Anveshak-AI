@@ -130,6 +130,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Each result takes a thumbs up, a thumbs down or "not what I meant".
 - End-to-end tests run the built page in a real browser against a stand-in API, with an accessibility scan of the
   empty, results, history, not-found, error, rate-limited, maintenance, crisis, bot-check and takedown views.
+- The built page comes with a strict content security policy for static hosting: no inline code, and nothing from
+  other sites but Cloudflare's bot-check. The end-to-end tests run under the same headers. Not deployed yet.
 
 ## Scope gate
 
