@@ -8,6 +8,7 @@ CLAUDE.md
 # secrets
 .env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
@@ -21,6 +22,7 @@ htmlcov/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.hypothesis/
 
 # provider responses and grading work files
 /evals/recordings/
