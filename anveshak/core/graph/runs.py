@@ -51,7 +51,8 @@ async def save_run(
         "assumptions": _json(answer["assumed"] or None),
         "state": answer["state"],
         "degraded": answer["degraded"],
-        "manifest": _json(answer["manifest"]),
+        # no column of its own: it is read back only when the run is reopened
+        "manifest": _json(answer["manifest"] | ({"caution": True} if answer["caution"] else {})),
         "stage_ms": _json(answer["stage_ms"]),
     }
     results = [
@@ -83,7 +84,8 @@ _HISTORY = (
 )
 _ONE = (
     "SELECT id AS run_id, thread_id, query_scrubbed AS query, state, degraded, created_at, intent,"
-    " coalesce(assumptions, '{}') AS assumed FROM runs WHERE id = :run"
+    " coalesce(assumptions, '{}') AS assumed, manifest @> '{\"caution\": true}' AS caution"
+    " FROM runs WHERE id = :run"
 )
 _SHOWN = (
     "SELECT r.rank, c.id, c.url, c.title, c.source, c.type, c.duration_min, c.audience_level AS level,"

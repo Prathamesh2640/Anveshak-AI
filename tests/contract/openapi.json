@@ -761,6 +761,10 @@
             "title": "Assumed",
             "type": "object"
           },
+          "caution": {
+            "title": "Caution",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -819,6 +823,7 @@
           "query",
           "state",
           "degraded",
+          "caution",
           "created_at",
           "intent",
           "assumed",

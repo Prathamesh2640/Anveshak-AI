@@ -72,6 +72,7 @@ class RunOut(BaseModel):
     query: str
     state: str | None
     degraded: bool
+    caution: bool
     created_at: datetime
     intent: IntentOut | None
     assumed: dict[str, Any]

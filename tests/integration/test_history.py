@@ -12,6 +12,7 @@ from anveshak.core.common.db import Database
 from anveshak.core.common.ids import uuid7
 from anveshak.core.common.redis import connect
 
+from ..unit.fakes import Gateway
 from . import test_search_runs as searches
 
 api = searches.api  # a running app over stored cards, with the model and the search models faked
@@ -140,6 +141,21 @@ async def test_a_past_run_is_reopened_as_it_was_answered(api, new_session):
         assert (stored["id"], stored["summary"]) == (sent["id"], sent["summary"])
         assert (stored["why_matched"], stored["relevance"]) == (sent["why_matched"], sent["relevance"])
         assert stored["url"].startswith("https://runs.example/")  # the card's own, as stored
+
+
+@pytest.mark.parametrize("safety", ["ok", "caution"])
+async def test_a_reopened_run_says_whether_its_topic_needs_care(api, new_session, safety):
+    api.use(
+        gateway=Gateway(
+            intent={"task_type": "learn", "topic": "sql joins", "language": "en", "safety": safety}
+        )
+    )
+    mine = await new_session()
+    answer = await searches.search(api, mine)
+
+    run = (await get(api, f"/v1/runs/{answer['run_id']}", mine)).json()
+
+    assert answer["caution"] is run["caution"] is (safety == "caution")
 
 
 async def test_another_sessions_run_is_not_found(api, new_session):
