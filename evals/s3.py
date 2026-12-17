@@ -1,6 +1,7 @@
 """Measures stage 3 on our own index, beside B0, on grades pooled from both. Every model answer is recorded.
 
     uv run python -m evals.run s3 [--suite d1,d3] [--live] [--yes] [--summaries N]
+    uv run python -m evals.run s3 --suite smoke [--live] [--yes]   60 of those cases, then the gate; exit 3: not passed
 
 It runs the parts of `discover` on the local index and models; the live web stays off, so no search credit is spent.
 The scope gate's model is not asked (it only logs until D11 is met); its rules are. The D1 sample is
@@ -10,6 +11,7 @@ datasets/d1/sample-s3.txt: 24 en, 8 hi and 8 hinglish ids when drawn with random
 import asyncio
 import json
 import math
+import random
 from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -44,6 +46,7 @@ from anveshak.core.retrieval.embed import Embedder
 from anveshak.core.retrieval.index import LIVE, CardRow, Filters, Index, cap_per_domain
 from anveshak.core.retrieval.search import canonical_url
 from anveshak.core.retrieval.sufficiency import decide
+from evals import gate
 from evals.metrics import ece, platt, pooled
 from evals.run import (
     ROOT,
@@ -73,6 +76,17 @@ _FALSE_ANSWER_COST = 3
 _B0 = "b0 "
 
 Ranked = list[tuple[CardRow, float | None]]
+
+
+def smoke_rows(suite: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The same 20 D1 queries and 20 + 20 answerable and unanswerable D3 questions on every run."""
+    rows = sorted(rows, key=lambda row: str(row["id"]))
+    groups = (
+        [rows] if suite == "d1" else [[r for r in rows if r["answerable"] is kind] for kind in (True, False)]
+    )
+    draw = random.Random(6)
+    picked = {row["id"] for group in groups for row in draw.sample(group, min(20, len(group)))}
+    return [row for row in rows if row["id"] in picked]
 
 
 class SearchIndex(CardIndex, Protocol):
@@ -149,6 +163,11 @@ class S3Run:
     ask: Callable[[str], str] = input
     say: Callable[[str], None] = print
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+    smoke: bool = False
+
+    @property
+    def name(self) -> str:
+        return "smoke" if self.smoke else "s3"
 
     async def run(self, suites: list[str], live: bool, yes: bool = False, summaries: int = 0) -> int:
         """0 when the report is written, 1 when the run has to be continued."""
@@ -181,15 +200,20 @@ class S3Run:
             self.say(f"No report: {found.unread} of {found.intents} intent replies could not be read.")
             return 1
         self._write_report(suites, rows, summaries, found, index)
-        self.say(f"Report written to {self.root / 'reports' / 's3.md'}")
-        return 0
+        reports = self.root / "reports"
+        self.say(f"Report written to {reports / f'{self.name}.md'}")
+        if not self.smoke:
+            return 0
+        passed, said = gate.check("smoke", reports / "smoke.json", reports / "smoke-baseline.json")
+        self.say(said)
+        return 0 if passed else 3
 
     def _rows(self, suite: str) -> list[dict[str, Any]]:
         rows = _read(self.root / "datasets" / SUITES[suite][0])
         if suite == "d1":
             sample = (self.root / "datasets" / "d1" / "sample-s3.txt").read_text(encoding="utf-8").split()
             rows = [row for row in rows if row["id"] in sample]
-        return rows
+        return smoke_rows(suite, rows) if self.smoke else rows
 
     def _model(self, node: str) -> str:
         return self.router.tiers[self.router.nodes[node].default].models[0].id
@@ -390,7 +414,7 @@ class S3Run:
                         pool.setdefault(
                             (row["id"], url), {"query_id": row["id"], "url": url, "title": card.title}
                         )
-            _write(self.root / "work" / "s3-d1.jsonl", _lines(list(pool.values())))
+            _write(self.root / "work" / f"{self.name}-d1.jsonl", _lines(list(pool.values())))
         if "d3" in suites:
             report["d3"] = self._honesty(found)
             report["summaries"] = None
@@ -411,9 +435,9 @@ class S3Run:
                     lines.append(_line(row["id"], "final", number, link, p) | {"state": state})
 
         reports = self.root / "reports"
-        _write(reports / "s3-run.jsonl", _lines(lines))
-        _write(reports / "s3.json", json.dumps(report, indent=2, sort_keys=True) + "\n")
-        _write(reports / "s3.md", _markdown(report))
+        _write(reports / f"{self.name}-run.jsonl", _lines(lines))
+        _write(reports / f"{self.name}.json", json.dumps(report, indent=2, sort_keys=True) + "\n")
+        _write(reports / f"{self.name}.md", _markdown(report))
 
     def _baseline(self, dataset: str) -> dict[str, Any] | None:
         """B0's report, only when it was measured on the set as it is now."""
@@ -662,7 +686,7 @@ def _markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-async def _main(suites: list[str], live: bool, yes: bool, summaries: int) -> int:
+async def _main(suites: list[str], live: bool, yes: bool, summaries: int, smoke: bool) -> int:
     settings = Settings()  # type: ignore[call-arg]  # read from the environment
     database = Database(settings)  # the index is read even in a replay
     config = load_retrieval(ROOT / "config" / "retrieval.yaml")
@@ -683,6 +707,7 @@ async def _main(suites: list[str], live: bool, yes: bool, summaries: int) -> int
         embedder=embedder,
         reranker=reranker,
         snapshot=measured,
+        smoke=smoke,
     )
     try:
         return await runner.run(suites, live, yes, summaries)
@@ -693,5 +718,5 @@ async def _main(suites: list[str], live: bool, yes: bool, summaries: int) -> int
         await database.close()
 
 
-def main(suites: list[str], live: bool, yes: bool, summaries: int) -> int:
-    return asyncio.run(_main(suites, live, yes, summaries))
+def main(suites: list[str], live: bool, yes: bool, summaries: int, smoke: bool = False) -> int:
+    return asyncio.run(_main(suites, live, yes, summaries, smoke))

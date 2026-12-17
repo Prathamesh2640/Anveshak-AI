@@ -2,6 +2,7 @@
 
 uv run python -m evals.run b0 [--suite d1,d3] [--live] [--yes]
 uv run python -m evals.run s3 [--suite d1,d3] [--live] [--yes] [--summaries N]   (see evals/s3.py)
+    uv run python -m evals.run s3 --suite smoke [--live] [--yes]   (60 fixed cases, then the gate)
 """
 
 import argparse
@@ -535,12 +536,14 @@ def main() -> None:
     parser.add_argument("--yes", action="store_true", help="do not ask before spending")
     parser.add_argument("--summaries", type=int, default=0, help="s3: also summarise this many FOUND answers")
     arguments = parser.parse_args()
-    if not set(arguments.suite.split(",")) <= set(SUITES):
-        parser.error(f"--suite takes {', '.join(SUITES)}")
+    smoke = arguments.suite == "smoke"
+    suites = list(SUITES) if smoke else arguments.suite.split(",")
+    if not set(suites) <= set(SUITES) or (smoke and arguments.pipeline != "s3"):
+        parser.error(f"--suite takes {', '.join(SUITES)}, or smoke alone with s3")
     if arguments.pipeline == "s3":
         from evals import s3  # it builds on this module
 
-        sys.exit(s3.main(arguments.suite.split(","), arguments.live, arguments.yes, arguments.summaries))
+        sys.exit(s3.main(suites, arguments.live, arguments.yes, arguments.summaries, smoke))
     sys.exit(asyncio.run(_main(arguments)))
 
 
