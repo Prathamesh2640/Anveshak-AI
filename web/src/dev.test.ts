@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** The brand images live outside web/: the development server must still hand them over. */
+/** The page asks for its logo and favicon by path: the development server must hand both over from web/public. */
 import { createServer } from "vite";
 import { expect, test } from "vitest";
 

@@ -123,6 +123,10 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   sends the same search again, once.
 - A crisis answer lists the helplines configured on the server, with the number as a link that dials it.
 - A static page, linked from the footer, says how to have a page removed from Anveshak.
+- A static privacy page, linked from the footer with the source code: what is taken out of a search, what is stored
+  and for how long, how to export or delete it, and which providers see what. The site also carries a
+  `security.txt` for private vulnerability reports and a `robots.txt` that keeps crawlers off the API. A production
+  build fails without its public bot-check site key, and only a development server falls back to the test key.
 - Works from the keyboard and at 360 pixels wide, follows the light or dark setting and announces progress to
   screen readers. The first load is about 70 KB of JavaScript.
 - A history panel lists this browser's past searches and reopens them. From it a person can download everything

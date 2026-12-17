@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-// without a key of our own: Cloudflare's published test key, which only development servers accept
-const SITE_KEY: string = import.meta.env.VITE_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
+/** Ours. Only a development server without one falls back to Cloudflare's published test key, which anyone passes. */
+const siteKey = (): string =>
+  import.meta.env.VITE_TURNSTILE_SITE_KEY || (import.meta.env.DEV ? "1x00000000000000000000AA" : "");
 
 type Turnstile = {
   render: (into: Element, options: { sitekey: string; callback: (token: string) => void }) => string;
@@ -33,7 +34,7 @@ export default function Challenge({ onToken, onCancel }: { onToken: (token: stri
     const draw = () => {
       if (!window.turnstile) return setFailed(true);
       widget = window.turnstile.render(slot.current!, {
-        sitekey: SITE_KEY,
+        sitekey: siteKey(),
         callback: (token) => {
           dialog.current?.close();
           answer.current(token);
