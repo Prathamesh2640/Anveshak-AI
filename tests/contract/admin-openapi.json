@@ -170,6 +170,45 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "TombstoneIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Reason",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "TombstoneIn",
+        "type": "object"
+      },
+      "TombstoneOut": {
+        "properties": {
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "tombstoned": {
+            "title": "Tombstoned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tombstoned",
+          "removed"
+        ],
+        "title": "TombstoneOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -428,6 +467,48 @@
           }
         },
         "summary": "Set Flag",
+        "x-rate-limit-class": "admin"
+      }
+    },
+    "/admin/tombstones": {
+      "post": {
+        "operationId": "take_down_admin_tombstones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TombstoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TombstoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "No or wrong X-Admin-Token."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Down",
         "x-rate-limit-class": "admin"
       }
     }

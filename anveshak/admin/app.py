@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, get_args
+from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 import structlog
@@ -23,7 +24,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, fi
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from redis.exceptions import RedisError
 from sqlalchemy import text
-from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.datastructures import Headers
@@ -35,6 +36,7 @@ from anveshak.core.common.errors import AppError, error_response, register_error
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
 from anveshak.core.guard.scrub import scrub_cut
+from anveshak.core.retrieval.search import canonical_url
 from anveshak.core.tenancy.abuse import BANS
 from anveshak.core.tenancy.limits import POLICY_KEY
 
@@ -42,6 +44,7 @@ ACTIONS = Counter("anv_admin_actions_total", "Admin actions, and refused attempt
 log = structlog.get_logger(__name__)
 
 _DAY = 86_400
+_BUSY = {"55P03", "57014", "40P01"}  # lock not available, statement cancelled, deadlock
 _STORES_DOWN = (RedisError, OSError, InterfaceError, OperationalError, PoolTimeoutError)
 _ADDRESSES = [
     ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "100.64.0.0/10")
@@ -127,6 +130,13 @@ Subject = Annotated[str, AfterValidator(_subject)]
 Flag = Literal["read_only", "disable_live_web", "disable_trip", "maintenance", "strict_limits"]
 
 
+def _web_address(value: str) -> str:
+    parts = urlsplit(value)  # a ValueError for a malformed host is a 422 like the rest
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+        raise ValueError("a web address starting with http:// or https://")
+    return value
+
+
 class _Body(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
@@ -148,6 +158,16 @@ class BanIn(_Body):
 class BanOut(BaseModel):
     subject: str
     expires_in_s: int  # 0 once lifted
+
+
+class TombstoneIn(_Body):
+    url: Annotated[str, Field(max_length=2000), AfterValidator(_web_address)]
+    reason: str = Field("", max_length=200)
+
+
+class TombstoneOut(BaseModel):
+    tombstoned: bool
+    removed: bool  # a card of that address existed
 
 
 class EventOut(BaseModel):
@@ -177,6 +197,14 @@ async def _tx(request: Request) -> AsyncIterator[AsyncConnection]:
     except _STORES_DOWN as error:
         log.warning("admin_store_down", error=type(error).__name__)
         raise AppError("upstream_unavailable", "A store did not answer.", 503) from error
+    except (
+        DBAPIError
+    ) as error:  # a lock it could not get in time, a cancelled or deadlocked statement: try again
+        state = getattr(error.orig, "sqlstate", None)
+        if state not in _BUSY:
+            raise
+        log.warning("admin_store_busy", sqlstate=state)
+        raise AppError("upstream_unavailable", "The database was busy.", 503) from error
 
 
 async def _audit(connection: AsyncConnection, event: str, target: str | None, meta: dict[str, Any]) -> None:
@@ -298,6 +326,49 @@ async def get_events(request: Request, hours: Annotated[int, Query(ge=1, le=720)
         await _audit(connection, "events_read", None, {"hours": hours, "rows": len(events)})
     ACTIONS.labels("events_read").inc()
     return EventsOut(events=events)
+
+
+@router.post("/admin/tombstones", openapi_extra=_CLASS)
+async def take_down(body: TombstoneIn, request: Request) -> TombstoneOut:
+    parts = urlsplit(body.url)  # a login in the address is neither stored nor audited
+    address = canonical_url(urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2])))
+    reason = scrub_cut(body.reason, 200)
+    async with _tx(request) as connection:
+        # no ingest insert can slip between the tombstone and the delete: it waits, and the trigger then refuses it
+        await connection.execute(text("SET LOCAL lock_timeout = '3s'"))
+        await connection.execute(text("LOCK TABLE cards IN SHARE ROW EXCLUSIVE MODE"))
+        # the database's takedown key makes one tombstone cover every spelling (http, www., :443, trailing dot)
+        await connection.execute(
+            text(
+                "INSERT INTO tombstones (canonical_url, reason) VALUES (:address, :reason) ON CONFLICT DO NOTHING"
+            ),
+            {"address": address, "reason": reason},
+        )
+        # chunks and a run's places for the card follow by cascade; the run itself stays
+        variants = sorted(
+            (
+                await connection.execute(
+                    text(
+                        "DELETE FROM cards WHERE takedown_key(canonical_url) = takedown_key(:address)"
+                        " RETURNING canonical_url"
+                    ),
+                    {"address": address},
+                )
+            ).scalars()
+        )
+        removed = bool(variants)
+        # every cached answer is keyed by this number: the ones that showed the page can no longer be found
+        await connection.execute(
+            text(
+                "UPDATE flags SET value = to_jsonb(value::text::int + 1), updated_at = now() WHERE key = 'cache_generation'"
+            )
+        )
+        meta = {"reason": reason, "removed": removed, "count": len(variants), "variants": variants[:20]}
+        await _audit(connection, "tombstone", address, meta)
+        await _forget_policy(request)  # the api reads the new generation at once
+    await _forget_policy(request, quietly=True)
+    ACTIONS.labels("tombstone").inc()
+    return TombstoneOut(tombstoned=True, removed=removed)
 
 
 def create_admin(settings: AdminSettings) -> FastAPI:

@@ -74,6 +74,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Switch the five kill switches (`GET` and `PUT /admin/flags`), ban or unban a session or an address for 1 to 720
   hours (an address ban ends at midnight UTC, when its hash changes), and read the last 1 to 720 hours of abuse
   events (500 at most). The api sees a change on its next request.
+- Take a page down (`POST /admin/tombstones`, an `http` or `https` address): its canonical address is recorded, its
+  card, chunks and places in saved results are deleted, and the result-cache generation goes up by one so no cached
+  answer that showed it can be found. Every spelling of the page (http or https, with or without `www.`, a default port, a trailing dot, a login in the address, lower-case percent escapes) is removed and cannot be stored or fetched again, whatever its source. The request waits at most 3 seconds for the table lock, else 503.
 - Each action, reads included, writes one audit row in the transaction that does it. A Redis or Postgres that does
   not answer gives a 503 and changes nothing.
 
