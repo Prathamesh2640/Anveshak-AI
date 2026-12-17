@@ -1,8 +1,8 @@
 [Unit]
 Description=Deploy the Anveshak image that the prod tag points at
-After=network-online.target docker.service
+After=network-online.target docker.service anveshak-firewall.service
 Wants=network-online.target
-Requires=docker.service
+Requires=docker.service anveshak-firewall.service
 
 [Service]
 Type=oneshot

@@ -246,3 +246,7 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   the disk and thirty days at an rclone remote, and a failure sends a Telegram message. Only the public key is on the
   host. The restore script fills a new database first and replaces its target only when that worked; it refuses the
   live database without `--replace-live`. CI backs up and restores a migrated database and compares the two.
+- A setup script for the host: it installs `age`, `rclone` and Tailscale, creates the directories, installs the systemd
+  units and adds firewall rules that keep the containers off private networks; of the units it enables only the one
+  that puts those rules back after a reboot. `--dry-run` prints every step and changes nothing; only that has been run. On the laptop, `dev.ps1 down` leaves WSL running while
+  production containers do, and `dev.ps1 keepalive` registers a task that keeps WSL open after sign-in (not tried yet).

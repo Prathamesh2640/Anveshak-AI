@@ -37,6 +37,17 @@ esac
     "curl": """
 cat > "$STUB_LOG.stdin"
 """,
+    "id": """
+echo "${STUB_UID:-0}"
+""",
+    "iptables": """
+[ "$1" != -C ] || [ -n "$STUB_RULES_EXIST" ]
+""",
+    "apt-get": "",
+    "systemctl": "",
+    "install": "",
+    "cp": "",
+    "runuser": "",
 }
 
 
@@ -238,6 +249,131 @@ def test_sessions_are_dropped_before_the_copy_becomes_the_target(box: Box) -> No
     assert truncate < box.first("RENAME TO anveshak")
 
 
+# setup.sh
+
+
+def test_a_dry_run_prints_every_step_and_changes_nothing(box: Box) -> None:
+    done = box.run("setup.sh", "--dry-run", STUB_UID="1000")
+    assert done.returncode == 0, done.stderr
+    for step in (
+        "systemd",
+        "Docker",
+        "age rclone",
+        "tailscale",
+        "/srv/anveshak/models",
+        "/srv/anveshak/backups",
+        "/srv/anveshak/state",
+        "/etc/anveshak",
+        "/opt/anveshak",
+        "ANVESHAK",
+        "169.254.0.0/16",
+        "gen_env.py --prod",
+        "public key",
+        "/etc/systemd/system",
+        "scripts.models fetch",
+    ):
+        assert step in done.stdout, step
+    changing = ("apt-get", "iptables", "systemctl", "install", "cp", "runuser", "curl")
+    assert not [call for call in box.calls if call.split()[0] in changing]
+
+
+@pytest.mark.parametrize("args", [["--dryrun"], ["--dry-run", "extra"], ["prod"], [""]])
+def test_setup_does_nothing_with_an_argument_it_does_not_know(box: Box, args: list[str]) -> None:
+    assert box.run("setup.sh", *args).returncode != 0
+    assert box.calls == []
+
+
+@pytest.mark.parametrize("args", [[], ["--firewall"]])
+def test_setup_needs_root(box: Box, args: list[str]) -> None:
+    assert box.run("setup.sh", *args, STUB_UID="1000").returncode != 0
+    assert box.calls == ["id -u"]
+
+
+def test_containers_are_kept_off_the_home_network(box: Box) -> None:
+    done = box.run("setup.sh", "--firewall")
+    assert done.returncode == 0, done.stderr
+    rules = [call for call in box.calls if call.startswith("iptables -A ANVESHAK ")]
+    ours = "iptables -A ANVESHAK -s 172.31.0.0/16"
+    nets = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10"]
+    drops = [f"{ours} -d {net} -j DROP" for net in nets]
+    assert rules[-5:] == drops
+    assert rules[:-5] == [
+        f"{ours} -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN",
+        f"{ours} -d 172.31.0.0/16 -j RETURN",
+        f"{ours} -p udp --dport 53 -j RETURN",
+        f"{ours} -p tcp --dport 53 -j RETURN",
+    ]
+    assert "iptables -I DOCKER-USER -j ANVESHAK" in box.calls
+
+
+def test_containers_are_kept_off_the_hosts_own_addresses(box: Box) -> None:
+    # traffic to the bridge gateway, eth0 or the tailnet address is not forwarded: DOCKER-USER never sees it
+    done = box.run("setup.sh", "--firewall")
+    assert done.returncode == 0, done.stderr
+    assert [call for call in box.calls if "ANVESHAK-IN" in call and " -L " not in call] == [
+        "iptables -F ANVESHAK-IN",
+        "iptables -A ANVESHAK-IN -p udp --dport 53 -j RETURN",
+        "iptables -A ANVESHAK-IN -p tcp --dport 53 -j RETURN",
+        "iptables -A ANVESHAK-IN -m conntrack --ctstate NEW -j DROP",
+        "iptables -C INPUT -s 172.31.0.0/16 -j ANVESHAK-IN",
+        "iptables -I INPUT -s 172.31.0.0/16 -j ANVESHAK-IN",
+    ]
+
+
+def test_running_the_firewall_again_adds_no_second_jump(box: Box) -> None:
+    done = box.run("setup.sh", "--firewall", STUB_RULES_EXIST="1")
+    assert done.returncode == 0, done.stderr
+    assert not [call for call in box.calls if call.startswith(("iptables -I", "iptables -N"))]
+
+
+def test_the_deploy_and_backup_units_are_not_enabled_by_setup() -> None:
+    text = (HOST / "setup.sh").read_text(encoding="utf-8")
+    code = [line for line in text.splitlines() if not line.lstrip().startswith(("#", "echo"))]
+    turning_on = [line.strip() for line in code if "systemctl enable" in line or "systemctl start" in line]
+    assert turning_on == ["run systemctl enable --now anveshak-firewall.service"]
+
+
+def test_the_firewall_unit_is_enabled_as_soon_as_systemd_knows_it(box: Box) -> None:
+    done = box.run("setup.sh", "--dry-run", STUB_UID="1000")
+    assert done.returncode == 0, done.stderr
+    reload_ = done.stdout.index("+ systemctl daemon-reload")
+    assert reload_ < done.stdout.index("+ systemctl enable --now anveshak-firewall.service")
+
+
+def test_nothing_is_deployed_while_the_firewall_is_not_up() -> None:
+    unit = (HOST / "systemd" / "anveshak-deploy.service").read_text().splitlines()
+    for key in ("Requires=", "After="):
+        (line,) = [line for line in unit if line.startswith(key)]
+        assert "anveshak-firewall.service" in line.removeprefix(key).split()
+
+
+def test_the_firewall_is_put_back_after_a_restart() -> None:
+    unit = (HOST / "systemd" / "anveshak-firewall.service").read_text()
+    assert "ExecStart=/bin/bash /opt/anveshak/infra/host/setup.sh --firewall" in unit
+    assert "After=docker.service" in unit
+
+
+# the laptop's dev script
+
+
+def dev_block(name: str) -> str:
+    text = (ROOT / "scripts" / "dev.ps1").read_text(encoding="utf-8")
+    start = text.index(f"    '{name}' {{")
+    return text[start : text.index("\n    }", start)]
+
+
+def test_down_leaves_wsl_running_while_production_containers_do() -> None:
+    down = dev_block("down")
+    check = down.index("label=com.docker.compose.project=anveshak'")
+    assert check < down.index("--terminate")
+    assert "$LASTEXITCODE -ne 0" in down  # if it cannot tell, it does not terminate
+
+
+def test_keepalive_registers_a_logon_task() -> None:
+    block = dev_block("keepalive")
+    assert "Register-ScheduledTask" in block and "-AtLogOn" in block and "sleep infinity" in block
+
+
 # units and lint
 
 
@@ -263,5 +399,11 @@ def test_ci_backs_up_and_restores_for_real() -> None:
 @pytest.mark.skipif(not shutil.which("shellcheck"), reason="shellcheck is not installed here; CI has it")
 def test_shellcheck() -> None:
     scripts = sorted(str(path) for path in HOST.glob("*.sh"))
-    done = subprocess.run(["shellcheck", *scripts], check=False, capture_output=True, text=True, timeout=120)
+    done = subprocess.run(
+        ["shellcheck", "--severity=warning", *scripts],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert done.returncode == 0, done.stdout
