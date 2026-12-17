@@ -1,0 +1,11 @@
+# What blocks a merge or a release (SPEC.md section 9.4), checked by evals/gate.py.
+# A measure that is missing on either side is "not measured", which is never a pass.
+d5: # eval-lite: offline, on every pull request
+  same: [dataset_sha256]
+  no_new: [final.succeeded_ids]
+smoke: # eval-smoke: 60 live cases of D1 and D3
+  same: [datasets]
+  max_drop: # blocks at this fall or more
+    d1.variants.final.ndcg_at_10: 0.02
+  max_rise: # blocks at this rise or more
+    d3.false_answer_rate: 0.02

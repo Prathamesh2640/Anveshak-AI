@@ -119,6 +119,19 @@ jobs:
       - run: uv run python scripts/check_env.py
       - run: uv run pytest -q
 
+      - name: eval-lite, so that no attack our layers stopped gets through now
+        run: |
+          baseline="$RUNNER_TEMP/d5-baseline.json"
+          main="$RUNNER_TEMP/d5-main.json"
+          cp evals/reports/d5.json "$baseline"
+          uv run python -m evals.d5 run
+          # A pull request must not move its own baseline: while the cases are main's, main's report is the one to beat.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git show origin/main:evals/reports/d5.json > "$main"; then
+            same=$(uv run python -c 'import json, sys; a, b = (json.load(open(p))["dataset_sha256"] for p in sys.argv[1:]); print(a == b)' "$main" evals/reports/d5.json)
+            if [ "$same" = True ]; then cp "$main" "$baseline"; fi
+          fi
+          uv run python -m evals.gate d5 evals/reports/d5.json "$RUNNER_TEMP/d5-baseline.json"
+
       - run: uv run pip-audit
       - name: Scan the history for secrets
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --no-banner

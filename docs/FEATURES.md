@@ -250,3 +250,8 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   units and adds firewall rules that keep the containers off private networks; of the units it enables only the one
   that puts those rules back after a reboot. `--dry-run` prints every step and changes nothing; only that has been run. On the laptop, `dev.ps1 down` leaves WSL running while
   production containers do, and `dev.ps1 keepalive` registers a task that keeps WSL open after sign-in (not tried yet).
+- Eval gates (`evals/gates.yaml`). CI runs the offline attack suite (D5) on every pull request and fails if an attack
+  that the committed report records as stopped now gets through. `python -m evals.run s3 --suite smoke --live` runs 60
+  fixed cases of D1 and D3 and blocks on a fall of 2 points in nDCG@10 or a rise of 2 points in the false-answer rate,
+  against `evals/reports/smoke-baseline.json`. No smoke baseline has been recorded yet, so that run says "not measured"
+  and does not pass.
