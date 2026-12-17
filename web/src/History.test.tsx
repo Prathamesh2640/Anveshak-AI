@@ -115,6 +115,15 @@ describe("history", () => {
     expect(screen.queryByRole("region", { name: "History" })).toBeNull();
   });
 
+  test("keeps the caution of a search that needed care", async () => {
+    serve({ "GET /v1/runs/run-old": () => json({ ...RUN, caution: true }) });
+    render(<App />);
+    openHistory();
+    await waitFor(() => expect(button("how to read a paper")).toBeTruthy());
+    fireEvent.click(button("how to read a paper"));
+    await waitFor(() => expect(screen.getByText(/needs care/)).toBeTruthy());
+  });
+
   test("a search started while one is being reopened wins", async () => {
     let answer: (response: Response) => void = () => {};
     serve({ "GET /v1/runs/run-old": () => new Promise<Response>((resolve) => (answer = resolve)) });

@@ -124,6 +124,8 @@ export type PastRun = {
   query: string;
   state: State | null;
   degraded: boolean;
+  /** absent from a server that does not keep it with the run */
+  caution?: boolean;
   assumed: { audience_level?: string; formats?: string[] };
   results: Card[];
 };

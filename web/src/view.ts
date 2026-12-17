@@ -34,6 +34,7 @@ export const reopened = (run: PastRun): View => ({
   assumed: run.assumed,
   state: run.state ?? undefined,
   degraded: run.degraded,
+  caution: run.caution ?? false,
   cards: run.results,
   saved: true,
 });
