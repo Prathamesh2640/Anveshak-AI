@@ -1,0 +1,65 @@
+# The only door into the api. Tailscale Funnel terminates TLS and reaches this on 127.0.0.1:8080.
+
+# Request headers carry the origin secret, query strings can carry anything, addresses are personal data.
+(quiet) {
+	format filter {
+		wrap json
+		fields {
+			request>uri regexp "\?.*" ""
+			request>headers delete
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			resp_headers delete
+		}
+	}
+}
+
+{
+	admin off
+	auto_https off
+	persist_config off
+	# The default logger: proxy and handler errors are written here, with the request in them.
+	log {
+		import quiet
+	}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			write 0s # answers are streamed; the api closes a stream after 120 s
+			idle 2m
+		}
+	}
+}
+
+:8080 {
+	# Never read: this line is here to fail. With the variable unset or empty it has no value and Caddy refuses
+	# to load, instead of comparing requests with an empty secret.
+	vars origin_secret {$ORIGIN_AUTH_SECRET}
+
+	log {
+		import quiet
+	}
+
+	# ponytail: not a constant-time comparison. The api checks the same header again with compare_digest.
+	@noauth not header X-Origin-Auth {env.ORIGIN_AUTH_SECRET}
+	@api path /v1/* /healthz /readyz /openapi.json /docs
+
+	route {
+		header -Server
+		respond @noauth 403
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy @api api:8000 {
+			# Requests wait while the api container is replaced by a deploy.
+			lb_try_duration 30s
+			flush_interval -1
+			transport http {
+				response_header_timeout 120s
+			}
+		}
+		respond 404
+	}
+}
