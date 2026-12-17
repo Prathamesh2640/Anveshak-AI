@@ -226,7 +226,13 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
     with clock.stage("scope"):
         secret = deps.settings.ip_hash_secret.get_secret_value().encode()
         gate = await scope_module.check_scope(
-            ask.text, deps.gateway, deps.cache, secret=secret, previous=ask.previous
+            ask.text,
+            deps.gateway,
+            deps.cache,
+            secret=secret,
+            previous=ask.previous,
+            run_id=ask.run_id,
+            principal_id=ask.principal,
         )
     VERDICTS.labels(gate.verdict, gate.source).inc()
     refused = gate.message is not None and (gate.source == "rule" or deps.settings.scope_gate_enforce)
@@ -236,7 +242,7 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
 
     with clock.stage("intent"):
         intent, unread = await extract_intent(
-            ask.text, deps.gateway, ask.overrides, principal_id=ask.principal
+            ask.text, deps.gateway, ask.overrides, run_id=ask.run_id, principal_id=ask.principal
         )
     # a model that could not be read judged nothing: then the harm rules stand in, and only ever add care
     if unread and (
@@ -312,7 +318,7 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         with clock.stage("summary"):
             chunks = await deps.index.chunks([card.id for card, _ in shown])
             summaries = await summarise(
-                ask.text, [card for card, _ in shown], chunks, deps.gateway, None, ask.principal
+                ask.text, [card for card, _ in shown], chunks, deps.gateway, ask.run_id, ask.principal
             )
         degraded = degraded or summaries is None
         for found_summary in summaries or []:

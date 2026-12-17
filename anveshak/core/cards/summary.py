@@ -3,6 +3,7 @@ shown only when its quote is really in the piece of that card it cites."""
 
 import json
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
@@ -37,6 +38,7 @@ class Writer(Protocol):
         *,
         run_id: UUID | None = None,
         principal_id: UUID | None = None,
+        judge: Callable[[str], float] | None = None,
     ) -> LLMResult: ...
 
 
@@ -61,6 +63,21 @@ def _proposed(item: object) -> Bullet:
     fields = [item.get(name) if isinstance(item, dict) else None for name in ("text", "chunk", "quote")]
     text, chunk, quote = (f if isinstance(f, str) and _short(f) else "" for f in fields)
     return Bullet(text, chunk, quote)
+
+
+def summary_judge(text: str, evidence: dict[str, str]) -> float:
+    """The share of offered bullets whose quote is really in the piece they cite; 0.0 for anything else.
+    Reads what a model wrote, so it must never raise."""
+    try:
+        offered = [
+            _proposed(item)
+            for source in json.loads(text)["sources"][:_CARDS]
+            if isinstance(source, dict) and isinstance(source.get("bullets"), list)
+            for item in source["bullets"][: _MAX_BULLETS * 2]
+        ]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return 0.0
+    return len(verified(offered, evidence)) / len(offered) if offered else 0.0
 
 
 async def summarise(
@@ -93,8 +110,14 @@ async def summarise(
 
     user = "\n".join([f"Question: {' '.join(fenced(query).split())}", *blocks])
     try:
+        proofs = {label: text for _, pieces in shown.values() for label, (_, text) in pieces.items()}
         reply = await gateway.complete(
-            "summary", PROMPT.read_text(encoding="utf-8"), user, run_id=run_id, principal_id=principal_id
+            "summary",
+            PROMPT.read_text(encoding="utf-8"),
+            user,
+            run_id=run_id,
+            principal_id=principal_id,
+            judge=lambda reply_text: summary_judge(reply_text, proofs),
         )
         sources = json.loads(reply.text)["sources"]
         if not isinstance(sources, list):
