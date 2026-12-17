@@ -25,6 +25,10 @@ class LLMCall:
     latency_ms: int = 0
     run_id: UUID | None = None
     principal_id: UUID | None = None
+    route: str = "default"  # default, fallback or escalated
+    shadow_cost_usd: float | None = (
+        None  # what the provider's paid plan would have charged; None: no price known
+    )
 
 
 @dataclass(frozen=True)
@@ -57,8 +61,8 @@ class MemoryLedger:
 
 _LLM = text(
     "INSERT INTO llm_calls (node, provider, model, tier, status, tokens_in, tokens_out, latency_ms,"
-    " run_id, principal_id, cache) VALUES (:node, :provider, :model, :tier, :status, :tokens_in,"
-    " :tokens_out, :latency_ms, :run_id, :principal_id, 'none')"
+    " run_id, principal_id, shadow_cost_usd, cache) VALUES (:node, :provider, :model, :tier, :status,"
+    " :tokens_in, :tokens_out, :latency_ms, :run_id, :principal_id, :shadow_cost_usd, 'none')"
 )
 _PROVIDER = text(
     "INSERT INTO provider_calls (provider, endpoint, status, latency_ms, units)"
@@ -71,7 +75,14 @@ class DbLedger:
         self.database = database
 
     async def llm_call(self, call: LLMCall) -> None:
-        await self._write(_LLM, asdict(call))
+        values = asdict(call)
+        # ponytail: the run's row does not exist yet when its calls are made, and `route` has no column until
+        # migration 0011 (which also lets run_id be written): both are left out until then.
+        del values["route"]
+        values["run_id"] = None
+        if call.shadow_cost_usd is not None:
+            values["shadow_cost_usd"] = round(call.shadow_cost_usd, 6)
+        await self._write(_LLM, values)
 
     async def provider_call(self, call: ProviderCall) -> None:
         await self._write(_PROVIDER, asdict(call))
