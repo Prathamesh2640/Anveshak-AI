@@ -17,6 +17,7 @@ from anveshak.core.graph.discover import MESSAGES, SAFETY_RULES, Ask, Deps, disc
 from anveshak.core.intent import safety
 from anveshak.core.intent.intent import Intent, Overrides
 from anveshak.core.retrieval.index import Filters
+from anveshak.core.tenancy.limits import Verdict
 from tests.unit.fakes import CONFIG, DOWN, ROUTER, Budget, Embedder, Gateway, Index, Reranker, card
 
 
@@ -42,6 +43,7 @@ def asked(text="how do sql joins work", principal=True, **changes) -> Ask:
         "principal": uuid4() if principal else None,
         "previous": None,
         "run_id": uuid4(),
+        "live_per_day": 2,
     }
     return Ask(**(values | changes))
 
@@ -131,7 +133,7 @@ async def test_strong_matches_are_found_and_every_card_comes_before_any_summary(
 
 
 async def test_a_keyless_caller_gets_three_cards(settings):
-    events = await run(asked(principal=False), deps(settings))
+    events = await run(asked(principal=False, max_results=3), deps(settings))
 
     assert len(only(events, "card")) == 3
 
@@ -253,15 +255,16 @@ class Live:
 
 
 class Slots:
+    """The day's live lookups, counted in memory."""
+
     def __init__(self, used: int = 0) -> None:
         self.used = used
 
-    async def incr(self, key):
-        self.used += 1
-        return self.used
-
-    async def expire(self, key, seconds):
-        pass
+    async def daily(self, counts, name):
+        cap = min(cap for _, cap in counts)
+        allowed = self.used < cap
+        self.used += allowed
+        return Verdict(allowed, cap, cap - self.used, 0, name)
 
 
 def with_live(settings, live, slots=None, reranker=None, cards=None, added=()):
@@ -272,7 +275,7 @@ def with_live(settings, live, slots=None, reranker=None, cards=None, added=()):
     async def record(topic: str) -> None:
         missing.append(topic)
 
-    return replace(used, live=live, state=slots or Slots(), missing=record), missing
+    return replace(used, live=live, limits=slots or Slots(), missing=record), missing
 
 
 async def test_a_weak_answer_is_looked_up_on_the_web_and_ranked_again(settings):
@@ -300,6 +303,7 @@ async def test_a_strong_answer_is_not_looked_up(settings):
     "ask, slots",
     [
         ({"principal": False}, None),
+        ({"live_per_day": 0}, None),
         ({}, Slots(used=40)),
         ({"filters": Filters(level="beginner")}, None),
         ({"filters": Filters(types=frozenset({"video"}))}, None),
@@ -423,3 +427,10 @@ async def test_a_rule_never_softens_what_a_half_read_reply_said(settings):
     events = await run(asked("paracetamol dosage"), deps(settings, Gateway(intent=half)))
 
     assert names(events) == ["refusal"] and events[0][1]["reason"] == "safety"
+
+
+@pytest.mark.parametrize("most", [3, 5])
+async def test_no_more_results_are_shown_than_the_plan_allows(most, settings):
+    events = await run(asked(max_results=most), deps(settings))
+
+    assert len(only(events, "card")) == most

@@ -9,10 +9,9 @@ import hashlib
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
+from uuid import UUID
 
 import structlog
-from redis.asyncio import Redis
-from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -20,6 +19,7 @@ from anveshak.core import PIPELINE_VERSION
 from anveshak.core.cards.card import Source, make_cards
 from anveshak.core.cards.store import held, store_cards
 from anveshak.core.common.db import Database
+from anveshak.core.common.errors import AppError
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.guard.fetch import FetchRefused, Page
 from anveshak.core.guard.sanitize import extract, plain
@@ -28,10 +28,10 @@ from anveshak.core.guard.verify import clean_text
 from anveshak.core.intent.scope import normalise
 from anveshak.core.retrieval.embed import Embedder
 from anveshak.core.retrieval.search import WebSearch, canonical_url
+from anveshak.core.tenancy.limits import Limits
 
 _HTML = frozenset({"text/html", "application/xhtml+xml"})
 _QUERY_CHARS, _TOPIC_CHARS = 400, 120
-_SLOT_TTL_S = 2 * 86_400
 log = structlog.get_logger(__name__)
 
 
@@ -39,16 +39,17 @@ class Reader(Protocol):
     async def get(self, url: str, *, accept: frozenset[str]) -> Page: ...
 
 
-async def take_live_slot(state: Redis, cap: int, today: date) -> bool:
-    """One of the day's live lookups. No slot when the count cannot be kept."""
-    key = f"live:{today.isoformat()}"
-    try:
-        used = await state.incr(key)
-        if used == 1:
-            await state.expire(key, _SLOT_TTL_S)
-    except RedisError:
+async def take_live_slot(limits: Limits, principal: UUID, per_day: int, cap: int, today: date) -> bool:
+    """One of the session's live lookups and one of the day's: both or neither. No slot when the count cannot
+    be kept."""
+    if per_day <= 0:
         return False
-    return used <= cap
+    day = today.isoformat()
+    try:
+        verdict = await limits.daily([(f"live:p:{principal}:{day}", per_day), (f"live:{day}", cap)], "live")
+    except AppError:
+        return False
+    return verdict.allowed
 
 
 @dataclass(frozen=True)

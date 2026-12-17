@@ -43,6 +43,7 @@ class Model:
 
 
 async def ask(settings, model, cache, text, **options):
+    options.setdefault("secret", settings.ip_hash_secret.get_secret_value().encode())
     keyed = settings.model_copy(update={"groq_api_key": SecretStr("gsk-test")})
     async with httpx.AsyncClient(transport=httpx.MockTransport(model)) as client:
         return await check_scope(text, Gateway(ROUTER, keyed, client, MemoryLedger()), cache, **options)

@@ -4,7 +4,6 @@ Rules first (free), then a remembered verdict, then one small model call. The ga
 control: when the model cannot answer, the prompt is served and the caps behind the gate still hold.
 """
 
-import hashlib
 import json
 import logging
 import re
@@ -18,6 +17,7 @@ from redis.exceptions import RedisError
 
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.tenancy.limits import keyed
 
 Verdict = Literal["serve", "vague", "out_of_scope", "noise", "link"]
 Source = Literal["rule", "cache", "model", "fallback"]
@@ -69,15 +69,14 @@ def rule_verdict(text: str) -> Verdict | None:
     return None
 
 
-def _key(gateway: Gateway, prompt: str, previous: str, text: str) -> str:
-    # the model and the prompt are part of the key: changing either cannot reuse an old verdict
-    model = gateway.router.tiers[gateway.router.nodes["scope"].default].models[0].id
-    parts = json.dumps([model, prompt, normalise(previous), normalise(text)])
-    return "scope:" + hashlib.sha256(parts.encode()).hexdigest()
+def scope_cache_key(secret: bytes, text: str, previous: str | None, model: str, prompt: str) -> str:
+    """Keyed with the server's secret, so a guessed prompt cannot be looked up in the cache. The model and the
+    prompt are part of the key: changing either cannot reuse an old verdict."""
+    return "scope:" + keyed(secret, "cache", [model, prompt, normalise(previous or ""), normalise(text)])
 
 
 async def check_scope(
-    text: str, gateway: Gateway, cache: Redis | None, *, previous: str | None = None
+    text: str, gateway: Gateway, cache: Redis | None, *, secret: bytes, previous: str | None = None
 ) -> ScopeResult:
     """`previous` is the same person's question before this one, so a short follow-up is judged with it."""
     ruled = rule_verdict(text)
@@ -85,7 +84,8 @@ async def check_scope(
         return ScopeResult(ruled, "rule")
 
     prompt = PROMPT.read_text(encoding="utf-8")
-    key = _key(gateway, prompt, previous or "", text)
+    model = gateway.router.tiers[gateway.router.nodes["scope"].default].models[0].id
+    key = scope_cache_key(secret, text, previous, model, prompt)
     if cache is not None:
         try:
             kept = await cache.get(key)

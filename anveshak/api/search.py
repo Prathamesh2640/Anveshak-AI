@@ -2,11 +2,12 @@
 cancelled, with a day's result cache and a session's run history."""
 
 import asyncio
-import hashlib
 import json
 import time
 import unicodedata
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import replace
+from functools import partial
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -20,17 +21,19 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
+from anveshak.api.limits import HITS, address
 from anveshak.api.sessions import Caller, searching_principal
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.common.errors import AppError
 from anveshak.core.common.ids import uuid7
-from anveshak.core.graph.discover import MAX_RESULTS, Ask, Deps, Event, discover
+from anveshak.core.graph.discover import Ask, Deps, Event, discover
 from anveshak.core.graph.runs import previous_query, save_run
 from anveshak.core.guard.sanitize import plain
 from anveshak.core.guard.scrub import scrub_cut
 from anveshak.core.intent.intent import Format, Level, Overrides
 from anveshak.core.intent.scope import normalise
 from anveshak.core.retrieval.index import Filters
+from anveshak.core.tenancy.limits import Limits, keyed
 
 MAX_BODY_BYTES = 8 * 1024
 MAX_TEXT = 2000
@@ -185,17 +188,18 @@ def clean_query(typed: str) -> str:
     return query
 
 
-def _cache_key(ask: Ask) -> str:
+def _cache_key(ask: Ask, secret: bytes, generation: int) -> str:
     filters, chosen = ask.filters, ask.overrides
     parts = [
         PIPELINE_VERSION,
+        generation,
+        ask.max_results,
         normalise(ask.text),
         normalise(ask.previous or ""),  # the gate judges a follow-up with the question before it
         [sorted(filters.types), filters.max_minutes, filters.level],
         [chosen.audience_level, sorted(chosen.formats)],
-        MAX_RESULTS["keyless" if ask.principal is None else "session"],
     ]
-    return "search:" + hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+    return "search:" + keyed(secret, "cache", parts)
 
 
 async def _cached(deps: Deps, key: str) -> list[Event] | None:
@@ -366,11 +370,18 @@ class _EventStream(StreamingResponse):
 
     body_iterator: AsyncGenerator[str]
 
+    def __init__(self, content: AsyncGenerator[str], closed: Callable[[], Awaitable[None]], **kwargs: Any):
+        super().__init__(content, **kwargs)
+        self.closed = closed
+
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        # the slot is given back here: the generator's own `finally` never runs for a client that left first
         try:
             await super().__call__(scope, receive, send)
         finally:
-            await self.body_iterator.aclose()
+            with anyio.CancelScope(shield=True):
+                await self.body_iterator.aclose()
+                await self.closed()
 
 
 @router.post(
@@ -398,6 +409,14 @@ async def search(
     `done`, or `refusal`; `error` when something fails after the start."""
     started = time.perf_counter()
     deps: Deps = request.app.state.deps
+    policy = request.state.policy
+    plan = policy.plan_for(principal)
+    read_only = policy.flags.get("read_only", False)
+    web = principal is not None and not read_only and not policy.flags.get("disable_live_web")
+    if not web:
+        deps = replace(deps, live=None)
+    if read_only:
+        deps = replace(deps, missing=None)
     query = clean_query(body.text)
     previous = await _previous(request, principal, body.thread_id)
     thread = body.thread_id if body.thread_id and previous else uuid7()
@@ -408,12 +427,28 @@ async def search(
         principal=principal,
         previous=previous,
         run_id=uuid7(),
+        max_results=plan.max_results,
+        live_per_day=plan.live_web_per_day if web else 0,
     )
+    secret = request.app.state.settings.ip_hash_secret.get_secret_value().encode()
+    key = _cache_key(ask, secret, policy.cache_generation)
 
-    key = _cache_key(ask)
+    limits: Limits = request.app.state.limits
+    subject = f"p:{principal}" if principal else f"ip:{address(request)}"
+    if not await limits.hold_stream(subject, str(ask.run_id), plan.streams):
+        HITS.labels("streams").inc()
+        raise AppError(
+            "rate_limited",
+            "One search at a time. Wait for the running one to finish.",
+            429,
+            headers={"Retry-After": "5"},
+        )
+    release = partial(limits.release_stream, subject, str(ask.run_id))
+
     if body.stream:
         stream = _EventStream(
             _stream(request, ask, deps, thread, key),
+            release,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
@@ -421,21 +456,25 @@ async def search(
         stream.raw_headers.extend(h for h in response.headers.raw if h[0] != b"cache-control")
         return stream
 
-    events = await _cached(deps, key)
-    if events is None:
-        events = []
-        try:
-            async with asyncio.timeout(body.max_wait_ms / 1000):
-                await _run(ask, deps, events)
-        except TimeoutError:
-            log.warning("search_timed_out", run_id=str(ask.run_id))
-        except _STORES_DOWN as error:
-            log.warning("search_store_unavailable", error=type(error).__name__)
-            raise AppError("upstream_unavailable", "Search is unavailable. Try again.", 503) from error
-        await _keep(deps, key, events)
+    try:
+        events = await _cached(deps, key)
+        if events is None:
+            events = []
+            try:
+                async with asyncio.timeout(body.max_wait_ms / 1000):
+                    await _run(ask, deps, events)
+            except TimeoutError:
+                log.warning("search_timed_out", run_id=str(ask.run_id))
+            except _STORES_DOWN as error:
+                log.warning("search_store_unavailable", error=type(error).__name__)
+                raise AppError("upstream_unavailable", "Search is unavailable. Try again.", 503) from error
+            await _keep(deps, key, events)
 
-    answer = fold(events)
-    await _save(request, ask, thread, answer)
+        answer = fold(events)
+        await _save(request, ask, thread, answer)
+    finally:
+        with anyio.CancelScope(shield=True):
+            await release()
     latency_ms = round((time.perf_counter() - started) * 1000)
     return SearchOut(run_id=ask.run_id, thread_id=thread, latency_ms=latency_ms, **answer)
 

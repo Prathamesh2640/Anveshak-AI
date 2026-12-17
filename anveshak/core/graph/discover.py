@@ -35,8 +35,8 @@ from anveshak.core.rerank.rerank import Reranker, rank
 from anveshak.core.retrieval.embed import Embedder
 from anveshak.core.retrieval.index import CardRow, Filters, cap_per_domain
 from anveshak.core.retrieval.sufficiency import decide
+from anveshak.core.tenancy.limits import Limits
 
-MAX_RESULTS = {"session": 5, "keyless": 3}  # a plans table arrives with stage 4
 _CLOSEST = 3  # what NOT_FOUND still shows
 MESSAGES = {  # fixed text: a model never writes what a person is told
     "safety": "We cannot help with this request.",
@@ -68,6 +68,8 @@ class Ask:
     principal: UUID | None
     previous: str | None  # the same thread's previous query, for the scope gate
     run_id: UUID
+    max_results: int = 5  # from the caller's plan
+    live_per_day: int = 0  # live lookups the caller may cause in a day; 0: never
 
 
 class CardIndex(Protocol):
@@ -93,7 +95,8 @@ class Deps:
     cache: Redis | None
     config: RetrievalConfig
     settings: Settings
-    state: Redis | None = None  # counts the day's live lookups
+    state: Redis | None = None  # who may cancel which run
+    limits: Limits | None = None  # counts the day's live lookups
     live: Web | None = None
     missing: Callable[[str], Awaitable[None]] | None = None  # told the topic of a NOT_FOUND
 
@@ -172,9 +175,10 @@ async def _may_look_up(
     # a page read live is an article of unknown level: with these filters it could not be shown
     if ask.principal is None or filters.level or (filters.types and "article" not in filters.types):
         return False
-    if deps.live is None or deps.state is None:
+    if deps.live is None or deps.limits is None:
         return False
-    return await take_live_slot(deps.state, deps.settings.live_web_daily_cap, datetime.now(UTC).date())
+    cap, today = deps.settings.live_web_daily_cap, datetime.now(UTC).date()
+    return await take_live_slot(deps.limits, ask.principal, ask.live_per_day, cap, today)
 
 
 def _fits(card: CardRow, filters: Filters) -> bool:
@@ -220,7 +224,10 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         return
 
     with clock.stage("scope"):
-        gate = await scope_module.check_scope(ask.text, deps.gateway, deps.cache, previous=ask.previous)
+        secret = deps.settings.ip_hash_secret.get_secret_value().encode()
+        gate = await scope_module.check_scope(
+            ask.text, deps.gateway, deps.cache, secret=secret, previous=ask.previous
+        )
     VERDICTS.labels(gate.verdict, gate.source).inc()
     refused = gate.message is not None and (gate.source == "rule" or deps.settings.scope_gate_enforce)
     if refused and gate.source == "rule":
@@ -294,7 +301,7 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
     degraded = unread or deps.embedder is None or deps.reranker is None
     yield "state", {"state": state, "degraded": degraded, "caution": intent.safety == "caution"}
 
-    most = MAX_RESULTS["keyless" if ask.principal is None else "session"]
+    most = ask.max_results
     shown = ranked[: min(most, _CLOSEST) if state == "NOT_FOUND" else most]
     for number, (card, odds) in enumerate(shown, 1):
         if number == 1:

@@ -11,9 +11,10 @@ import pytest
 
 from anveshak.api.app import create_app
 from anveshak.core.common.config import Settings
-from anveshak.core.tenancy.limits import ip_hash
+from anveshak.core.tenancy.limits import Verdict, ip_hash
 
 from ..conftest import client_for
+from ..unit.fakes import Index
 from . import test_search_runs as searches
 
 api = searches.api
@@ -284,3 +285,36 @@ def test_the_contract_names_the_refusals():
         if path.startswith("/v1"):
             for operation in item.values():
                 assert {"403", "415", "429", "503"} <= set(operation["responses"]), path
+
+
+@pytest.mark.parametrize("flag", ["disable_live_web", "read_only"])
+async def test_a_switch_stops_live_lookups(api, switch, flag):
+    looked: list[str] = []
+    noted: list[str] = []
+
+    class Web:
+        async def look_up(self, query: str, max_urls: int) -> list[str]:
+            looked.append(query)
+            return []
+
+    class Slots:  # the real count is shared with everything else that runs today
+        async def daily(self, counts, name):
+            return Verdict(True, 2, 1, 0, name)
+
+    async def missing(topic: str) -> None:
+        noted.append(topic)
+
+    class Nothing(Index):
+        async def hybrid(self, query, vector, filters, n):
+            return []
+
+    api.use(index=Nothing([]), live=Web(), limits=Slots(), missing=missing)
+    mine = await searches.session(api)
+    assert (await search(api, mine)).status_code == 200
+    assert (len(looked), len(noted)) == (1, 1)
+
+    await switch(flag)
+
+    assert (await search(api, mine)).status_code == 200
+    assert len(looked) == 1
+    assert len(noted) == (2 if flag == "disable_live_web" else 1)

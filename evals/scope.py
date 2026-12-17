@@ -96,7 +96,9 @@ class ScopeRun:
             for row in rows:
                 sent = len(recorder.timings)
                 try:
-                    results.append(await check_scope(row["text"], gateway, None, previous=row["previous"]))
+                    results.append(
+                        await check_scope(row["text"], gateway, None, secret=b"", previous=row["previous"])
+                    )
                 except ReplayMiss:
                     missing += 1
                     continue
