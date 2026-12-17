@@ -72,10 +72,14 @@ _CHUNK = text(
 
 
 async def held(db: Database, urls: list[str], *, fetched_only: bool) -> set[str]:
-    """The canonical addresses with a live card. With `fetched_only`, only cards read from the page count."""
+    """The canonical addresses with a live card. With `fetched_only`, only cards read from the page count.
+
+    A taken-down address counts as held, under any spelling, so nothing goes to fetch it again."""
     statement = text(
         "SELECT canonical_url FROM cards WHERE canonical_url = ANY(:urls) AND expires_at > now()"
         " AND (NOT CAST(:fetched AS boolean) OR type = 'article')"
+        " UNION SELECT u FROM unnest(CAST(:urls AS text[])) AS u"
+        " WHERE takedown_key(u) IN (SELECT takedown_key FROM tombstones)"
     )
     async with db.tx() as connection:
         return set((await connection.execute(statement, {"urls": urls, "fetched": fetched_only})).scalars())
