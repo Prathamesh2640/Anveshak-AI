@@ -98,8 +98,10 @@ _ALL_RUNS = (
     " LIMIT :limit"
 )
 _ALL_RESULTS = (
-    "SELECT r.run_id, r.card_id, r.rank, round(r.relevance::numeric, 4)::float AS relevance, r.why_matched,"
-    " r.summary, c.url, c.title"
+    "SELECT r.run_id, r.card_id, r.rank, round(r.relevance::numeric, 4)::float AS relevance, c.url, c.title,"
+    # what was written from a page goes with the page: nothing of an expired or flagged card is handed out
+    " CASE WHEN c.id IS NOT NULL THEN r.why_matched END AS why_matched,"
+    " CASE WHEN c.id IS NOT NULL THEN r.summary END AS summary"
     f" FROM run_results r LEFT JOIN cards c ON c.id = r.card_id AND {LIVE}"
     " WHERE r.run_id = ANY(:runs) ORDER BY r.run_id, r.rank"
 )

@@ -129,7 +129,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - `GET /v1/runs/{id}` reopens one search with its results. Another session's search is not found, and a card that
   has expired or been marked as suspect is left out.
 - `GET /v1/sessions/export` downloads everything the session holds as one JSON file: its dates, searches with their
-  results, and feedback. A very large history is cut to the newest 2,000 searches and says so.
+  results, and feedback. A very large history is cut to the newest 2,000 searches and says so. For a result whose
+  card has expired or been marked as suspect, the summary and the reason it matched are left out.
 - Without a valid session these are refused; reading never creates one.
 - `POST /v1/feedback` records thumbs up, thumbs down or "not what I meant" for one of the session's searches or
   one of its results, with an optional reason of up to 200 characters, cleaned of personal details like a query.

@@ -168,7 +168,10 @@ async def test_a_card_no_longer_shown_is_not_shown_in_a_past_run_either(api, new
     assert gone not in [r["id"] for r in run["results"]] and len(run["results"]) == 1
     assert listed[0]["results"] == 1
     # what the session holds is still its own to take away, without the card's address and title
-    assert [(r["url"], r["title"]) for r in exported if r["card_id"] == gone] == [(None, None)]
+    assert [
+        (r["url"], r["title"], r["why_matched"], r["summary"]) for r in exported if r["card_id"] == gone
+    ] == [(None, None, None, None)]
+    assert all(r["summary"] for r in exported if r["card_id"] != gone)
 
 
 async def test_the_export_holds_exactly_this_sessions_rows(api, new_session, maint):
