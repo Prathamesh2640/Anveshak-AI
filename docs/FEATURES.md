@@ -48,6 +48,14 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Cached answers and scope verdicts are stored under names keyed with a server secret.
 - `/v1` answers only our own web origin where a browser states one, takes JSON bodies only and answers no
   preflight.
+- One daily model budget for everyone, per provider: a call reserves its most before it is made and settles what it
+  used, also when its caller hangs up. With the budget spent, searches answer from the index without summaries.
+- Abuse points per session and per address, halving every half hour: going over a limit, unsafe requests, text that
+  gives the model orders and the same query again and again add to them. Points lead to a Cloudflare Turnstile
+  bot-check for searches and new sessions (`challenge_required`; without a bot-check secret, a halved plan), a halved
+  plan, then a ban for an hour or a day (`blocked`). A search that the crisis rule catches is answered before any
+  limit, ban, bot-check or switch, under a generous limit of its own, and earns no points. Deleting your data is
+  never held back by a bot-check or a ban. A production process refuses to start with Cloudflare's test secret.
 
 ## Request safety and logging
 

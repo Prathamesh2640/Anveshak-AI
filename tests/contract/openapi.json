@@ -1147,7 +1147,7 @@
             "description": "Successful Response"
           },
           "403": {
-            "description": "Not allowed, or sent by a web page that is not ours"
+            "description": "Not allowed, or sent by a web page that is not ours. `blocked`: banned for Retry-After seconds. `challenge_required`: solve the bot-check and send its token as X-Turnstile-Token"
           },
           "415": {
             "description": "The body is not application/json"
@@ -1184,7 +1184,7 @@
             "description": "Successful Response"
           },
           "403": {
-            "description": "Not allowed, or sent by a web page that is not ours"
+            "description": "Not allowed, or sent by a web page that is not ours. `blocked`: banned for Retry-After seconds. `challenge_required`: solve the bot-check and send its token as X-Turnstile-Token"
           },
           "415": {
             "description": "The body is not application/json"

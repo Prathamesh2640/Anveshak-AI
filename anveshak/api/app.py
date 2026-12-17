@@ -26,6 +26,7 @@ from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
 from anveshak.core.retrieval.index import Index
 from anveshak.core.retrieval.search import Exa, Tavily, WebSearch
+from anveshak.core.tenancy.abuse import Abuse
 from anveshak.core.tenancy.limits import Limits, LlmPool
 from anveshak.core.tenancy.sessions import Sessions
 from anveshak.core.tenancy.tokens import load_keys
@@ -37,8 +38,14 @@ async def _metrics() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
+# Cloudflare's published test secret: it calls every token solved
+_ALWAYS_PASSES = "1x0000000000000000000000000000000AA"
+
+
 def create_app(settings: Settings) -> FastAPI:
     setup_logging(settings.log_level)
+    if settings.env != "dev" and settings.turnstile_secret.get_secret_value() == _ALWAYS_PASSES:
+        raise RuntimeError("TURNSTILE_SECRET is Cloudflare's test secret, which lets every bot through")
     db = Database(settings)
     redis_state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
     redis_cache = connect(settings.redis_cache_host, settings.redis_cache_port, settings.redis_password)
@@ -67,6 +74,7 @@ def create_app(settings: Settings) -> FastAPI:
     reader = Polite(Fetcher(agent), redis_cache, redis_state, agent=agent)
     live = LiveWeb(searches, reader, db, None) if searches else None  # no key: no slot is ever spent
     limits = Limits(redis_state, db, tenancy)
+    abuse = Abuse(redis_state, db, tenancy.abuse, client, settings)
 
     async def strict() -> bool:
         return (await limits.policy()).flags.get("strict_limits", False)
@@ -115,14 +123,15 @@ def create_app(settings: Settings) -> FastAPI:
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,
         lifespan=lifespan,
-        dependencies=[Depends(enforce)],
+        dependencies=[Depends(search.crisis_first), Depends(enforce)],
         responses=REFUSALS,
     )
     app.state.db, app.state.redis_state, app.state.redis_cache = db, redis_state, redis_cache
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
-    app.state.deps, app.state.limits = deps, limits
+    app.state.deps, app.state.limits, app.state.abuse = deps, limits, abuse
     app.add_middleware(RequestMiddleware, origin=settings.public_base_url.rstrip("/"))
     register_error_handlers(app)
+    app.add_exception_handler(search.Answered, search.answered)
     app.include_router(health.router)
     app.include_router(sessions.router)
     app.include_router(search.router)

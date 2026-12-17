@@ -13,6 +13,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,  # a missing setting must not print the secrets beside it
     )
 
+    env: str = "prod"  # `dev` on a developer's machine; anything else is held to production's rules
     log_level: str = "INFO"
 
     db_host: str = "127.0.0.1"
