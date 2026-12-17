@@ -37,7 +37,7 @@ async def test_the_mark_of_a_suspect_card_is_stored_and_never_taken_away(suspect
 
     await store_cards(cast(Database, database), [replace(card, injection_suspect=suspect)], None, "v1")
 
-    statement, values = database.ran[0]
+    statement, values = next(ran for ran in database.ran if "INSERT INTO cards" in ran[0])
     columns = statement.split("INSERT INTO cards (")[1].split(")")[0]
     assert "injection_suspect" in columns and ":injection_suspect" in statement
     assert values["injection_suspect"] is suspect

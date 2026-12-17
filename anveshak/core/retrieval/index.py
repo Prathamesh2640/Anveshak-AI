@@ -2,15 +2,26 @@
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 from sqlalchemy import text
 
 from anveshak.core.common.db import Database
-from anveshak.core.common.files import RetrievalConfig
+from anveshak.core.common.files import RetrievalConfig, load_guard
 
-LIVE = "expires_at > now() AND NOT injection_suspect"
+QUARANTINE = load_guard(Path(__file__).parents[3] / "config" / "guard.yaml").quarantine
+_shared = " OR ".join(f"right('.' || source, {len(h) + 1}) = '.{h}'" for h in QUARANTINE.shared_hosts)
+# A host is quarantined for as long as enough of its pages that give orders are unexpired and inside the
+# window. It is worked out on every read and written nowhere, so it ends by itself.
+# ponytail: scans the flagged cards once per query; a partial index on (source) when the index is large
+LIVE = (
+    "expires_at > now() AND NOT injection_suspect AND source NOT IN (SELECT source FROM cards"
+    " WHERE injection_suspect AND expires_at > now()"
+    f" AND fetched_at > now() - interval '{QUARANTINE.days} days' AND NOT ({_shared or 'false'})"
+    f" GROUP BY source HAVING count(*) >= {QUARANTINE.cards})"
+)
 _MAX_WORDS = 32  # ranking slows badly as words are added: a long query must not hold a connection
 _COLUMNS = (
     "id, url, source, type, title, gist, audience_level, topics, duration_min, published, language,"

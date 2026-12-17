@@ -56,6 +56,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   plan, then a ban for an hour or a day (`blocked`). A search that the crisis rule catches is answered before any
   limit, ban, bot-check or switch, under a generous limit of its own, and earns no points. Deleting your data is
   never held back by a bot-check or a ban. A production process refuses to start with Cloudflare's test secret.
+- A page that carries instructions for a model is stored marked and never returned. A site with three such pages in
+  a week is quarantined: none of its cards are returned until those pages are older than a week or expire. Sites
+  where anyone publishes (Medium, GitHub, YouTube and a few more) are never hidden as a whole, only page by page.
 
 ## Request safety and logging
 
