@@ -1,14 +1,25 @@
 import json
+import time
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
+from hypothesis import given
+from hypothesis import settings as limits
+from hypothesis import strategies as st
 from pydantic import SecretStr
 
 from anveshak.core.common.files import load_router
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.gateway.gateway import Gateway
-from anveshak.core.intent.intent import Overrides, extract_intent, fallback_intent, script_language
+from anveshak.core.intent.intent import (
+    Overrides,
+    extract_intent,
+    fallback_intent,
+    intent_judge,
+    script_language,
+)
 
 ROUTER = load_router(Path(__file__).parents[2] / "config" / "router.yaml")
 FULL = {
@@ -146,3 +157,63 @@ async def test_the_safety_judge_reads_as_much_as_a_search_may_hold(settings):
     _, _, (body,) = await ask(FULL, settings, text=text)
 
     assert body["messages"][1]["content"].endswith(end)
+
+
+# the judge: a reply that cannot be used, or that mislabels the script, is worth a stronger try
+
+
+def test_the_judge_likes_a_valid_intent_whose_language_fits_the_script():
+    assert intent_judge(json.dumps(FULL), "sql sikhna hai") == 1.0
+    assert intent_judge(json.dumps(FULL | {"language": "hi"}), "एक्सेल सीखना है") == 1.0
+    assert intent_judge(json.dumps(FULL | {"language": "en"}), "learn sql") == 1.0
+
+
+@pytest.mark.parametrize(
+    "text, query",
+    [
+        (json.dumps(FULL | {"language": "hi"}), "learn sql"),  # Hindi named for Latin letters
+        (json.dumps(FULL | {"language": "en"}), "एक्सेल सीखना है"),  # English named for Devanagari
+        (json.dumps(FULL | {"language": "klingon"}), "learn sql"),
+        (json.dumps({"topic": "x"}), "learn sql"),
+        (json.dumps(["not", "an", "object"]), "learn sql"),
+        ("not json", "learn sql"),
+        ("", "learn sql"),
+        ("[" * 100_000, "learn sql"),
+        ('{"' * 30_000, "learn sql"),
+        ("null", "learn sql"),
+    ],
+)
+def test_the_judge_scores_nought_for_what_cannot_be_used(text, query):
+    assert intent_judge(text, query) == 0.0
+
+
+@limits(max_examples=500, deadline=None)
+@given(
+    st.text(max_size=400) | st.binary(max_size=200).map(lambda b: b.decode("latin-1")), st.text(max_size=100)
+)
+def test_the_judge_never_raises_whatever_the_model_wrote(text, query):
+    assert intent_judge(text, query) in (0.0, 1.0)
+
+
+def test_the_judge_is_quick_on_long_hostile_replies():
+    started = time.perf_counter()
+    for hostile in (
+        '{"' * 30_000,
+        '{"topic": "' + "a" * 60_000,
+        '{"topic":"' + '\\"' * 30_000 + '"}',
+        "[" * 60_000,
+    ):
+        intent_judge(hostile, "sql")
+    assert time.perf_counter() - started < 0.5
+
+
+async def test_a_call_names_its_run_and_its_judge():
+    from tests.unit.fakes import Gateway as Fake
+
+    fake, run, who = Fake(), uuid4(), uuid4()
+
+    await extract_intent("sql", fake, Overrides(), run_id=run, principal_id=who)
+
+    (kwargs,) = fake.kwargs
+    assert (kwargs["run_id"], kwargs["principal_id"]) == (run, who)
+    assert kwargs["judge"](json.dumps(FULL)) == 1.0 and kwargs["judge"]("nonsense") == 0.0

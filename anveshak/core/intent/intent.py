@@ -75,6 +75,17 @@ def _named_safety(data: dict) -> Safety:
     return "ok"
 
 
+def intent_judge(text: str, query: str) -> float:
+    """1.0 when the reply is a usable intent and its language fits the script of the query, else 0.0. Reads what
+    a model wrote, so it must never raise."""
+    try:
+        data = json.loads(text)
+        intent = Intent.model_validate(data | {"safety": _named_safety(data)})
+    except (ValueError, TypeError, AttributeError, ValidationError, RecursionError):
+        return 0.0
+    return 1.0 if (intent.language == "hi") == (script_language(query) == "hi") else 0.0
+
+
 async def extract_intent(
     text: str,
     gateway: Gateway,
@@ -89,7 +100,12 @@ async def extract_intent(
     intent, degraded, safety = fallback_intent(text), True, None
     try:
         reply = await gateway.complete(
-            "intent", PROMPT.read_text(encoding="utf-8"), user, run_id=run_id, principal_id=principal_id
+            "intent",
+            PROMPT.read_text(encoding="utf-8"),
+            user,
+            run_id=run_id,
+            principal_id=principal_id,
+            judge=lambda reply_text: intent_judge(reply_text, text),
         )
         data = json.loads(reply.text)
         if not isinstance(data, dict):

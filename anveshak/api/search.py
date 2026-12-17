@@ -26,6 +26,7 @@ from anveshak.api.sessions import Caller, searching_principal
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.common.errors import AppError
 from anveshak.core.common.ids import uuid7
+from anveshak.core.gateway.gateway import CACHE_HITS
 from anveshak.core.graph.discover import Ask, Deps, Event, discover
 from anveshak.core.graph.runs import previous_query, save_run
 from anveshak.core.guard.sanitize import plain
@@ -48,7 +49,6 @@ RUN_TTL_S = 130  # longer than any stream lives
 _STORES_DOWN = (RedisError, OSError, InterfaceError, OperationalError, PoolTimeoutError)
 
 CANCELLED = Counter("anv_cancelled_total", "Searches stopped by their caller")
-CACHE_HITS = Counter("anv_cache_hits_total", "Answers served from a cache", ["layer"])
 log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["search"])
 

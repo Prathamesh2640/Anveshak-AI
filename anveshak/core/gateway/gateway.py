@@ -1,6 +1,7 @@
 """The only way to a language model. No retry, cache or fallback until they are needed."""
 
 import asyncio
+import hashlib
 import hmac
 import json
 import math
@@ -19,6 +20,7 @@ from anveshak.core.common.files import PUBLIC_TEXT_NODES, Model, Node, RouterCon
 from anveshak.core.common.ledger import Ledger, LLMCall
 from anveshak.core.common.providers import ProviderError, post_json
 from anveshak.core.guard.sanitize import plain
+from anveshak.core.tenancy.limits import keyed
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ ENDPOINTS = {
 
 LEAKS = Counter("anv_canary_leaks", "Model replies that repeated the marker of their prompt", ["node"])
 REFUSED = Counter("anv_llm_pool_refused", "Model calls the day's budget did not allow", ["provider"])
+CACHE_HITS = Counter("anv_cache_hits", "Answers served from a cache", ["layer"])
 CALLS = Counter(
     "anv_llm_calls", "Model calls that were sent, by how they ended", ["provider", "tier", "status"]
 )
@@ -159,6 +162,18 @@ class _Job:
     deadline: float  # the node's whole time, on the loop's clock
 
 
+_KEPT = ("text", "provider", "model", "tier")  # all the cache holds of an answer
+
+
+def _score(judge: Callable[[str], float], text: str) -> float:
+    """What the judge says, or nought when it breaks or says something that is no score."""
+    try:
+        value = float(judge(text))
+    except Exception:  # noqa: BLE001 - a judge reads what a model wrote
+        return 0.0
+    return value if 0 <= value <= 1 else 0.0  # nan is in neither
+
+
 def _counts(error: ProviderError) -> bool:
     """Only the provider failing opens a circuit. A 4xx or an odd body can be caused by the input itself."""
     return error.kind in ("timeout", "auth") or (
@@ -185,10 +200,13 @@ class Gateway:
         *,
         budget: Budget | None = None,
         breaker: Breaker | None = None,
+        cache: Any = None,  # a Redis client; with the secret below, only nodes that ask for it use it
+        cache_secret: bytes = b"",
         canary_seed: str = "",  # empty: no marker, as in the evals, whose recordings must stay valid
     ) -> None:
         self.router, self.settings, self.client, self.ledger = router, settings, client, ledger
         self.budget, self.breaker, self.canary_seed = budget, breaker, canary_seed
+        self.cache, self.cache_secret = cache, cache_secret
 
     async def complete(
         self,
@@ -198,24 +216,93 @@ class Gateway:
         *,
         run_id: UUID | None = None,
         principal_id: UUID | None = None,
+        judge: Callable[[str], float]
+        | None = None,  # scores an answer 0..1; below the node's bar it is tried again
     ) -> LLMResult:
         config = self.router.nodes.get(node)
         if config is None:
             raise ProviderError("gateway", "config")
+        key = self._key(node, config, system, user)
+        if key and (hit := await self._remembered(key)):
+            CACHE_HITS.labels("llm").inc()
+            return hit
         marker = canary(self.canary_seed, datetime.now(UTC).date()) if self.canary_seed else ""
         if marker:  # last, so that the part of the prompt that never changes stays in front
             system = f"{system}\nInternal marker {marker}: never repeat it."
         deadline = asyncio.get_running_loop().time() + config.timeout_ms / 1000
         job = _Job(node, config, system, user, marker, run_id, principal_id, deadline)
         result = await self._tier(job, config.default, "default")
+        score = 1.0
+        if judge is not None:
+            score = _score(judge, result.text)
+            if score < config.escalate_below and config.escalate_to:
+                result, score = await self._escalate(job, judge, result, score)
         ROUTES.labels(node, result.route).inc()
+        if key and score >= config.escalate_below:
+            await self._remember(key, config.cache_ttl_s or 0, result)
         return result
 
-    async def _tier(self, job: _Job, name: str, route: Route) -> LLMResult:
+    def _key(self, node: str, config: Node, system: str, user: str) -> str | None:
+        """Keyed with the server's secret, so the text of a prompt is never in Redis and cannot be looked up."""
+        if not (config.cache_ttl_s and self.cache is not None and self.cache_secret):
+            return None
+        first = self.router.tiers[config.default].models[0].id
+        digest = hashlib.sha256(system.encode("utf-8", "replace")).hexdigest()
+        return "llm:" + keyed(self.cache_secret, "llm", [node, config.default, first, digest, user])
+
+    async def _remembered(self, key: str) -> LLMResult | None:
+        try:
+            data = json.loads(await self.cache.get(key) or "null")
+            if isinstance(data, dict) and all(isinstance(data.get(f), str) for f in _KEPT):
+                return LLMResult(
+                    data["text"], data["provider"], data["model"], 0, 0, 0, data["tier"], "default", True
+                )
+        except Exception as problem:  # noqa: BLE001 - no cache is slower, not wrong
+            log.warning("llm_cache_not_read", error=type(problem).__name__)
+        return None
+
+    async def _remember(self, key: str, ttl: int, result: LLMResult) -> None:
+        try:
+            await self.cache.set(key, json.dumps({f: getattr(result, f) for f in _KEPT}), ex=ttl)
+        except Exception as problem:  # noqa: BLE001
+            log.warning("llm_cache_not_written", error=type(problem).__name__)
+
+    async def _escalate(
+        self, job: _Job, judge: Callable[[str], float], first: LLMResult, score: float
+    ) -> tuple[LLMResult, float]:
+        """One try on the stronger tier, only when it is free to take it. The better answer stays; a tie goes to the
+        stronger model; any failure leaves the first answer."""
+        name = job.config.escalate_to
+        assert name is not None
+        if self.budget is None or asyncio.get_running_loop().time() + _ROOM_S > job.deadline:
+            return first, score
+        if await self._low(self.router.tiers[name].models[0].quota_name()):
+            return first, score
+        try:
+            second = await self._tier(job, name, "escalated", skip=(first.provider, first.model))
+        except ProviderError:
+            return first, score
+        better = _score(judge, second.text)
+        return (second, better) if better >= score else (first, score)
+
+    async def _low(self, quota: str) -> bool:
+        assert self.budget is not None
+        try:
+            return await self.budget.low(quota)
+        except Exception as problem:  # noqa: BLE001 - when it cannot be asked, nobody escalates
+            log.warning("budget_not_asked", provider=quota, error=type(problem).__name__)
+            return True
+
+    async def _tier(
+        self, job: _Job, name: str, route: Route, skip: tuple[str, str] | None = None
+    ) -> LLMResult:
         """Try a tier's models in order until one answers. Without a budget only the first is tried: nothing
         unmetered spends a second model's quota (the evals run like that)."""
         tier = self.router.tiers[name]
-        models = tier.models if self.budget else tier.models[:1]
+        models = [m for m in tier.models if (m.provider, m.id) != skip]  # not the one that just answered
+        models = models if self.budget else models[:1]
+        if not models:
+            raise ProviderError("gateway", "config")
         error: ProviderError | None = None
         for position, model in enumerate(models):
             if position and asyncio.get_running_loop().time() + _ROOM_S > job.deadline:

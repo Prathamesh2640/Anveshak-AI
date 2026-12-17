@@ -66,9 +66,11 @@ class Gateway:
             "summary": bullets,
         } | replies
         self.calls: list[tuple[str, str]] = []
+        self.kwargs: list[dict[str, Any]] = []  # how each call was made, beside `calls`
 
-    async def complete(self, node: str, system: str, user: str, **_: Any) -> LLMResult:
+    async def complete(self, node: str, system: str, user: str, **kwargs: Any) -> LLMResult:
         self.calls.append((node, user))
+        self.kwargs.append(kwargs)
         reply = self.replies[node]
         if callable(reply):
             reply = reply(user)

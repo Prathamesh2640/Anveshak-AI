@@ -434,3 +434,15 @@ async def test_no_more_results_are_shown_than_the_plan_allows(most, settings):
     events = await run(asked(max_results=most), deps(settings))
 
     assert len(only(events, "card")) == most
+
+
+async def test_every_model_call_is_linked_to_its_run_and_caller(settings):
+    gateway = Gateway()
+    ask = asked()
+
+    await run(ask, deps(settings, gateway=gateway))
+
+    by_node = dict(zip(gateway.nodes, gateway.kwargs, strict=True))
+    assert {n: (k.get("run_id"), k.get("principal_id")) for n, k in by_node.items()} == {
+        node: (ask.run_id, ask.principal) for node in ("scope", "intent", "summary")
+    }

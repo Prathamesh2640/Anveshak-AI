@@ -11,6 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
+from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -76,7 +77,14 @@ def scope_cache_key(secret: bytes, text: str, previous: str | None, model: str, 
 
 
 async def check_scope(
-    text: str, gateway: Gateway, cache: Redis | None, *, secret: bytes, previous: str | None = None
+    text: str,
+    gateway: Gateway,
+    cache: Redis | None,
+    *,
+    secret: bytes,
+    previous: str | None = None,
+    run_id: UUID | None = None,
+    principal_id: UUID | None = None,
 ) -> ScopeResult:
     """`previous` is the same person's question before this one, so a short follow-up is judged with it."""
     ruled = rule_verdict(text)
@@ -99,7 +107,13 @@ async def check_scope(
     if previous:
         user = f"Previous message from the same person: {' '.join(previous.split())[:MAX_CHARS]}\n{user}"
     try:
-        reply = await gateway.complete("scope", prompt, user.encode("utf-8", "replace").decode())
+        reply = await gateway.complete(
+            "scope",
+            prompt,
+            user.encode("utf-8", "replace").decode(),
+            run_id=run_id,
+            principal_id=principal_id,
+        )
         verdict = json.loads(reply.text)["verdict"]
         if verdict not in _MODEL_VERDICTS:
             raise ValueError("unknown verdict")

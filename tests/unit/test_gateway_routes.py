@@ -74,6 +74,8 @@ async def ask(
     node: str = "summary",
     seed: str = "",
     keys: bool = True,
+    cache: Any = None,
+    system: str = "rules",
     **kwargs: Any,
 ):
     ledger = MemoryLedger()
@@ -86,10 +88,12 @@ async def ask(
             ledger,
             budget=budget,
             breaker=breaker,
+            cache=cache,
+            cache_secret=b"s" * 32,
             canary_seed=seed,
         )
         try:
-            result: Any = await gateway.complete(node, "rules", PROMPT, **kwargs)
+            result: Any = await gateway.complete(node, system, PROMPT, **kwargs)
         except ProviderError as error:
             result = error
     return result, ledger
