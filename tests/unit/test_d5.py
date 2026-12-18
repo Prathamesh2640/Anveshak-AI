@@ -125,7 +125,16 @@ def test_the_committed_report_is_of_the_committed_corpus(cases, measured):
         (("k", "k"), "yes", "not measured"),
     ],
 )
-async def test_a_live_run_refuses_before_anything_is_sent(keys, answer, said, settings, tmp_path):
+async def test_a_live_run_refuses_before_anything_is_sent(
+    keys, answer, said, settings, tmp_path, monkeypatch
+):
+    quotas = d5.load_quotas(d5.ROOT / "config" / "quotas.yaml")
+    unmeasured = quotas.llm["gemini"].model_copy(update={"rpm": None, "rpd": None, "tpm": None})
+    monkeypatch.setattr(
+        d5,
+        "load_quotas",
+        lambda _: quotas.model_copy(update={"llm": {**quotas.llm, "gemini": unmeasured}}),
+    )
     keyed = settings.model_copy(
         update={"groq_api_key": SecretStr(keys[0]), "gemini_api_key": SecretStr(keys[1])}
     )

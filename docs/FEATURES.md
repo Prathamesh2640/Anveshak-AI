@@ -271,6 +271,8 @@ sheets, books, scholarships, some in Hindi). A card lasts 30 days, so the lists 
 - A queue reads the feeds listed in `config/seeds`. Blog pages are fetched; podcast cards come from the feed's own
   title and description. Running it again skips what is already there.
 - Listed pages (`config/seeds/pages.txt`) are read one site to a job, under the same fetch rules as feed entries.
+- A card stored while the card model was off or over its limit is written by it later, from the stored text:
+  nothing is fetched again, and its evidence, dates and expiry stay as they were.
 - No video channels are listed: YouTube's robots.txt forbids its feeds, and it is obeyed.
 - The model that reads page text has no tools, secrets or memory, returns a few fields that code checks, and sees
   one site at a time. Without it, or over its measured limits, a card is built from the source's own words.
