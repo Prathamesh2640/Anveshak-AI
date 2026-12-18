@@ -96,7 +96,8 @@ _SHOWN = (
 _SESSION = "SELECT created_at, last_seen_at, expires_at FROM principals WHERE id = :principal"
 _ALL_RUNS = (
     "SELECT id AS run_id, thread_id, mode, query_scrubbed AS query, language, intent, assumptions, state,"
-    " degraded, manifest, stage_ms, created_at, finished_at FROM runs ORDER BY created_at DESC, id DESC"
+    " degraded, manifest - 'cache' AS manifest, stage_ms, created_at, finished_at FROM runs"
+    " ORDER BY created_at DESC, id DESC"
     " LIMIT :limit"
 )
 _ALL_RESULTS = (

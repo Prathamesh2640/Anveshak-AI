@@ -27,9 +27,18 @@ class Store:
     async def get(self, key):
         return self.kept.get(key)
 
-    async def set(self, key, value, ex):
+    async def set(self, key, value, ex, nx=False):
         assert ex > 0
+        if nx and key in self.kept:
+            return None
         self.kept[key] = str(value)
+        return True
+
+    async def exists(self, key):
+        return int(key in self.kept)
+
+    async def eval(self, script, keys, key, owner):  # the one script used: let go of a lock that is ours
+        return int(self.kept.get(key) == owner and self.kept.pop(key) is not None)
 
     async def delete(self, *keys):
         for key in keys:
@@ -40,7 +49,13 @@ class Down:
     async def get(self, key):
         raise RedisError("down")
 
-    async def set(self, key, value, ex):
+    async def set(self, key, value, ex, nx=False):
+        raise RedisError("down")
+
+    async def exists(self, key):
+        raise RedisError("down")
+
+    async def eval(self, *args):
         raise RedisError("down")
 
     async def delete(self, *keys):
