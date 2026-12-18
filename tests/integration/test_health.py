@@ -8,7 +8,8 @@ from ..conftest import client_for
 
 async def test_alive_and_ready_with_all_services():
     async with client_for(create_app(Settings())) as client:
-        assert (await client.get("/healthz")).json() == {"status": "ok"}
+        health = (await client.get("/healthz")).json()
+        assert health == {"status": "ok", "release": Settings().app_tag}
 
         ready = await client.get("/readyz")
 
