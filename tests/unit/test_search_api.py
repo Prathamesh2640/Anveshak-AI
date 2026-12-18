@@ -69,6 +69,7 @@ async def api(settings):
             embedder=Embedder(),
             reranker=Reranker(),
             cache=Cache(),
+            state=None,  # no identical searches to wait for here
             live=None,
             missing=None,
         )

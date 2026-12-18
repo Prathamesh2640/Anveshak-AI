@@ -1,8 +1,9 @@
 """POST /v1/search: the discovery pipeline over HTTP, as one answer or a stream of events that can be
-cancelled, with a day's result cache and a session's run history."""
+cancelled, with a day's result cache, one run for identical searches in flight, and a session's run history."""
 
 import asyncio
 import json
+import math
 import time
 import unicodedata
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -28,6 +29,7 @@ from anveshak.core.common.errors import AppError
 from anveshak.core.common.ids import uuid7
 from anveshak.core.gateway.gateway import CACHE_HITS
 from anveshak.core.graph.discover import Ask, Deps, Event, discover
+from anveshak.core.graph.flight import Flight
 from anveshak.core.graph.runs import previous_query, save_run
 from anveshak.core.guard.sanitize import plain
 from anveshak.core.guard.scan import caught
@@ -243,9 +245,59 @@ def _unsafe(event: Event) -> bool:
     return name == "refusal" and data["reason"] == "safety"  # a crisis is not
 
 
-async def _run(ask: Ask, deps: Deps, events: list[Event]) -> None:
-    async for event in discover(ask, deps):
-        events.append(event)
+async def _land(deps: Deps, flight: Flight | None, key: str, run: str, events: list[Event]) -> None:
+    """A run of the pipeline is over: keep what is whole, then tell those waiting."""
+    whole = events if events and events[-1][0] in ("done", "refusal") else None
+    if whole:
+        await _keep(deps, key, whole)  # kept first, so a search arriving now finds it
+    if flight:
+        await flight.land(key, run, whole)
+
+
+async def _events(ask: Ask, deps: Deps, key: str, at_most: float) -> AsyncGenerator[Event]:
+    """One search's events: a day's cached answer, that of an identical search in flight, or the pipeline's."""
+    started, run = time.perf_counter(), str(ask.run_id)
+    flight = Flight(deps.state, deps.cache)
+    kept, shared, lead = await _cached(deps, key), False, False
+    events: list[Event] = []
+    try:
+        if kept is None:
+            lead = True  # until told otherwise: a run stopped inside `lead` may already hold the lock
+            lead = await flight.lead(key, run)
+            if not lead:
+                kept = await flight.follow(key, at_most)
+                shared = kept is not None
+        if kept is not None:
+            for name, data in kept:
+                if name == "done":
+                    took = round((time.perf_counter() - started) * 1000)
+                    data = data | {"run_id": run, "latency_ms": took}
+                    if shared:
+                        data["manifest"] = data["manifest"] | {"cache": "single_flight"}
+                yield name, data
+            return
+        async for event in discover(ask, deps):
+            events.append(event)
+            yield event
+    finally:
+        # shielded: a stream that stops cancels this task, twice over, and those waiting still have to be told
+        await asyncio.shield(_land(deps, flight if lead else None, key, run, events))
+
+
+async def _run(
+    ask: Ask, deps: Deps, key: str, take: Callable[[Event], None], at_most: float = math.inf
+) -> None:
+    """`at_most`: the longest wait, in seconds, for an identical search already running."""
+    async for event in _events(ask, deps, key, at_most):
+        take(event)
+
+
+def _public(data: dict[str, Any]) -> dict[str, Any]:
+    """What the caller is told of how an answer was made: not whether somebody else had just searched the same.
+    The stored run keeps it."""
+    if "manifest" not in data:
+        return data
+    return data | {"manifest": {k: v for k, v in data["manifest"].items() if k != "cache"}}
 
 
 async def _previous(request: Request, principal: UUID | None, thread: UUID | None) -> str | None:
@@ -269,16 +321,6 @@ async def _save(request: Request, ask: Ask, thread: UUID, answer: dict[str, Any]
         await save_run(request.app.state.db, ask.principal, ask.run_id, thread, ask.text, answer)
     except (SQLAlchemyError, OSError) as error:
         log.warning("run_not_saved", error=type(error).__name__)
-
-
-async def _feed(ask: Ask, deps: Deps, kept: list[Event] | None, queue: asyncio.Queue) -> None:
-    """The events of one search into `queue`, from the cache or from the pipeline."""
-    if kept is None:
-        async for event in discover(ask, deps):
-            queue.put_nowait(event)
-        return
-    for name, data in kept:
-        queue.put_nowait((name, data | {"run_id": str(ask.run_id)} if name == "done" else data))
 
 
 async def _announce(deps: Deps, run: str, principal: UUID | None) -> None:
@@ -371,10 +413,9 @@ async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str
         number += 1
         return _frame(number, name, data)
 
-    kept = await _cached(deps, key)
     await _announce(deps, run, ask.principal)
     queue: asyncio.Queue = asyncio.Queue()
-    work = asyncio.create_task(_feed(ask, deps, kept, queue))
+    work = asyncio.create_task(_run(ask, deps, key, queue.put_nowait))
     work.add_done_callback(lambda _: queue.put_nowait(None))  # the end, however it ended
     events: list[Event] = []
     last: Event | None = None  # held back until the run is saved
@@ -408,8 +449,7 @@ async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str
             if _unsafe(event):
                 await punish(request, "unsafe_prompt")
             if event[0] == "done":
-                took = {"latency_ms": round((loop.time() - started) * 1000)} if kept else {}
-                last = "done", event[1] | took
+                last = event
                 continue
             spoke = loop.time()
             yield frame(*event)
@@ -418,11 +458,9 @@ async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str
         answer = fold(events)
         if last and last[1].get("cancelled"):
             answer["state"] = "CANCELLED"
-        elif kept is None:
-            await _keep(deps, key, events)
         await _save(request, ask, thread, answer)
         if last:
-            yield frame(*last)
+            yield frame(last[0], _public(last[1]))
     finally:
         work.cancel()
         with anyio.CancelScope(shield=True):  # a client that left has cancelled us; still clean up
@@ -529,18 +567,15 @@ async def search(
         return stream
 
     try:
-        events = await _cached(deps, key)
-        if events is None:
-            events = []
-            try:
-                async with asyncio.timeout(body.max_wait_ms / 1000):
-                    await _run(ask, deps, events)
-            except TimeoutError:
-                log.warning("search_timed_out", run_id=str(ask.run_id))
-            except _STORES_DOWN as error:
-                log.warning("search_store_unavailable", error=type(error).__name__)
-                raise AppError("upstream_unavailable", "Search is unavailable. Try again.", 503) from error
-            await _keep(deps, key, events)
+        events: list[Event] = []
+        try:
+            async with asyncio.timeout(body.max_wait_ms / 1000):
+                await _run(ask, deps, key, events.append, body.max_wait_ms / 2000)  # half: the rest to search
+        except TimeoutError:
+            log.warning("search_timed_out", run_id=str(ask.run_id))
+        except _STORES_DOWN as error:
+            log.warning("search_store_unavailable", error=type(error).__name__)
+            raise AppError("upstream_unavailable", "Search is unavailable. Try again.", 503) from error
 
         if any(map(_unsafe, events)):
             await punish(request, "unsafe_prompt")
