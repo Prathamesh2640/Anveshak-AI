@@ -34,8 +34,8 @@ _SECURITY_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 }
 
-# ponytail: counters are per process; use prometheus multiprocess mode when dashboards arrive
-REQUEST_SECONDS = Histogram("anv_request_duration_seconds", "Request duration", ["route"])
+# counters are per process, which is enough: one process per container, and each is scraped
+REQUEST_SECONDS = Histogram("anv_request_duration_seconds", "Request duration", ["route", "status"])
 
 log = structlog.get_logger("anveshak.access")
 
@@ -127,7 +127,7 @@ class RequestMiddleware:
                 fallback = path if path in _BUILT_IN_ROUTES else "unmatched"
                 route = getattr(scope.get("route"), "path", fallback)
                 seconds = time.perf_counter() - started
-                REQUEST_SECONDS.labels(route).observe(seconds)
+                REQUEST_SECONDS.labels(route, str(status)).observe(seconds)
                 log.info(
                     "request",
                     method=scope["method"],

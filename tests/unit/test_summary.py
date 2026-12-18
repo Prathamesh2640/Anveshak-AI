@@ -6,6 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import settings as limits
 from hypothesis import strategies as st
+from prometheus_client import REGISTRY
 
 from anveshak.core.cards.summary import FAILED_QUOTES, summarise, summary_judge
 from anveshak.core.common.providers import ProviderError
@@ -73,6 +74,18 @@ async def test_bullets_with_exact_quotes_are_kept_and_name_the_stored_chunk():
         ("Inner joins keep matching rows.", "c1:0"),
         ("An index avoids a full read.", "c1:1"),
     ]
+
+
+async def test_every_offered_bullet_is_counted_kept_or_not():
+    def counted(name: str) -> float:
+        return REGISTRY.get_sample_value(name) or 0
+
+    offered, failed = counted("anv_summary_bullets_total"), counted("anv_quote_verify_fail_total")
+
+    await run([{"n": 1, "bullets": [*GOOD, bullet("Made up.", "1.1", "no such words are anywhere here")]}])
+
+    assert counted("anv_summary_bullets_total") == offered + 3
+    assert counted("anv_quote_verify_fail_total") == failed + 1
 
 
 @pytest.mark.parametrize(

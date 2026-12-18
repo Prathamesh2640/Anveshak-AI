@@ -318,4 +318,4 @@ async def test_each_read_is_timed_under_its_route(api, new_session):
     metrics = (await api.get("/metrics")).text
 
     for route in ("/v1/history", "/v1/runs/{run_id}", "/v1/sessions/export"):
-        assert f'anv_request_duration_seconds_count{{route="{route}"}}' in metrics
+        assert f'anv_request_duration_seconds_count{{route="{route}",status="' in metrics

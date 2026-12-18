@@ -24,6 +24,7 @@ _CARDS, _CHUNKS, _CHUNK_CHARS = 5, 3, 1200
 _MIN_BULLETS, _MAX_BULLETS, _BULLET_WORDS = 2, 3, 40
 _FIELD_CHARS = 600  # a longer claim or quote is not one
 
+BULLETS = Counter("anv_summary_bullets", "Summary bullets a model offered, proven or not")
 PASSED_QUOTES = Counter("anv_quote_verify_pass", "Summary bullets whose quote was verified")
 FAILED_QUOTES = Counter("anv_quote_verify_fail", "Summary bullets dropped for want of a verified quote")
 log = structlog.get_logger(__name__)
@@ -134,6 +135,7 @@ async def summarise(
         card_id, pieces = shown.pop(n)  # a source answered twice counts once
         offered = [_proposed(item) for item in source["bullets"][: _MAX_BULLETS * 2]]
         proven = verified(offered, {label: text for label, (_, text) in pieces.items()})
+        BULLETS.inc(len(offered))
         PASSED_QUOTES.inc(len(proven))
         FAILED_QUOTES.inc(len(offered) - len(proven))
         # a real quote does not make an order fit to show

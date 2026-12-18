@@ -32,7 +32,7 @@ async def test_metrics_record_request_durations_and_stay_out_of_the_schema():
         metrics = (await client.get("/metrics")).text
         schema = (await client.get("/openapi.json")).json()
 
-    assert 'anv_request_duration_seconds_count{route="/healthz"}' in metrics
+    assert 'anv_request_duration_seconds_count{route="/healthz",status="200"}' in metrics
     assert "/metrics" not in schema["paths"]
 
 
