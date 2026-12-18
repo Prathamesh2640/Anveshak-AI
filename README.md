@@ -14,9 +14,9 @@ summarised with verified quotes, or says it could not find a good match. Open we
 run on free tiers.
 
 **Status:** not deployed yet. Built and tested: anonymous sessions, search with quoted summaries over our own
-index, the web page, and the content-safety layers. Still to come: rate limits and abuse protection, the remaining
-modes and the public deployment. No feed has been ingested and no quality number has been measured against the
-baseline yet.
+index, the web page, content-safety layers, rate limits and abuse protection, and an admin listener. Still to come:
+the remaining modes, usage reports, the public deployment and the production bot-check keys. No feed has been
+ingested and no quality number has been measured against the baseline yet.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
@@ -32,6 +32,36 @@ Windows with WSL2 (`Ubuntu-24.04` with Docker) and [uv](https://docs.astral.sh/u
 uv run uvicorn anveshak.api.main:app
 uv run pytest
 ```
+
+## Environment file
+
+`dev.ps1 up` writes `.env` with generated secrets the first time. After an update that needs new ones
+(`IP_HASH_SECRET`, `CANARY_TOKEN_SEED`, `ADMIN_TOKEN`), add them to an existing `.env` without touching any other
+line:
+
+```powershell
+uv run python scripts/gen_env.py --add-missing
+```
+
+## Limits
+
+Every `/v1` route has a rate-limit class; health and metrics have none. A refusal is `429` with `Retry-After` in
+seconds and `X-RateLimit-*` headers. Plans are rows in Postgres (seeded by a migration); the rest is in
+`config/tenancy.yaml`. The caller's address is the socket's; headers that claim another one are not read, and the
+address is kept only as a hash that changes every day.
+
+| Who | Searches a minute | Searches a day | Live web lookups a day | Streams | Results |
+|---|---|---|---|---|---|
+| Session (`anon` plan) | 4 | 20 | 2 | 1 | 5 |
+| No session | 1 | 3 | 0 | 1 | 3 |
+| One address, over all its callers | 60 requests a minute | 200 | | | |
+
+Also: 10 new sessions an hour per address, and one daily model budget per provider shared by everyone, 20% of it
+held back from searches. Abuse points per session and address halve every 30 minutes; at 20 a search or a new
+session needs a Cloudflare Turnstile token (`X-Turnstile-Token`, answer `challenge_required`), at 40 the plan is
+halved (without a bot-check secret, the plan is halved at 20), at 60 and 90 the caller is banned for an hour and a day. Maintenance, read-only, strict limits and no live
+web are switches an operator sets from the admin listener. The `/v1` routes answer only our own web origin, take
+JSON only (`415` otherwise) and answer no preflight.
 
 ## Web page
 
@@ -77,7 +107,12 @@ uv run anv-admin tombstone <url> --reason "takedown request"
 uv run anv-admin purge
 ```
 
-Every action is written to the audit log. `ADMIN_URL` points the client elsewhere.
+Flags are `read_only`, `disable_live_web`, `disable_trip`, `maintenance` and `strict_limits`; the api sees a change
+on its next request. `tombstone` removes a page and keeps it out for good. The purge also runs every hour. Every
+action is written to the audit log. `ADMIN_URL` points the client elsewhere.
+
+The attack tests (`uv run python -m evals.d5 run`, offline) write
+[the table of what still gets through](evals/reports/d5.md).
 
 ## Measuring
 

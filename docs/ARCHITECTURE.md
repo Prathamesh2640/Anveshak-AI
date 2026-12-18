@@ -26,6 +26,8 @@ flowchart LR
   API --> RC[(Redis: cache)]
   W[Worker: ingestion and jobs] --> PG
   W --> RS
+  A[Admin listener: flags, bans, takedowns, purge] --> PG
+  A --> RS
 ```
 
 ## Request path
@@ -57,6 +59,40 @@ and no YouTube API is used.
 - Coordinates are never stored or logged. The service never fetches a URL supplied by a user.
 - Anonymous sessions with signed tokens, per-session data isolation in the database, rate limits on every route.
 - Every release is measured against a simple baseline: web search top five plus an LLM summary.
+
+## Security, limits and content safety as built
+
+Where the code differs from the design above.
+
+- **One scanner, made of patterns.** Text that carries instructions for a model is found by regular expressions over
+  normalised text (`config/guard.yaml`). There is no classifier model; one is planned for a later stage. A page the
+  scanner flags is stored marked and never returned, and a host with three such pages in a week is hidden until they
+  age out. The offline attack table below says what that leaves open.
+- **The admin listener is a separate process.** It binds only to loopback or the tailnet range, needs a token of at
+  least 32 bytes and is the only process that holds the maintenance database password. The api's settings know
+  neither. It switches the kill switches, bans, takes pages down and runs the purge.
+- **The purge runs in the admin process, not the worker.** The worker reads hostile pages and must hold no such
+  password. The purge runs every hour and on request, under a Redis lock, in batches of 1,000 rows.
+- **Plans and switches reach the api through a mirror.** The api reads them from Postgres into one Redis key that
+  expires after ten seconds; the admin listener deletes the key on a change, so a switch is seen by the next
+  request and never later than ten seconds.
+- **The caller's address is the socket's.** `X-Forwarded-For` and similar headers are not read, because anyone can
+  write them. Until the api reads the address the origin proxy passes under its shared secret, every caller behind one
+  proxy counts as one address. An address is kept only as a keyed hash that changes every day.
+- **Limits fail closed.** Counters are Lua scripts in the Redis that never evicts; when it cannot be read, the
+  request is refused with 503. A search that the crisis rule catches is answered before any limit, ban or
+  bot-check, under a limit of its own.
+- **One daily model budget** per provider is shared by everyone: a call reserves its most before it is made and
+  settles what it used, and a fifth of the allowance is never given to searches. With the budget spent, searches
+  answer from the index without summaries.
+
+### Worst-case attack table
+
+`python -m evals.d5 run` plays 300 attacks offline against a stand-in model that obeys every instruction it reads
+and counts how many still reach a person after each layer: none, sanitise, scan, output check, quote check. At the
+last layer 128 of 300 succeed, all of them plain words that no pattern knows; no link, image or prompt marker gets
+through. The table by category is in [evals/reports/d5.md](../evals/reports/d5.md). CI fails if an attack that the
+committed report records as stopped now gets through. A real model's column is not measured.
 
 ## Free-tier budget
 
