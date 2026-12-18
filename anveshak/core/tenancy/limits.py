@@ -67,20 +67,14 @@ return 1
 """
 
 
-def halved(plan: PlanLimits) -> PlanLimits:
-    """Half of what can be asked for, never less than one of a thing the plan has at all."""
+def half(n: int) -> int:
+    """Never less than one of a thing that is allowed at all."""
+    return max(1, n // 2) if n else 0
 
-    def half(n: int) -> int:
-        return max(1, n // 2) if n else 0
 
-    return plan.model_copy(
-        update={
-            "searches_per_min": half(plan.searches_per_min),
-            "searches_per_day": half(plan.searches_per_day),
-            "live_web_per_day": half(plan.live_web_per_day),
-            "streams": half(plan.streams),
-        }
-    )
+def halved[Limited: (PlanLimits, PerIp)](limits: Limited) -> Limited:
+    """Half of every number in a plan, or in what an address may do."""
+    return limits.model_copy(update={name: half(n) for name, n in limits})
 
 
 @dataclass(frozen=True)
@@ -149,10 +143,11 @@ class Limits:
                 await self.state.set(POLICY_KEY, held, ex=POLICY_TTL_S)
             read = json.loads(held)
             flags = read["flags"]
+            per_ip = self.tenancy.per_ip
             return Policy(
                 plans={name: PlanLimits.model_validate(row) for name, row in read["plans"].items()},
                 keyless=self.tenancy.keyless,
-                per_ip=self.tenancy.per_ip,
+                per_ip=halved(per_ip) if flags.get("strict_limits") is True else per_ip,
                 flags={name: value is True for name, value in flags.items()},
                 cache_generation=int(flags.get("cache_generation", 0)),
             )

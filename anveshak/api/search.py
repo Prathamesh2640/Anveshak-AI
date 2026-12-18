@@ -493,6 +493,7 @@ async def search(
         run_id=uuid7(),
         max_results=plan.max_results,
         live_per_day=plan.live_web_per_day if web else 0,
+        strict=policy.flags.get("strict_limits", False),
     )
     secret = request.app.state.settings.ip_hash_secret.get_secret_value().encode()
     key = _cache_key(ask, secret, policy.cache_generation)

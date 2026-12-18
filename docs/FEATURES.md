@@ -46,6 +46,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   If the counters cannot be read, the request is refused.
 - Plans and switches are read from the database at most ten seconds late: maintenance refuses the API, read-only
   stops new sessions, writes and stored history.
+- `strict_limits` halves every limit: the plans (results too), each address's, the day's live lookups for everyone
+  and the model budget. A limit of one stays one and a limit of zero stays zero.
 - One search at a time for a session (and for an address without one). A session may cause two live web lookups a
   day, inside the global daily cap; switches turn live lookups off.
 - Cached answers and scope verdicts are stored under names keyed with a server secret.

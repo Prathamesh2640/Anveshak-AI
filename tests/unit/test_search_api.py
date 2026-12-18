@@ -15,6 +15,7 @@ from sqlalchemy.exc import OperationalError
 from anveshak.api.app import create_app
 from anveshak.api.search import clean_query
 from anveshak.core.common.errors import AppError
+from anveshak.core.graph.discover import discover
 from anveshak.core.intent import safety
 from tests.conftest import client_for
 from tests.unit.fakes import DOWN, Embedder, Gateway, Index, Reranker, card
@@ -183,6 +184,22 @@ async def test_half_a_character_is_not_an_error(api):
     response = await api.post("/v1/search", content=body, headers={"content-type": "application/json"})
 
     assert response.status_code in (200, 422)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_the_pipeline_is_told_whether_limits_are_strict(api, monkeypatch, strict):
+    asks = []
+
+    def spy(ask, deps):
+        asks.append(ask)
+        return discover(ask, deps)
+
+    monkeypatch.setattr("anveshak.api.search.discover", spy)
+    api.app.state.limits.flags["strict_limits"] = strict
+
+    await search(api)
+
+    assert [ask.strict for ask in asks] == [strict]
 
 
 async def test_the_same_request_is_answered_from_the_cache_once_it_was_whole(api):
