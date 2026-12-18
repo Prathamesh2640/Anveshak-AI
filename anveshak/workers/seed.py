@@ -12,8 +12,6 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from arq import create_pool
-
 from anveshak.core.cards.card import BATCH
 from anveshak.core.cards.feeds import parse_feed
 from anveshak.core.cards.store import unwritten
@@ -24,7 +22,7 @@ from anveshak.core.guard.fetch import Fetcher, FetchRefused, Polite
 from anveshak.core.guard.sanitize import extract
 from anveshak.core.retrieval.search import usable_url
 from anveshak.workers.ingest import _HTML, Kind, by_call
-from anveshak.workers.main import ROOT, redis_settings
+from anveshak.workers.main import ROOT, open_queue
 
 SEEDS = ROOT / "config" / "seeds"
 Listed = Kind | Literal["page"]
@@ -158,7 +156,7 @@ async def _main(arguments: argparse.Namespace) -> int:
             finally:
                 await state.aclose()
         else:
-            queue = await create_pool(redis_settings(settings))
+            queue = await open_queue(settings)
             ask = (lambda _: "yes") if arguments.yes else input
             try:
                 if arguments.recard:

@@ -4,12 +4,11 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from arq import create_pool
 from sqlalchemy import text
 
 from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.db import Database
-from anveshak.workers.main import redis_settings
+from anveshak.workers.main import open_queue
 
 _COUNTS = text(
     "SELECT"
@@ -58,7 +57,7 @@ async def report(db: Database, queue: Any) -> list[str]:
 async def main() -> None:
     settings = CoreSettings()
     database = Database(settings)
-    queue = await create_pool(redis_settings(settings))
+    queue = await open_queue(settings)
     try:
         print("\n".join(await report(database, queue)))
     finally:

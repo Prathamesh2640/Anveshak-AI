@@ -1,11 +1,12 @@
 """The ingestion worker: `uv run arq anveshak.workers.main.WorkerSettings`."""
 
+import json
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import httpx
-from arq import func
-from arq.connections import RedisSettings
+from arq import create_pool, func
+from arq.connections import ArqRedis, RedisSettings
 
 from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.db import Database
@@ -30,6 +31,19 @@ def redis_settings(settings: CoreSettings) -> RedisSettings:
         port=settings.redis_state_port,
         password=settings.redis_password.get_secret_value() or None,
         conn_retries=1,
+    )
+
+
+def to_json(job: dict) -> bytes:
+    """A job or its result as the queue stores it: JSON, so that reading the store back cannot run code.
+    A failed job's result is its exception, which is kept as text."""
+    return json.dumps(job, default=repr).encode()
+
+
+async def open_queue(settings: CoreSettings, **options: Any) -> ArqRedis:
+    """The queue as every process opens it: the worker's settings name the same two functions."""
+    return await create_pool(
+        redis_settings(settings), job_serializer=to_json, job_deserializer=json.loads, **options
     )
 
 
@@ -87,6 +101,8 @@ class WorkerSettings:
         func(recard_cards, keep_result=86_400),
     ]
     redis_settings = redis_settings(CoreSettings())
+    job_serializer = to_json
+    job_deserializer = json.loads
     on_startup = startup
     on_shutdown = shutdown
     max_jobs = 4
