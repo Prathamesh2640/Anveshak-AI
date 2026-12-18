@@ -9,6 +9,7 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
+from prometheus_client import REGISTRY, generate_latest
 from redis.exceptions import RedisError
 from sqlalchemy.exc import OperationalError
 
@@ -255,6 +256,26 @@ async def test_a_store_that_is_down_is_503(api):
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "upstream_unavailable"
     assert "SELECT" not in json.dumps(response.json())
+
+
+async def test_a_refused_request_is_counted_with_its_status(api):
+    api.use(index=DeadIndex([]))
+    labels = {"route": "/v1/search", "status": "503"}
+    before = REGISTRY.get_sample_value("anv_request_duration_seconds_count", labels) or 0
+
+    await search(api)
+
+    assert REGISTRY.get_sample_value("anv_request_duration_seconds_count", labels) == before + 1
+
+
+async def test_the_metrics_hold_no_text_run_id_or_address(api):
+    answer = (await search(api, "how do zyzzyvamarker joins work")).json()
+
+    text = generate_latest().decode()
+
+    assert answer["results"] and 'route="/v1/search",status="200"' in text
+    for private in ("zyzzyvamarker", answer["run_id"], answer["thread_id"], "127.0.0.1"):
+        assert private not in text
 
 
 async def test_a_follow_up_is_not_answered_with_another_conversations_answer(api):

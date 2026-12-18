@@ -18,6 +18,7 @@ from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
 from anveshak.core.tenancy.limits import Limits, LlmPool
 from anveshak.workers.ingest import CardBudget, ingest_feed
+from anveshak.workers.metrics import serve
 
 ROOT = Path(__file__).parents[2]
 
@@ -66,10 +67,12 @@ async def startup(ctx: dict) -> None:
         polite=Polite(Fetcher(agent), cache, state, agent=agent),
         gateway=CardBudget(gateway, state, quota),
         embedder=load_models(settings.model_dir, ROOT / "models" / "manifest.json")[0],
+        metrics=serve(settings.worker_metrics_bind, settings.worker_metrics_port, state),
     )
 
 
 async def shutdown(ctx: dict) -> None:
+    await ctx["metrics"].stop()
     await ctx["client"].aclose()
     await ctx["state"].aclose()
     await ctx["cache"].aclose()
