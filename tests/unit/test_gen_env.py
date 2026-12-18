@@ -1,4 +1,6 @@
+import asyncio
 import base64
+import runpy
 import stat
 import subprocess
 import sys
@@ -11,7 +13,7 @@ from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from dotenv import dotenv_values
 
 from anveshak.admin.app import AdminSettings
-from anveshak.core.common.config import Settings
+from anveshak.core.common.config import CoreSettings, Settings
 from scripts.gen_env import ADDED, PASSWORDS, add_missing, create
 
 EXAMPLE = Path(__file__).parents[2] / ".env.example"
@@ -45,6 +47,14 @@ def test_never_overwrites_existing_secrets(tmp_path):
         create(EXAMPLE, tmp_path / ".env")
 
     assert (tmp_path / ".env").read_text() == "keep=me\n"
+
+
+def test_the_example_leaves_the_origin_check_off_in_development_with_a_secret_ready(tmp_path):
+    create(EXAMPLE, tmp_path / ".env")
+    env = dotenv_values(tmp_path / ".env")
+
+    assert env["ENFORCE_ORIGIN_AUTH"] == "false"
+    assert "ORIGIN_AUTH_SECRET" in ADDED and len(env["ORIGIN_AUTH_SECRET"] or "") >= 32
 
 
 def test_the_new_secrets_are_generated_and_distinct(tmp_path):
@@ -236,17 +246,36 @@ def test_the_production_settings(prod):
     }
 
 
-def test_the_names_are_ones_the_code_reads(prod):
+@pytest.mark.parametrize(
+    "file, settings, stand_ins",
+    [
+        ("api.env", Settings, {}),
+        ("worker.env", CoreSettings, {}),
+        # the container's own address, which allowed_bind learns with the production stack
+        ("admin.env", AdminSettings, {"admin_bind": "127.0.0.1"}),
+        ("migrate.env", None, {}),  # migrations/env.py holds its own class
+    ],
+)
+def test_each_service_starts_from_its_own_file_and_reads_every_name_in_it(
+    prod, monkeypatch, file, settings, stand_ins
+):
     target, files, _ = prod
-    later = {"ORIGIN_AUTH_SECRET", "ENFORCE_ORIGIN_AUTH"}  # task 9 adds these fields
-    for name, settings in (("api.env", Settings), ("worker.env", Settings), ("admin.env", AdminSettings)):
-        assert {key.lower() for key in set(files[name]) - later} <= set(settings.model_fields), name
+    if settings is None:
+        monkeypatch.setattr(asyncio, "run", lambda coroutine: coroutine.close())  # load it, run nothing
+        settings = runpy.run_path(str(ROOT / "migrations" / "env.py"))["OwnerSettings"]
+    for name in settings.model_fields:  # only the file speaks
+        monkeypatch.delenv(name.upper(), raising=False)
 
+    loaded = settings(_env_file=target / file, **stand_ins)
+
+    assert {name.upper() for name in loaded.model_fields_set} == set(files[file])
+
+
+def test_postgres_gets_the_names_its_image_reads(prod):
+    _, files, _ = prod
     compose = yaml.safe_load((ROOT / "infra" / "compose.dev.yml").read_text(encoding="utf-8"))
-    assert set(files["postgres.env"]) == set(compose["services"]["postgres"]["environment"])
 
-    loaded = Settings(_env_file=target / "api.env")
-    assert loaded.public_base_url.startswith("https://") and loaded.redis_cache_port == 6379
+    assert set(files["postgres.env"]) == set(compose["services"]["postgres"]["environment"])
 
 
 def test_the_worker_gets_the_keys_of_the_tier_that_makes_cards(prod):

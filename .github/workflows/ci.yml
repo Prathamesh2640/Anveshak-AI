@@ -183,7 +183,7 @@ jobs:
       - name: Build the image and ask it whether it is ready
         run: |
           docker build -f infra/docker/Dockerfile -t anveshak:ci .
-          grep -E '^(DB_|REDIS_|ANV_APP_PASSWORD|JWT_|IP_HASH_SECRET|CANARY_TOKEN_SEED)' .env > app.env
+          grep -E '^(ENV=|DB_|REDIS_|ANV_APP_PASSWORD|JWT_|IP_HASH_SECRET|CANARY_TOKEN_SEED)' .env > app.env
           docker run -d --name api --network host --env-file app.env anveshak:ci
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/readyz
       - name: Search with no keys, models or cards, and load the worker

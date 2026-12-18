@@ -20,8 +20,9 @@ PASSWORDS = (
     "ANV_MAINT_PASSWORD",
     "ANV_MONITOR_PASSWORD",
 )
-# for address hashing and cache keys, the prompt canaries, the admin listener, and Grafana's admin login
-ADDED = ("IP_HASH_SECRET", "CANARY_TOKEN_SEED", "ADMIN_TOKEN", "GRAFANA_ADMIN_PASSWORD")
+# for address hashing and cache keys, the prompt canaries, the admin listener, Grafana's admin login, and the
+# origin check
+ADDED = ("IP_HASH_SECRET", "CANARY_TOKEN_SEED", "ADMIN_TOKEN", "GRAFANA_ADMIN_PASSWORD", "ORIGIN_AUTH_SECRET")
 
 
 # --prod: which file gets which name. Nothing else is written.

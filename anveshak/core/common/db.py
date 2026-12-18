@@ -21,7 +21,7 @@ class Database:
         self, settings: DbPlace, *, role: str = "anv_app", password: SecretStr | None = None
     ) -> None:
         if password is None:
-            password = getattr(settings, "anv_app_password")  # noqa: B009 - only the api's settings have it
+            password = getattr(settings, "anv_app_password")  # noqa: B009 - the api's and the worker's settings have it
         assert password is not None
         url = URL.create(
             "postgresql+asyncpg",

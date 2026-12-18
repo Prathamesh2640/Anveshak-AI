@@ -15,7 +15,7 @@ import httpx
 import structlog
 from prometheus_client import Counter, Gauge
 
-from anveshak.core.common.config import Settings
+from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.files import PUBLIC_TEXT_NODES, Model, Node, RouterConfig, Tier
 from anveshak.core.common.ledger import Ledger, LLMCall
 from anveshak.core.common.providers import ProviderError, post_json
@@ -27,20 +27,20 @@ from anveshak.core.tenancy.limits import keyed
 class Endpoint:
     """How to reach one provider's OpenAI-compatible chat API. The page for each is named in a comment."""
 
-    url: Callable[[Settings], str]  # "" when not set up
-    key: Callable[[Settings], str]
+    url: Callable[[CoreSettings], str]  # "" when not set up
+    key: Callable[[CoreSettings], str]
     max_tokens_field: str = "max_completion_tokens"
     keyless: bool = False  # a local server needs no key
 
 
-def _workers_ai(settings: Settings) -> str:
+def _workers_ai(settings: CoreSettings) -> str:
     account = settings.cf_account_id
     return (
         f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions" if account else ""
     )
 
 
-def _local(settings: Settings) -> str:
+def _local(settings: CoreSettings) -> str:
     return f"{settings.llama_url.rstrip('/')}/v1/chat/completions" if settings.llama_url else ""
 
 
@@ -196,7 +196,7 @@ class Gateway:
     def __init__(
         self,
         router: RouterConfig,
-        settings: Settings,
+        settings: CoreSettings,
         client: httpx.AsyncClient,
         ledger: Ledger,
         *,
