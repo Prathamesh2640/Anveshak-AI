@@ -332,6 +332,16 @@ What every page and feed goes through.
 
 Written and checked on a development machine and in CI. Nothing is deployed.
 
+- CI workflows that publish, all switched off until the repository variable `GO_LIVE` is `true`. On a push to `main`,
+  after every check: build the app image tagged with the commit, refuse it if Trivy finds a high or critical
+  vulnerability that has a fix, push it to GHCR and point `prod` at it; build the web app and deploy it with its
+  Function to Cloudflare Pages; then wait until the public address reports that commit (needs the variable
+  `PUBLIC_URL`). The `release` workflow, run by hand with a commit sha, points `prod` at that commit's image, which is
+  how to roll back; the next merge to `main` moves `prod` forward again. None of these jobs has run.
+- On every pull request CI checks the workflow files with actionlint, builds the app image, starts the production stack
+  with secrets made for the run, checks what the proxy and the admin listener let in, runs the deploy script's smoke
+  test against it, and checks that the worker cannot reach the admin listener.
+
 - A Caddy configuration for the door in front of the api: a request without the origin secret gets 403, only the
   API's own paths are forwarded, `/metrics` is not one of them, bodies over 64 KB are refused, and the logs hold no
   headers, query strings or addresses. It refuses to load while the secret is empty.

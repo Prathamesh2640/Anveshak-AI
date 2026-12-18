@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# a newer push to a pull request replaces the older run; a run on main is left to finish
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
     runs-on: ubuntu-24.04
@@ -163,6 +168,9 @@ jobs:
           fi
           uv run python -m evals.gate d5 evals/reports/d5.json "$RUNNER_TEMP/d5-baseline.json"
 
+      - name: Check the workflow files
+        run: docker run --rm -v "$PWD:/repo:ro" --workdir /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
       - run: uv run pip-audit
       - name: Scan the history for secrets
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --no-banner
@@ -194,3 +202,168 @@ jobs:
           docker run --rm --env-file app.env anveshak:ci python -c "import anveshak.workers.main, anveshak.admin.app"
       - if: failure()
         run: docker logs api || true
+
+  # The production compose stack, with the image this commit makes and secrets made for the run.
+  prod-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      APP_IMAGE: anveshak:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the app image
+        run: docker build -f infra/docker/Dockerfile --build-arg APP_TAG="sha-$GITHUB_SHA" -t "$APP_IMAGE" .
+      - name: Start it the way the host does
+        run: |
+          set -euo pipefail
+          python3 -I scripts/gen_env.py --prod "$RUNNER_TEMP/env"
+          mkdir "$RUNNER_TEMP/models"
+          export ANV_ENV_DIR="$RUNNER_TEMP/env" ANV_MODEL_DIR="$RUNNER_TEMP/models"
+          printf 'ANV_ENV_DIR=%s\nANV_MODEL_DIR=%s\n' "$ANV_ENV_DIR" "$ANV_MODEL_DIR" >> "$GITHUB_ENV"
+          docker compose -f infra/compose.prod.yml run --rm migrate
+          docker compose -f infra/compose.prod.yml up -d --wait --wait-timeout 300
+      - name: Ask the front door and the admin listener who they let in
+        run: |
+          set -euo pipefail
+          expect() { # the status wanted, then curl's arguments, the address last
+            local want=$1 got
+            shift
+            got=$(curl --silent --output /dev/null --max-time 15 --write-out '%{http_code}' "$@") || true
+            if [ "$got" != "$want" ]; then echo "wanted $want, got $got from ${!#}"; exit 1; fi
+          }
+          origin=http://127.0.0.1:8080
+          auth=(-H "X-Origin-Auth: $(sed -n 's/^ORIGIN_AUTH_SECRET=//p' "$ANV_ENV_DIR/caddy.env")")
+          expect 403 "$origin/healthz"
+          expect 403 -H 'X-Origin-Auth: wrong' "$origin/healthz"
+          expect 404 "${auth[@]}" "$origin/metrics"
+          expect 200 "${auth[@]}" "$origin/readyz"
+          expect 200 "${auth[@]}" "$origin/v1/trust"
+          expect 403 http://127.0.0.1:8081/admin/flags
+      - name: Run the deploy script's own smoke test
+        run: |
+          python3 -c 'import sys, time; from pathlib import Path; from infra.host import deploy; env = Path(sys.argv[1]); sys.exit(not deploy.Deploy(deploy.run_command, deploy.http_request, time, env, env).smoke(sys.argv[2]))' "$ANV_ENV_DIR" "sha-$GITHUB_SHA"
+      - name: Prove the worker cannot reach the admin listener
+        run: |
+          docker compose -f infra/compose.prod.yml exec -T worker python - <<'PY'
+          import socket, sys
+          for host in ("admin", "172.31.1.10"):
+              try:
+                  socket.create_connection((host, 8081), 3).close()
+              except OSError:
+                  continue
+              sys.exit(f"the worker reached the admin listener at {host}")
+          PY
+      - if: failure()
+        run: docker compose -f infra/compose.prod.yml logs --no-color --tail 100 || true
+
+  # Everything below makes something public: nothing of it runs until the owner sets GO_LIVE to "true".
+  publish:
+    if: github.event_name == 'push' && vars.GO_LIVE == 'true'
+    needs: [web, check, prod-stack, backup-roundtrip, obs-config]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    concurrency: {group: prod, cancel-in-progress: false}
+    env:
+      IMAGE: ghcr.io/prathamesh2640/anveshak
+      TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    outputs:
+      moved: ${{ steps.promote.outputs.moved }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -f infra/docker/Dockerfile --build-arg APP_TAG="sha-$GITHUB_SHA" -t "$IMAGE:sha-$GITHUB_SHA" .
+      - name: Scan it for serious vulnerabilities that have a fix
+        run: |
+          docker save "$IMAGE:sha-$GITHUB_SHA" -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" "$TRIVY" \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+      - name: Push it, by commit and as main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:main"
+          docker push "$IMAGE:main"
+      - name: Point prod at it
+        id: promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # an older run that finishes late must not move prod backwards. Read main first: a failure there stops the job
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "main has moved on: the run of the newer commit moves prod"
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$IMAGE:prod" "$IMAGE:sha-$GITHUB_SHA"
+          echo "moved=true" >> "$GITHUB_OUTPUT"
+
+  pages:
+    if: github.event_name == 'push' && vars.GO_LIVE == 'true'
+    needs: [web, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: {group: pages, cancel-in-progress: false}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy the site and its Function
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ORIGIN_AUTH_SECRET: ${{ secrets.ORIGIN_AUTH_SECRET }}
+          ORIGIN_URL: ${{ secrets.ORIGIN_URL }}
+          WRANGLER_SEND_METRICS: "false"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "main has moved on: the run of the newer commit deploys the site"
+            exit 0
+          fi
+          wrangler() { npx --no-install wrangler "$@"; }
+          wrangler pages project create anveshak-ai --production-branch main || true # fails once it exists
+          # before the deploy: a deployment takes the secrets there are when it is made; values go on stdin
+          for name in ORIGIN_AUTH_SECRET ORIGIN_URL; do
+            if [ -n "${!name}" ]; then
+              printf '%s' "${!name}" | wrangler pages secret put "$name" --project-name anveshak-ai
+            fi
+          done
+          wrangler pages deploy dist --project-name anveshak-ai --branch main
+
+  public-smoke:
+    needs: [publish, pages]
+    if: vars.GO_LIVE == 'true' && needs.publish.outputs.moved == 'true' && vars.PUBLIC_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Wait until the public address runs this commit
+        run: |
+          deadline=$((SECONDS + 720)) # the host looks every five minutes, and the api then loads its models
+          until [ "$(curl --silent --max-time 15 "$PUBLIC_URL/healthz" | jq -r .release 2> /dev/null)" = "sha-$SHA" ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then echo "$PUBLIC_URL does not run sha-$SHA"; exit 1; fi
+            sleep 20
+          done
