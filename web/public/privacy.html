@@ -60,9 +60,30 @@
         </li>
         <li>
           A record of each call to a provider: which one, when and how big, without any search text. A call made for
-          your search carries your session id until you delete your data. This has no end date yet.
+          your search carries your session id until your data is deleted. The record itself is deleted after 90 days.
         </li>
         <li>Descriptions of public web pages and short passages from them, which summaries quote.</li>
+      </ul>
+
+      <h2>What is kept to stop misuse</h2>
+      <ul>
+        <li>
+          Counts of what your session and your IP address have asked for, and a score for refused requests, so that
+          the limits can be applied. They are filed under the session id and a hash of your IP address that changes
+          every day. They are gone within 2 days, except that a ban our operator has set by hand lasts until it ends, at
+          most 30 days.
+        </li>
+        <li>
+          A log entry, made when enough has been refused to slow down or block a session or an address, and when a
+          request looks unsafe or like an attempt to trick the model. It holds the session id together with a hash of
+          your IP address (sometimes only one of the two), what kind of thing happened and when, never what you typed.
+          The log is kept for 90 days. <strong>Delete my data</strong> does not remove it, and neither does the end of
+          your session.
+        </li>
+        <li>
+          When our operator bans or unbans by hand, a note of it, with the session id or the address hash, is kept with
+          no end date yet.
+        </li>
       </ul>
 
       <h2>For how long</h2>
@@ -73,8 +94,10 @@
         </li>
         <li>
           Your history lists the searches of the last 30 days. Older searches and your feedback stay stored, and are in
-          your export, until you delete them: Anveshak does not yet delete them on a timer. That is also true after your
-          session has ended, when the buttons below can no longer reach them.
+          your export, until you delete your data or your session ends.
+        </li>
+        <li>
+          When your session has ended, a clean-up that runs every hour deletes it, with its searches and your feedback.
         </li>
         <li>Cached answers, and whether a search could be served at all, are kept for 1 day.</li>
         <li>
@@ -85,14 +108,19 @@
           After you delete your data, the random id of the deleted session stays on a refuse-list for 90 days, so that
           its cookie cannot be used again.
         </li>
+        <li>
+          An encrypted backup of the database is made every night. A backup is deleted about 30 days after it was made,
+          so something deleted from Anveshak can still be in one until then.
+        </li>
       </ul>
 
       <h2>See it, take it, delete it</h2>
       <p>
         Open <strong>History</strong> on the search page. <strong>Export my data</strong> downloads what your session
         holds as one file (a very large history is cut to the newest 2,000 searches). <strong>Delete my data</strong>
-        removes the session, its searches and its feedback at once. It does not remove what is stored without your name
-        on it: cached answers go within a day, and topic counts and provider records stay.
+        removes the session, its searches and its feedback at once; backups keep them for a while, as said above. It
+        does not remove what is stored without your name on it (cached answers go within a day, provider records after 90
+        days, and topic counts stay), or what is kept to stop misuse.
       </p>
 
       <h2>Who else sees anything</h2>
