@@ -140,9 +140,11 @@ class Budget:
     ) -> None:
         self.allow, self.broken, self.refuse, self.under = allow, broken, refuse, under
         self.told: list[tuple] = []
+        self.batches: list[bool] = []  # the `batch` of each reserve, kept apart so `told` stays as it was
 
     async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool:
         self.told.append(("reserve", quota, tokens))
+        self.batches.append(batch)
         if isinstance(self.allow, Exception):
             raise self.allow
         return self.allow and quota not in self.refuse

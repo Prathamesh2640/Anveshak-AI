@@ -350,3 +350,12 @@ async def test_logs_and_metric_labels_hold_no_prompt_user_text_or_key(settings, 
     labels = {value for metric in REGISTRY.collect() for s in metric.samples for value in s.labels.values()}
     assert not [v for v in labels if PROMPT in v or KEY in v or "rules" == v]
     assert PROMPT not in caplog.text and KEY not in caplog.text
+
+
+@pytest.mark.parametrize(("node", "batch"), [("card", True), ("intent", False)])
+async def test_only_background_card_calls_reserve_from_the_batch_share(node, batch, settings):
+    budget = Budget()
+
+    await ask(config(M1, node=node), settings, Wire(), budget=budget, node=node)
+
+    assert budget.batches == [batch]
