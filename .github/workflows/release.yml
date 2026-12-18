@@ -1,0 +1,55 @@
+# Point `prod` at an image CI already built and pushed: an earlier commit's rolls production back.
+# The host picks it up within five minutes (infra/host/deploy.py).
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit sha whose image production should run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    if: vars.GO_LIVE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    concurrency: {group: prod, cancel-in-progress: false}
+    env:
+      IMAGE: ghcr.io/prathamesh2640/anveshak
+      SHA: ${{ inputs.sha }}
+    steps:
+      - name: Check the sha
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "give the full, lower-case commit sha"; exit 1; fi
+      - name: Point prod at that commit's image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools inspect "$IMAGE:sha-$SHA" > /dev/null # it was built and pushed
+          docker buildx imagetools create --tag "$IMAGE:prod" "$IMAGE:sha-$SHA"
+
+  public-smoke:
+    needs: promote
+    if: vars.GO_LIVE == 'true' && vars.PUBLIC_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      SHA: ${{ inputs.sha }}
+    steps:
+      - name: Wait until the public address runs this commit
+        run: |
+          deadline=$((SECONDS + 720)) # the host looks every five minutes, and the api then loads its models
+          until [ "$(curl --silent --max-time 15 "$PUBLIC_URL/healthz" | jq -r .release 2> /dev/null)" = "sha-$SHA" ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then echo "$PUBLIC_URL does not run sha-$SHA"; exit 1; fi
+            sleep 20
+          done
