@@ -96,7 +96,7 @@ _SHOWN = (
 _SESSION = "SELECT created_at, last_seen_at, expires_at FROM principals WHERE id = :principal"
 _ALL_RUNS = (
     "SELECT id AS run_id, thread_id, mode, query_scrubbed AS query, language, intent, assumptions, state,"
-    " degraded, manifest - 'cache' - 'scope' AS manifest, stage_ms, created_at, finished_at FROM runs"
+    " degraded, manifest - 'cache' - 'scope' AS manifest, created_at, finished_at FROM runs"
     " ORDER BY created_at DESC, id DESC"
     " LIMIT :limit"
 )
@@ -136,10 +136,8 @@ async def stored_run(db: Database, principal: UUID, run_id: UUID) -> Row | None:
 
 
 # row-level security: this session's rows and no other's
-_DAYS = (
-    "SELECT day, searches, cache_hits, llm_units AS llm_calls, tokens FROM usage_daily"
-    " WHERE day >= :since ORDER BY day DESC"
-)
+# not the cache hits or the model use: either would say that somebody else had just searched the same
+_DAYS = "SELECT day, searches FROM usage_daily WHERE day >= :since ORDER BY day DESC"
 
 
 async def daily_usage(db: Database, principal: UUID, since: date) -> list[Row]:

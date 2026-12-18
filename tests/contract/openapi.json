@@ -319,18 +319,6 @@
             "title": "Run Id",
             "type": "string"
           },
-          "stage_ms": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stage Ms"
-          },
           "state": {
             "anyOf": [
               {
@@ -359,7 +347,6 @@
           "state",
           "degraded",
           "manifest",
-          "stage_ms",
           "created_at",
           "finished_at",
           "results"
@@ -1110,34 +1097,19 @@
       },
       "UsageDay": {
         "properties": {
-          "cache_hits": {
-            "title": "Cache Hits",
-            "type": "integer"
-          },
           "day": {
             "format": "date",
             "title": "Day",
             "type": "string"
           },
-          "llm_calls": {
-            "title": "Llm Calls",
-            "type": "integer"
-          },
           "searches": {
             "title": "Searches",
-            "type": "integer"
-          },
-          "tokens": {
-            "title": "Tokens",
             "type": "integer"
           }
         },
         "required": [
           "day",
-          "searches",
-          "cache_hits",
-          "llm_calls",
-          "tokens"
+          "searches"
         ],
         "title": "UsageDay",
         "type": "object"

@@ -672,9 +672,11 @@ async def test_callers_are_told_neither_the_cache_nor_the_gates_verdict(admin, a
     (done_line,) = [block for block in streamed.text.split("\n\n") if "event: done" in block]
     export = await api.get("/v1/sessions/export", headers=mine)
 
-    told = [json.loads(done_line.split("data: ", 1)[1])["manifest"]]
-    told += [run["manifest"] for run in export.json()["runs"]]
+    done, runs = json.loads(done_line.split("data: ", 1)[1]), export.json()["runs"]
+    told = [done["manifest"], *[run["manifest"] for run in runs]]
     assert len(told) > 1 and not [m for m in told if "cache" in m or "scope" in m]
+    # nor how long each stage took: a cached answer has stages missing, or somebody else's timings
+    assert not [one for one in [done, *runs] if "stage_ms" in one]
 
 
 async def test_a_run_nobody_made_is_a_404(admin, maint):

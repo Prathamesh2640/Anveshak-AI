@@ -64,8 +64,7 @@ async def test_a_session_sees_what_it_used_today_and_what_the_last_seven_days_ca
     )
     assert seen["strict_limits"] is False
     assert seen["days"] == [
-        {"day": day, "searches": number, "cache_hits": 1, "llm_calls": 2, "tokens": 155}
-        for day, number in zip(kept, (2, 5), strict=True)
+        {"day": day, "searches": number} for day, number in zip(kept, (2, 5), strict=True)
     ]
 
 
@@ -138,9 +137,8 @@ async def test_the_export_holds_this_sessions_daily_usage_and_nobody_elses(api, 
 
     exported = (await api.get("/v1/sessions/export", headers=mine)).json()
 
-    assert exported["usage_daily"] == [
-        {"day": day, "searches": 3, "cache_hits": 1, "llm_calls": 2, "tokens": 155}
-    ]
+    # cache hits and model use would tell a caller that somebody else had just searched the same
+    assert exported["usage_daily"] == [{"day": day, "searches": 3}]
 
 
 async def test_usage_is_in_the_contract_as_a_read(api):
