@@ -606,27 +606,6 @@ async def test_neither_logs_nor_events_hold_an_address_a_token_or_the_words(
         assert secret not in said
 
 
-@pytest.mark.parametrize("env", ["prod", "staging", ""])
-def test_the_always_pass_test_secret_stops_a_production_process(settings, env):
-    from pydantic import SecretStr
-
-    unsafe = settings.model_copy(
-        update={"env": env, "turnstile_secret": SecretStr("1x0000000000000000000000000000000AA")}
-    )
-    with pytest.raises(RuntimeError, match="TURNSTILE_SECRET") as refused:
-        create_app(unsafe)
-    assert "1x000" not in str(refused.value)
-
-
-def test_the_always_pass_test_secret_is_fine_in_development(settings):
-    from pydantic import SecretStr
-
-    safe = settings.model_copy(
-        update={"env": "dev", "turnstile_secret": SecretStr("1x0000000000000000000000000000000AA")}
-    )
-    assert create_app(safe)
-
-
 async def test_what_the_address_bucket_refuses_earns_the_address_nothing(api, state):
     """A page elsewhere can make its visitor's browser send these, with hidden images and no Origin."""
     subject = address(api)

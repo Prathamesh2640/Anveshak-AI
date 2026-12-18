@@ -7,7 +7,7 @@ import httpx
 from arq import func
 from arq.connections import RedisSettings
 
-from anveshak.core.common.config import Settings
+from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.db import Database
 from anveshak.core.common.files import check_quotas, load_quotas, load_router, load_tenancy
 from anveshak.core.common.ledger import DbLedger
@@ -23,7 +23,7 @@ from anveshak.workers.metrics import serve
 ROOT = Path(__file__).parents[2]
 
 
-def redis_settings(settings: Settings) -> RedisSettings:
+def redis_settings(settings: CoreSettings) -> RedisSettings:
     """The queue lives in the store that never evicts."""
     return RedisSettings(
         host=settings.redis_state_host,
@@ -34,7 +34,7 @@ def redis_settings(settings: Settings) -> RedisSettings:
 
 
 async def startup(ctx: dict) -> None:
-    settings = Settings()
+    settings = CoreSettings()
     setup_logging(settings.log_level)
     database = Database(settings)
     state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
@@ -86,7 +86,7 @@ class WorkerSettings:
         func(ingest_pages, keep_result=86_400),
         func(recard_cards, keep_result=86_400),
     ]
-    redis_settings = redis_settings(Settings())
+    redis_settings = redis_settings(CoreSettings())
     on_startup = startup
     on_shutdown = shutdown
     max_jobs = 4

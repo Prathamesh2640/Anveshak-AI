@@ -524,6 +524,7 @@ def _settings() -> Settings:
     unused = "offline: no service is reached"
     return Settings(
         _env_file=None,  # type: ignore[call-arg]
+        env="dev",  # nothing is served: production's refusals do not apply
         anv_app_password=unused,
         jwt_private_key_b64=unused,
         jwt_kid="d5",

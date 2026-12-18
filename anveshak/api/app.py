@@ -39,14 +39,8 @@ async def _metrics() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-# Cloudflare's published test secret: it calls every token solved
-_ALWAYS_PASSES = "1x0000000000000000000000000000000AA"
-
-
 def create_app(settings: Settings) -> FastAPI:
     setup_logging(settings.log_level)
-    if settings.env != "dev" and settings.turnstile_secret.get_secret_value() == _ALWAYS_PASSES:
-        raise RuntimeError("TURNSTILE_SECRET is Cloudflare's test secret, which lets every bot through")
     db = Database(settings)
     redis_state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
     redis_cache = connect(settings.redis_cache_host, settings.redis_cache_port, settings.redis_password)

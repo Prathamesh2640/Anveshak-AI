@@ -7,7 +7,7 @@ from typing import Any
 from arq import create_pool
 from sqlalchemy import text
 
-from anveshak.core.common.config import Settings
+from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.db import Database
 from anveshak.workers.main import redis_settings
 
@@ -56,7 +56,7 @@ async def report(db: Database, queue: Any) -> list[str]:
 
 
 async def main() -> None:
-    settings = Settings()
+    settings = CoreSettings()
     database = Database(settings)
     queue = await create_pool(redis_settings(settings))
     try:

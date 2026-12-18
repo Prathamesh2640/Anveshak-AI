@@ -17,7 +17,7 @@ from arq import create_pool
 from anveshak.core.cards.card import BATCH
 from anveshak.core.cards.feeds import parse_feed
 from anveshak.core.cards.store import unwritten
-from anveshak.core.common.config import Settings
+from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.db import Database
 from anveshak.core.common.redis import connect
 from anveshak.core.guard.fetch import Fetcher, FetchRefused, Polite
@@ -148,7 +148,7 @@ async def check(
 
 async def _main(arguments: argparse.Namespace) -> int:
     kinds: list[Listed] = list(LISTS) if arguments.kind == "all" else [arguments.kind]
-    settings = Settings()
+    settings = CoreSettings()
     try:
         if arguments.check:
             state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
