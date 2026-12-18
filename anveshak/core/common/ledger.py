@@ -61,8 +61,8 @@ class MemoryLedger:
 
 _LLM = text(
     "INSERT INTO llm_calls (node, provider, model, tier, status, tokens_in, tokens_out, latency_ms,"
-    " run_id, principal_id, shadow_cost_usd, cache) VALUES (:node, :provider, :model, :tier, :status,"
-    " :tokens_in, :tokens_out, :latency_ms, :run_id, :principal_id, :shadow_cost_usd, 'none')"
+    " run_id, principal_id, shadow_cost_usd, route, cache) VALUES (:node, :provider, :model, :tier, :status,"
+    " :tokens_in, :tokens_out, :latency_ms, :run_id, :principal_id, :shadow_cost_usd, :route, 'none')"
 )
 _PROVIDER = text(
     "INSERT INTO provider_calls (provider, endpoint, status, latency_ms, units)"
@@ -76,10 +76,6 @@ class DbLedger:
 
     async def llm_call(self, call: LLMCall) -> None:
         values = asdict(call)
-        # ponytail: the run's row does not exist yet when its calls are made, and `route` has no column until
-        # migration 0011 (which also lets run_id be written): both are left out until then.
-        del values["route"]
-        values["run_id"] = None
         if call.shadow_cost_usd is not None:
             values["shadow_cost_usd"] = round(call.shadow_cost_usd, 6)
         await self._write(_LLM, values)

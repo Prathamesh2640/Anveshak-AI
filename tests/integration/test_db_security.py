@@ -101,9 +101,7 @@ async def test_a_principal_cannot_write_rows_for_another(db, two_principals):
     a, b = two_principals
     with pytest.raises(DBAPIError, match="row-level security"):
         async with db.principal_tx(a) as connection:
-            await connection.execute(
-                text("INSERT INTO usage_daily (principal_id, day) VALUES (:b, current_date - 1)"), {"b": b}
-            )
+            await connection.execute(text("INSERT INTO session_memory VALUES (:b, 'other', '1')"), {"b": b})
 
 
 async def test_deleting_a_principal_removes_everything_it_owns(db, maint, two_principals):
@@ -269,6 +267,10 @@ LLM_ROW = (
     "INSERT INTO llm_calls (principal_id, node, provider, model, tier, status, cache)"
     " VALUES ($1, 'summary', 'groq', 'test-model', 'T1', 'ok', 'none')"
 )
+LLM_ROW_ROUTE = (
+    "INSERT INTO llm_calls (run_id, node, provider, model, tier, status, route)"
+    " VALUES ($1, 'summary', 'test', 'test-model', 'T1', 'ok', $2)"
+)
 PROVIDER_ROW = (
     "INSERT INTO provider_calls (provider, endpoint, status, units) VALUES ('test', '/search', 200, 1)"
 )
@@ -306,6 +308,87 @@ async def test_the_application_cannot_rewrite_the_ledger(statement):
         await connection.close()
 
 
+async def test_a_call_may_name_a_run_whose_row_does_not_exist_yet(maint):
+    run = uuid7()
+    connection = await connect("anv_app")
+    try:
+        await connection.execute(LLM_ROW_ROUTE, run, "default")
+        assert await maint.fetchval("SELECT count(*) FROM llm_calls WHERE run_id = $1", run) == 1
+    finally:
+        await connection.close()
+        await maint.execute("DELETE FROM llm_calls WHERE run_id = $1", run)
+
+
+async def test_a_calls_route_is_one_of_three_and_defaults_to_the_first(maint):
+    run = uuid7()
+    connection = await connect("anv_app")
+    try:
+        for route in ("fallback", "escalated"):
+            await connection.execute(LLM_ROW_ROUTE, run, route)
+        await connection.execute(
+            "INSERT INTO llm_calls (run_id, node, provider, model, tier, status)"
+            " VALUES ($1, 'summary', 'test', 'test-model', 'T1', 'ok')",
+            run,
+        )
+        rows = await maint.fetch("SELECT route FROM llm_calls WHERE run_id = $1 ORDER BY id", run)
+        assert [row[0] for row in rows] == ["fallback", "escalated", "default"]
+        with pytest.raises(asyncpg.CheckViolationError):
+            await connection.execute(LLM_ROW_ROUTE, run, "other")
+    finally:
+        await connection.close()
+        await maint.execute("DELETE FROM llm_calls WHERE run_id = $1", run)
+
+
+@pytest.mark.parametrize(
+    "assignment",
+    ["tokens_in = -1", "tokens_out = -1", "latency_ms = -1", "shadow_cost_usd = -0.5"],
+)
+async def test_the_application_cannot_write_a_negative_amount_to_the_ledger(assignment):
+    column, value = assignment.split(" = ")
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.CheckViolationError):
+            await connection.execute(
+                f"INSERT INTO llm_calls (node, provider, model, tier, status, {column}) VALUES ('s', 'test', 'm', 'T1', 'ok', {value})"
+            )
+    finally:
+        await connection.close()
+
+
+@pytest.mark.parametrize("column", ["id", "created_at"])
+async def test_the_application_cannot_choose_a_calls_id_or_time(column):
+    value = "now()" if column == "created_at" else "1"
+    connection = await connect("anv_app")
+    try:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await connection.execute(
+                f"INSERT INTO llm_calls ({column}, node, provider, model, tier, status)"
+                f" OVERRIDING SYSTEM VALUE VALUES ({value}, 's', 'test', 'm', 'T1', 'ok')"
+            )
+    finally:
+        await connection.close()
+
+
+async def test_the_application_reads_its_own_usage_but_cannot_write_it(db, maint, two_principals):
+    a, _ = two_principals
+    async with db.principal_tx(a) as connection:
+        assert await owners(connection, "usage_daily") == [a]
+    connection = await connect("anv_app")
+    try:
+        async with connection.transaction():
+            await connection.execute("SELECT set_config('app.principal', $1, true)", str(a))
+            for statement in (
+                "INSERT INTO usage_daily (principal_id, day) VALUES ($1, current_date - 1)",
+                "UPDATE usage_daily SET searches = 9 WHERE principal_id = $1",
+                "DELETE FROM usage_daily WHERE principal_id = $1",
+            ):
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    async with connection.transaction():  # a savepoint: the refusal must not poison the rest
+                        await connection.execute(statement, a)
+    finally:
+        await connection.close()
+
+
 @pytest.mark.parametrize("table", ["llm_calls", "provider_calls"])
 async def test_the_admin_sql_role_cannot_read_the_ledger(table):
     connection = await connect("anv_pub_ro")
@@ -316,7 +399,9 @@ async def test_the_admin_sql_role_cannot_read_the_ledger(table):
         await connection.close()
 
 
-async def test_deleting_a_session_leaves_the_ledger_with_no_link_to_it(db, maint, two_principals):
+async def test_deleting_a_session_leaves_its_calls_with_no_principal_and_a_run_id_that_finds_nothing(
+    db, maint, two_principals
+):
     a, _ = two_principals
     run = await maint.fetchval("SELECT id FROM runs WHERE principal_id = $1", a)
     row = await maint.fetchval(
@@ -330,7 +415,8 @@ async def test_deleting_a_session_leaves_the_ledger_with_no_link_to_it(db, maint
             await connection.execute(text("DELETE FROM principals WHERE id = :a"), {"a": a})
 
         found = await maint.fetchrow("SELECT principal_id, run_id FROM llm_calls WHERE id = $1", row)
-        assert found is not None and tuple(found) == (None, None)
+        assert found is not None and tuple(found) == (None, run)
+        assert await maint.fetchval("SELECT count(*) FROM runs WHERE id = $1", run) == 0
     finally:
         await maint.execute("DELETE FROM llm_calls WHERE id = $1", row)
 
