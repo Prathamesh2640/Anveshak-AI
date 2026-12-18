@@ -3,7 +3,7 @@ import pytest
 from anveshak.core.common.files import LLMQuota
 from anveshak.core.common.providers import ProviderError
 from anveshak.workers.ingest import CardBudget
-from anveshak.workers.seed import LISTS, Refused, read_list, seed
+from anveshak.workers.seed import LISTS, Refused, read_list, recard, seed
 
 DRAFT = "# DRAFT\nhttps://one.example/feed\n"
 
@@ -95,6 +95,24 @@ async def test_pages_are_queued_five_to_a_job_and_one_site_to_a_job(tmp_path):
     ]
     assert "7 pages, at most 3 model calls" in said
     assert said[-1] == "queued 0 jobs"
+
+
+async def test_cards_to_redo_are_queued_five_to_a_job_and_one_site_to_a_job():
+    queue, said = Queue(), []
+    cards = [*((f"a{n}", "one.example") for n in range(6)), ("b", "two.example")]
+
+    with pytest.raises(Refused, match="yes"):
+        await recard(cards, queue, ask=lambda _: "no", say=said.append)
+    assert queue.jobs == []
+
+    await recard(cards, queue, ask=lambda _: "yes", say=said.append)
+
+    assert [(name, args) for name, args, _ in queue.jobs] == [
+        ("recard_cards", (["a0", "a1", "a2", "a3", "a4"],)),
+        ("recard_cards", (["a5"],)),
+        ("recard_cards", (["b"],)),
+    ]
+    assert "7 cards, at most 3 model calls" in said and said[-1] == "queued 3 jobs"
 
 
 class Store:

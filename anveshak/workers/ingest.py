@@ -1,4 +1,5 @@
-"""A feed, or a few listed pages, become cards. Running a job again skips what is there and not expired."""
+"""A feed, or a few listed pages, become cards; a card made without the model is written by it later.
+Running a job again skips what is done and not expired."""
 
 import asyncio
 import random
@@ -13,7 +14,7 @@ from arq import Retry
 from anveshak.core import PIPELINE_VERSION
 from anveshak.core.cards.card import CardWriter, Source, make_cards
 from anveshak.core.cards.feeds import Entry, parse_feed
-from anveshak.core.cards.store import held, store_cards
+from anveshak.core.cards.store import held, rewrite, store_cards, stored
 from anveshak.core.common.files import LLMQuota
 from anveshak.core.common.providers import ProviderError
 from anveshak.core.gateway.gateway import LLMResult
@@ -106,6 +107,20 @@ async def ingest_pages(ctx: dict, urls: list[str]) -> int:
     """Cards stored from listed pages. One we may not or cannot read is left for the next run."""
     by_address = {canonical_url(url): Entry(url, "", "", None, None) for url in urls}
     return await _store(ctx, await _read_new(ctx, by_address, "pages"))
+
+
+async def recard_cards(ctx: dict, ids: list[str]) -> int:
+    """Model fields written onto stored cards that have none, from their stored text. Nothing is fetched.
+    A card the model says nothing of is left for the next run."""
+    found = await stored(ctx["db"], ids)
+    cards = await make_cards([source for _, source in found], ctx["gateway"])
+    written = [
+        (card_id, card)
+        for (card_id, _), card in zip(found, cards, strict=True)
+        if card.topics or card.audience_level
+    ]
+    await rewrite(ctx["db"], written, ctx["embedder"])
+    return len(written)
 
 
 async def _read_new(ctx: dict, by_address: dict[str, Entry], adapter: str) -> list[Source]:

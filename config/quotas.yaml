@@ -3,8 +3,9 @@
 llm:
   # rpd and tpm read from the response headers; rpm and tpd from console.groq.com/docs/rate-limits. Per model.
   groq: {rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000}
-  # AI Studio shows these for the pinned model. While null, cards are built without the model.
-  gemini: {rpm: null, rpd: null, tpm: null, tpd: null}
+  # AI Studio's rate-limit page for the pinned model, read 2026-12-18; no daily token limit is shown. While any of
+  # rpm, rpd and tpm is null, cards are built without the model.
+  gemini: {rpm: 15, rpd: 500, tpm: 250000, tpd: null}
   # gpt-oss-120b has its own Groq quota. null until the owner reads it from the response headers (OW5a): the pool
   # refuses a quota with rpd null, so nothing escalates onto it yet.
   groq-120b: {rpm: null, rpd: null, tpm: null, tpd: null}

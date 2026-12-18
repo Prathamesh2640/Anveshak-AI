@@ -1,4 +1,5 @@
-"""Queue what config/seeds lists: `uv run python -m anveshak.workers.seed [--kind page] [--check] [--yes]`."""
+"""Queue what config/seeds lists: `uv run python -m anveshak.workers.seed [--kind page] [--check] [--yes]`.
+`--recard` queues instead the stored cards the model has not written."""
 
 import argparse
 import asyncio
@@ -16,7 +17,9 @@ from arq import create_pool
 
 from anveshak.core.cards.card import BATCH
 from anveshak.core.cards.feeds import parse_feed
+from anveshak.core.cards.store import unwritten
 from anveshak.core.common.config import Settings
+from anveshak.core.common.db import Database
 from anveshak.core.common.redis import connect
 from anveshak.core.guard.fetch import Fetcher, FetchRefused, Polite
 from anveshak.core.guard.sanitize import extract
@@ -77,20 +80,44 @@ async def seed(
         say(f"{len(feeds)} feeds, at most {_CALLS_PER_FEED * len(feeds)} model calls")
     if pages:
         say(f"{len(pages)} pages, at most {len(batches)} model calls")
-    if ask("Type yes to queue them: ") != "yes":
-        raise Refused("nothing queued: the answer was not yes")
-    today = datetime.now(UTC).date().isoformat()
-
-    async def put(name: str, key: str, *args: Any) -> bool:
-        job_id = f"{name}:{hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()}:{today}"
-        return await queue.enqueue_job(name, *args, _job_id=job_id) is not None
-
+    _confirm(ask)
     queued = 0
     for url, kind in feeds:
-        queued += await put("ingest_feed", url, url, kind)
+        queued += await _put(queue, "ingest_feed", url, url, kind)
     for batch in batches:
-        queued += await put("ingest_pages", " ".join(batch), batch)
+        queued += await _put(queue, "ingest_pages", " ".join(batch), batch)
     say(f"queued {queued} jobs")
+
+
+async def recard(
+    cards: list[tuple[str, str]],
+    queue: Any,
+    ask: Callable[[str], str] = input,
+    say: Callable[[str], None] = print,
+) -> None:
+    """Queue the given (id, site) cards for the model, one site to a job."""
+    batches = []
+    for _, site in groupby(sorted(cards, key=lambda card: card[1]), key=lambda card: card[1]):
+        same = [card_id for card_id, _ in site]
+        batches += [same[start : start + BATCH] for start in range(0, len(same), BATCH)]
+    say(f"{len(cards)} cards, at most {len(batches)} model calls")
+    _confirm(ask)
+    queued = 0
+    for batch in batches:
+        queued += await _put(queue, "recard_cards", " ".join(batch), batch)
+    say(f"queued {queued} jobs")
+
+
+def _confirm(ask: Callable[[str], str]) -> None:
+    if ask("Type yes to queue them: ") != "yes":
+        raise Refused("nothing queued: the answer was not yes")
+
+
+async def _put(queue: Any, name: str, key: str, *args: Any) -> bool:
+    """One job a day for the same work."""
+    today = datetime.now(UTC).date().isoformat()
+    job_id = f"{name}:{hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()}:{today}"
+    return await queue.enqueue_job(name, *args, _job_id=job_id) is not None
 
 
 def _site(url: str) -> str:
@@ -130,8 +157,16 @@ async def _main(arguments: argparse.Namespace) -> int:
                 await state.aclose()
         else:
             queue = await create_pool(redis_settings(settings))
+            ask = (lambda _: "yes") if arguments.yes else input
             try:
-                await seed(SEEDS, kinds, queue, ask=(lambda _: "yes") if arguments.yes else input)
+                if arguments.recard:
+                    database = Database(settings)
+                    try:
+                        await recard(await unwritten(database), queue, ask)
+                    finally:
+                        await database.close()
+                else:
+                    await seed(SEEDS, kinds, queue, ask)
             finally:
                 await queue.aclose()
     except Refused as refused:
@@ -145,6 +180,7 @@ def main() -> int:
     parser.add_argument("--kind", choices=[*LISTS, "all"], default="all")
     parser.add_argument("--check", action="store_true", help="fetch each address once; store nothing")
     parser.add_argument("--yes", action="store_true", help="do not ask before queueing")
+    parser.add_argument("--recard", action="store_true", help="queue stored cards the model has not written")
     return asyncio.run(_main(parser.parse_args()))
 
 

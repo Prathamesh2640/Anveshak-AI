@@ -87,6 +87,7 @@ contact URL, then:
 ```powershell
 uv run python -m anveshak.workers.seed --check   # fetch each address once and report
 uv run python -m anveshak.workers.seed           # queue them (`--kind page` for the single pages only; repeat monthly)
+uv run python -m anveshak.workers.seed --recard  # cards stored while the card model was off or over its limit
 uv run arq anveshak.workers.main.WorkerSettings  # work through the queue
 uv run python -m anveshak.workers.status         # what is in the index
 ```

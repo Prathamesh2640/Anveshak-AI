@@ -7,11 +7,13 @@ from uuid import uuid4
 import pytest
 from arq import Retry
 
+from anveshak.core.cards.store import unwritten
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
+from anveshak.core.common.providers import ProviderError
 from anveshak.core.gateway.gateway import LLMResult
 from anveshak.core.guard.fetch import FetchRefused, Page
-from anveshak.workers.ingest import ingest_feed, ingest_pages
+from anveshak.workers.ingest import ingest_feed, ingest_pages, recard_cards
 
 WORDS = " ".join(f"word{n}" for n in range(250))
 
@@ -193,3 +195,52 @@ async def test_listed_pages_become_article_cards_once(ctx, site, maint):
     web.asked.clear()
     assert await ingest_pages(ctx, links) == 0
     assert web.asked == [] and ctx["gateway"].calls == 1
+
+
+class Silent:
+    """No model: over its limits, or none set."""
+
+    async def complete(self, node: str, system: str, user: str, **_) -> LLMResult:
+        raise ProviderError("gemini", "config")
+
+
+class Full(Writer):
+    async def complete(self, node: str, system: str, user: str, **_) -> LLMResult:
+        self.calls += 1
+        numbers = [int(n) for n in re.findall(r"^<<<SOURCE (\d+)>>>$", user, re.MULTILINE)]
+        cards = [
+            {"n": n, "gist": "Redone.", "language": "hi", "audience_level": "beginner", "topics": ["redis"]}
+            for n in numbers
+        ]
+        return LLMResult(json.dumps({"cards": cards}), "gemini", "page-model", 1, 1, 1)
+
+
+FIELDS = (
+    "SELECT id, gist, topics, audience_level, language, published, source_adapter, expires_at,"
+    " (SELECT string_agg(text, ' ' ORDER BY ord) FROM chunks WHERE card_id = cards.id) AS evidence"
+    " FROM cards WHERE canonical_url = $1"
+)
+
+
+async def test_a_card_made_without_the_model_is_redone_from_what_is_stored(ctx, site, maint):
+    web, link = ctx["polite"], f"{site}/course"
+    web.page(link)
+    ctx["gateway"] = Silent()
+    assert await ingest_pages(ctx, [link]) == 1
+    before = await maint.fetchrow(FIELDS, link)
+    assert (before["topics"], before["audience_level"]) == ([], None)
+    assert before["id"] in [card for card, _ in await unwritten(ctx["db"])]
+
+    assert await recard_cards(ctx, [before["id"]]) == 0  # still no model: the card is left as it is
+    assert await maint.fetchrow(FIELDS, link) == before
+
+    web.asked.clear()
+    ctx["gateway"] = Full()
+    assert await recard_cards(ctx, [before["id"]]) == 1
+
+    after = await maint.fetchrow(FIELDS, link)
+    assert (after["gist"], after["topics"], after["audience_level"]) == ("Redone.", ["redis"], "beginner")
+    assert after["language"] == "hi" and web.asked == []
+    kept = ("published", "source_adapter", "expires_at", "evidence")
+    assert [after[name] for name in kept] == [before[name] for name in kept]
+    assert before["id"] not in [card for card, _ in await unwritten(ctx["db"])]

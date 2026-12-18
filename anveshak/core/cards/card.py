@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 
 import structlog
@@ -108,6 +108,24 @@ def _joined(pieces: list[Chunk]) -> str:
         words += piece.text.split()[shared if piece.ord == last + 1 else 0 :]
         last = piece.ord
     return " ".join(words)
+
+
+def stored_source(row: Any, pieces: list[Chunk]) -> Source:
+    """A stored card as a source again, for the model to read. Nothing is fetched."""
+    said = _joined(pieces)
+    article = row.type == "article"
+    return Source(
+        url=row.url,
+        kind="blog" if article else "youtube" if row.type == "video" else "podcast",
+        adapter=row.source_adapter,
+        title=row.title,
+        description=row.gist if article else said or row.gist,
+        headings=[],
+        text=said if article else "",
+        published=row.published,
+        duration_min=row.duration_min,
+        language=row.language,
+    )
 
 
 def _screen(source: Source) -> _Screened:

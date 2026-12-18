@@ -10,7 +10,8 @@ import structlog
 from prometheus_client import Counter
 from sqlalchemy import text
 
-from anveshak.core.cards.card import NewCard
+from anveshak.core.cards.card import NewCard, Source, stored_source
+from anveshak.core.cards.chunk import Chunk
 from anveshak.core.common.db import Database
 from anveshak.core.rerank.rerank import card_text
 from anveshak.core.retrieval.embed import Embedder
@@ -69,6 +70,58 @@ _CHUNK = text(
     "INSERT INTO chunks (id, card_id, ord, text, expires_at)"
     " VALUES (:id, :card_id, :ord, :text, now() + CAST(:ttl AS interval))"
 )
+
+
+# a card the model never wrote: no topics and no level, or nobody knows its language
+_UNWRITTEN = "expires_at > now() AND (language IS NULL OR (topics = '{}' AND audience_level IS NULL))"
+_LIST_UNWRITTEN = text(f"SELECT id, source FROM cards WHERE {_UNWRITTEN} ORDER BY source, id")
+_STORED = text(
+    "SELECT id, url, type, title, gist, published, duration_min, language, source_adapter"
+    f" FROM cards WHERE id = ANY(:ids) AND {_UNWRITTEN} ORDER BY id"
+)
+_PIECES = text("SELECT card_id, ord, text FROM chunks WHERE card_id = ANY(:ids) ORDER BY card_id, ord")
+# only what the model writes: the evidence, the dates and the expiry stay as the page left them
+_REWRITE = text(
+    "UPDATE cards SET gist = :gist, topics = :topics, audience_level = :audience_level,"
+    " language = coalesce(:language, language),"
+    " injection_suspect = injection_suspect OR :injection_suspect,"
+    " embedding = coalesce(CAST(:embedding AS halfvec(384)), embedding),"
+    " embedding_version = coalesce(:embedding_version, embedding_version) WHERE id = :id"
+)
+
+
+async def unwritten(db: Database) -> list[tuple[str, str]]:
+    """The id and site of each live card the model has not written."""
+    async with db.tx() as connection:
+        return [(row.id, row.source) for row in await connection.execute(_LIST_UNWRITTEN)]
+
+
+async def stored(db: Database, ids: list[str]) -> list[tuple[str, Source]]:
+    """Those of `ids` still unwritten, each as a source to read again."""
+    async with db.tx() as connection:
+        rows = (await connection.execute(_STORED, {"ids": ids})).all()
+        pieces: dict[str, list[Chunk]] = {}
+        for piece in await connection.execute(_PIECES, {"ids": ids}):
+            pieces.setdefault(piece.card_id, []).append(Chunk(piece.ord, piece.text))
+    return [(row.id, stored_source(row, pieces.get(row.id, []))) for row in rows]
+
+
+async def rewrite(db: Database, cards: list[tuple[str, NewCard]], embedder: Embedder | None) -> None:
+    texts = [card_text(card) for _, card in cards]
+    vectors = await embedder.passages(texts) if embedder and cards else None
+    for number, (card_id, card) in enumerate(cards):
+        values = {
+            "id": card_id,
+            "gist": card.gist,
+            "topics": card.topics,
+            "audience_level": card.audience_level,
+            "language": card.language,
+            "injection_suspect": card.injection_suspect,
+            "embedding": None if vectors is None else vector_literal(vectors[number]),
+            "embedding_version": None if vectors is None or embedder is None else embedder.version,
+        }
+        async with db.tx() as connection:
+            await connection.execute(_REWRITE, values)
 
 
 async def held(db: Database, urls: list[str], *, fetched_only: bool) -> set[str]:

@@ -29,6 +29,8 @@ def test_the_committed_configs_load():
     for tier in router.tiers.values():  # a live run refuses an unpinned model or an unmeasured quota
         assert not any(model.id.startswith("<") for model in tier.models)
     assert all(quotas.llm["groq"].model_dump().values())
+    gemini = quotas.llm["gemini"]  # without all three, every card is built without the model
+    assert gemini.rpm and gemini.rpd and gemini.tpm
     assert set(router.nodes) == {"summary", "scope", "intent", "card"}
     # only public page text goes to a provider that trains on what it is sent
     assert router.providers["gemini"].trains_on_data is True
