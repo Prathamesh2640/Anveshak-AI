@@ -135,9 +135,11 @@ def prompt_digests() -> dict[str, str]:
     return {node: _digest(path) for node, path in PROMPTS.items()}
 
 
-def _manifest(deps: Deps) -> dict[str, Any]:
+def _manifest(deps: Deps, gate: scope_module.ScopeResult) -> dict[str, Any]:
+    """`scope` and `cache` are for the admin's trace: a caller is told neither (they say who else asked)."""
     router = deps.gateway.router
     return {
+        "scope": {"verdict": gate.verdict, "source": gate.source},
         "pipeline": PIPELINE_VERSION,
         "app_tag": deps.settings.app_tag,
         "models": {node: router.tiers[router.nodes[node].default].models[0].id for node in PROMPTS},
@@ -360,7 +362,7 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
                 FIRST_CARD_SECONDS.observe(clock.elapsed())
             yield event
         log.info("search", run_id=str(ask.run_id), cache="l2")
-        yield _done(ask, clock, False, _manifest(deps) | {"cache": "l2"})
+        yield _done(ask, clock, False, _manifest(deps, gate) | {"cache": "l2"})
         return
     with clock.stage("rerank"):
         ranked = await rank(
@@ -416,4 +418,4 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
     log.info("search", run_id=str(ask.run_id), state=state, cards=len(shown), degraded=degraded)
     if semantic and bucket and vector is not None and not degraded:
         await semantic.keep(bucket, vector, ask.text, kept)
-    yield _done(ask, clock, degraded, _manifest(deps))
+    yield _done(ask, clock, degraded, _manifest(deps, gate))

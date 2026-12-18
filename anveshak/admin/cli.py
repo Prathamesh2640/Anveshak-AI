@@ -1,4 +1,4 @@
-"""`anv-admin`: the operator's side of the admin listener. Prints the answer as JSON.
+"""`anv-admin`: the operator's side of the admin listener. Prints the answer as JSON, a trace or usage as tables.
 
 Exit 0 on success, 1 when the listener refused or did not answer, 2 for a missing token or bad arguments (and then
 nothing is sent). The token is read from ADMIN_TOKEN (the environment, then `.env`) and goes in one header only.
@@ -10,12 +10,13 @@ import sys
 from collections.abc import Sequence
 from typing import Any, get_args
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from anveshak.admin.app import SUBJECT, Flag
+from anveshak.admin.app import SUBJECT, CallOut, Flag, ResultRef, UsageRowOut
 
 
 class _Env(BaseSettings):
@@ -50,6 +51,9 @@ def _parser() -> argparse.ArgumentParser:
     tombstone.add_argument("url")
     tombstone.add_argument("--reason", default="")
     commands.add_parser("purge", help="delete expired data now")
+    trace = commands.add_parser("trace", help="one run's stages, models and calls")
+    trace.add_argument("run_id", type=UUID)
+    commands.add_parser("usage", help="daily totals by plan").add_argument("--days", type=int, default=7)
     return parser
 
 
@@ -69,8 +73,54 @@ def _request(args: argparse.Namespace) -> tuple[str, str, dict[str, Any]]:
             return "GET", "/admin/events", {"params": {"hours": args.hours}}
         case "tombstone":
             return "POST", "/admin/tombstones", {"json": {"url": args.url, "reason": args.reason}}
+        case "trace":
+            return "GET", f"/admin/trace/{args.run_id}", {}
+        case "usage":
+            return "GET", "/admin/usage", {"params": {"days": args.days}}
         case _:
             return "POST", "/admin/purge", {}
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, float):
+        return f"{value:.6f}".rstrip("0").rstrip(".")  # never 2e-06
+    return str(value)
+
+
+def _table(rows: list[dict[str, Any]], model: type[BaseModel]) -> str:
+    columns = list(model.model_fields)
+    lines = [columns, *([_cell(row[column]) for column in columns] for row in rows)]
+    widths = [max(map(len, column)) for column in zip(*lines, strict=True)]
+    return "\n".join(
+        "  ".join(cell.ljust(width) for cell, width in zip(line, widths, strict=True)).rstrip()
+        for line in lines
+    )
+
+
+def _trace(body: dict[str, Any]) -> str:
+    named = ("run_id", "stored", "state", "degraded", "mode", "language", "created_at")
+    stages = ", ".join(f"{name} {ms}" for name, ms in body["stage_ms"].items())
+    return "\n".join(
+        [
+            *(f"{name:<11}{_cell(body[name])}" for name in named),
+            f"{'stage_ms':<11}{stages or '-'}",
+            f"manifest   {json.dumps(body['manifest'], indent=2)}",
+            "",
+            _table(body["results"], ResultRef),
+            "",
+            _table(body["calls"], CallOut),
+        ]
+    )
+
+
+def _shown(command: str, body: Any) -> str:
+    if command == "trace":
+        return _trace(body)
+    if command == "usage":
+        return _table(body["rows"], UsageRowOut)
+    return json.dumps(body, indent=2)
 
 
 def main(
@@ -109,7 +159,7 @@ def main(
     except ValueError:
         body = None
     if response.is_success:
-        print(json.dumps(body, indent=2))
+        print(_shown(args.command, body))
         return 0
     detail = body.get("error", {}) if isinstance(body, dict) else {}
     print(

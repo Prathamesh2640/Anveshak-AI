@@ -13,7 +13,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal, get_args
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
@@ -180,6 +180,55 @@ class PurgeOut(BaseModel):
 
 class RollupOut(BaseModel):
     rolled: dict[str, int]  # rows written, by table
+
+
+class ResultRef(BaseModel):
+    rank: int
+    card_id: str
+    relevance: float
+
+
+class CallOut(BaseModel):
+    at: datetime
+    node: str
+    provider: str
+    model: str
+    tier: str
+    route: str
+    status: str
+    tokens_in: int | None
+    tokens_out: int | None
+    latency_ms: int | None
+    cost_usd: float | None
+
+
+class TraceOut(BaseModel):
+    run_id: UUID
+    stored: bool  # a keyless run is not: its calls are all there is
+    state: str | None
+    degraded: bool | None
+    mode: str | None
+    language: str | None
+    created_at: datetime | None
+    stage_ms: dict[str, int]
+    manifest: dict[str, Any]
+    results: list[ResultRef]
+    calls: list[CallOut]
+
+
+class UsageRowOut(BaseModel):
+    day: date
+    plan: str
+    principals: int
+    searches: int
+    trips: int
+    llm_units: int
+    tokens: int
+    cache_hits: int
+
+
+class UsageReportOut(BaseModel):
+    rows: list[UsageRowOut]
 
 
 class EventOut(BaseModel):
@@ -416,6 +465,70 @@ async def run_rollup(request: Request) -> RollupOut:
         raise AppError("conflict", "A rollup is already running.", 409)
     ACTIONS.labels("rollup").inc()  # the rollup wrote its own audit row
     return RollupOut(rolled=written)
+
+
+# what was typed, what it was taken to be about and what was written of it are never selected
+_TRACE = "SELECT state, degraded, mode, language, created_at, stage_ms, manifest FROM runs WHERE id = :run"
+_TRACE_RESULTS = (
+    "SELECT rank, card_id::text AS card_id, round(relevance::numeric, 4)::float AS relevance FROM run_results"
+    " WHERE run_id = :run ORDER BY rank"
+)
+_TRACE_CALLS = (
+    "SELECT created_at AS at, node, provider, model, tier, route, status, tokens_in, tokens_out, latency_ms,"
+    " shadow_cost_usd::float AS cost_usd FROM llm_calls WHERE run_id = :run ORDER BY created_at, id"
+)
+
+
+@router.get(
+    "/admin/trace/{run_id}",
+    openapi_extra=_CLASS,
+    responses={404: {"description": "No run and no model call of that id."}},
+)
+async def get_trace(run_id: UUID, request: Request) -> TraceOut:
+    values = {"run": run_id}
+    async with _tx(request) as connection:
+        run = (await connection.execute(text(_TRACE), values)).mappings().first()
+        results = (await connection.execute(text(_TRACE_RESULTS), values)).mappings().all()
+        calls = (await connection.execute(text(_TRACE_CALLS), values)).mappings().all()
+        if run is None and not calls:
+            raise AppError("not_found", "No run of that id.", 404)
+        await _audit(connection, "trace", str(run_id), {"stored": run is not None, "calls": len(calls)})
+    ACTIONS.labels("trace").inc()
+    kept: dict[str, Any] = dict(run) if run else {}
+    manifest = kept.get("manifest") or {}
+    if "pipeline" in manifest:  # a finished run: with no cache named, the pipeline answered it
+        manifest = {"cache": "pipeline"} | manifest
+    return TraceOut(
+        run_id=run_id,
+        stored=run is not None,
+        state=kept.get("state"),
+        degraded=kept.get("degraded"),
+        mode=kept.get("mode"),
+        language=kept.get("language"),
+        created_at=kept.get("created_at"),
+        stage_ms=kept.get("stage_ms") or {},
+        manifest=manifest,
+        results=[ResultRef(**row) for row in results],
+        calls=[CallOut(**row) for row in calls],
+    )
+
+
+@router.get("/admin/usage", openapi_extra=_CLASS)
+async def get_usage(request: Request, days: Annotated[int, Query(ge=1, le=90)] = 7) -> UsageReportOut:
+    """The rollup's daily totals, today and the days before it, by plan."""
+    since = datetime.now(UTC).date() - timedelta(days=days - 1)
+    async with _tx(request) as connection:
+        found = await connection.execute(
+            text(
+                "SELECT day, plan, principals, searches, trips, llm_units, tokens, cache_hits"
+                " FROM usage_daily_agg WHERE day >= :since ORDER BY day DESC, plan"
+            ),
+            {"since": since},
+        )
+        rows = [UsageRowOut(**row) for row in found.mappings()]
+        await _audit(connection, "usage", None, {"days": days, "rows": len(rows)})
+    ACTIONS.labels("usage").inc()
+    return UsageReportOut(rows=rows)
 
 
 PURGE_EVERY_S = 3600

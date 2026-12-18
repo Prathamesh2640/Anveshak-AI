@@ -2,7 +2,7 @@
 
 import json
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import httpx
@@ -13,11 +13,13 @@ from anveshak.admin.app import AdminSettings, create_admin
 from anveshak.core.cards.card import Source, make_cards
 from anveshak.core.cards.store import held, store_cards
 from anveshak.core.common.config import Settings
+from anveshak.core.graph.semantic import SemanticCache
 
 from ..conftest import client_for
-from ..unit.fakes import Index
+from ..unit.fakes import Gateway, Index
 from . import test_search_runs as searches
 from .test_enforce import QUERY, search, sid_of
+from .test_semantic import L2, Fixed, cache_store, with_bullet
 
 api = searches.api
 FLAGS = ["read_only", "disable_live_web", "disable_trip", "maintenance", "strict_limits"]
@@ -80,6 +82,8 @@ async def test_a_request_without_the_right_token_changes_nothing_and_leaves_no_a
             ("POST", "/admin/purge", None),
             ("GET", "/admin/flags", None),
             ("GET", "/admin/events", None),
+            ("GET", f"/admin/trace/{uuid4()}", None),
+            ("GET", "/admin/usage", None),
             ("GET", "/openapi.json", None),
             ("GET", "/docs", None),
             ("GET", "/nothing/here", None),
@@ -168,7 +172,7 @@ async def test_a_flag_change_with_redis_down_is_a_503_and_changes_nothing(maint,
 
 async def test_the_flags_and_events_are_a_503_when_postgres_is_down(dead_port):
     async with running(db_port=dead_port) as down:
-        for path in ("/admin/flags", "/admin/events"):
+        for path in ("/admin/flags", "/admin/events", "/admin/usage", f"/admin/trace/{uuid4()}"):
             response = await down.get(path)
             assert (response.status_code, response.json()["error"]["code"]) == (503, "upstream_unavailable")
 
@@ -527,3 +531,203 @@ async def test_a_takedown_with_postgres_down_is_a_503(dead_port):
         response = await down.post("/admin/tombstones", json={"url": "https://takedown.example/x"})
 
     assert response.status_code == 503
+
+
+# ------------------------------------------------------------------------------------------ trace and usage
+
+MARK = "zqxmarker"
+
+
+@pytest.fixture
+async def calls(maint):
+    """Model calls of a run, as the gateway writes them. No session takes them with it: removed here."""
+    runs: list[UUID] = []
+
+    async def add(run: str, principal: str | None, *rows: tuple[str, str, str]) -> None:
+        runs.append(UUID(run))
+        for node, route, status in rows:
+            await maint.execute(
+                "INSERT INTO llm_calls (run_id, principal_id, node, provider, model, tier, tokens_in,"
+                " tokens_out, latency_ms, cache, status, shadow_cost_usd, route)"
+                " VALUES ($1, $2, $3, 'groq', 'm', 'T1', 3, 4, 5, 'none', $4, 0.000002, $5)",
+                UUID(run),
+                principal and UUID(principal),
+                node,
+                status,
+                route,
+            )
+
+    yield add
+    await maint.execute("DELETE FROM llm_calls WHERE run_id = ANY($1)", runs)
+
+
+async def traced(admin, run: str) -> dict:
+    response = await admin.get(f"/admin/trace/{run}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def answered(api, headers=None, **body) -> dict:
+    response = await search(api, headers, **body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_a_trace_shows_a_runs_stages_models_routes_and_calls(admin, api, maint, calls):
+    api.use(
+        gateway=Gateway(
+            intent={"task_type": "learn", "topic": f"{MARK} joins", "language": "en"},
+            summary=with_bullet(f"{MARK} bullet"),
+        )
+    )
+    mine = await searches.session(api)
+    answer = await answered(api, mine, text=f"how do sql joins work {MARK}")
+    run = answer["run_id"]
+    made = [("intent", "default", "ok"), ("summary", "default", "bad_output"), ("summary", "escalated", "ok")]
+    await calls(run, sid_of(mine), *made)
+    before = await audits(maint)
+
+    response = await admin.get(f"/admin/trace/{run}")
+    trace = response.json()
+
+    assert (trace["run_id"], trace["stored"], trace["state"]) == (run, True, answer["state"])
+    assert (trace["degraded"], trace["mode"], trace["language"]) == (False, "discover", "en")
+    assert trace["created_at"] and {"scope", "intent", "retrieve", "summary"} <= set(trace["stage_ms"])
+    manifest = trace["manifest"]
+    assert manifest["cache"] == "pipeline" and manifest["scope"] == {"verdict": "serve", "source": "model"}
+    assert manifest["models"] and manifest["prompts"]
+    assert [(r["rank"], r["card_id"]) for r in trace["results"]] == [
+        (r["rank"], r["id"]) for r in answer["results"]
+    ]
+    assert all(isinstance(r["relevance"], float) for r in trace["results"])
+    assert [(c["node"], c["route"], c["status"]) for c in trace["calls"]] == made
+    first = trace["calls"][0]
+    assert (first["provider"], first["model"], first["tier"], first["at"] is not None) == (
+        "groq",
+        "m",
+        "T1",
+        True,
+    )
+    assert (first["tokens_in"], first["tokens_out"], first["latency_ms"], first["cost_usd"]) == (
+        3,
+        4,
+        5,
+        2e-06,
+    )
+
+    # what was typed, what it was taken to be about and what was written of it are all kept, and none is shown
+    assert answer["results"][0]["summary"][0]["text"] == f"{MARK} bullet"
+    assert MARK in await maint.fetchval("SELECT query_scrubbed FROM runs WHERE id = $1", UUID(run))
+    assert MARK not in response.text
+
+    assert await audits(maint) == before + 1
+    row = await maint.fetchrow("SELECT * FROM audit_log WHERE actor = 'admin' ORDER BY id DESC LIMIT 1")
+    assert (row["event"], row["target"]) == ("trace", run)
+    assert MARK not in row["meta"]
+
+
+async def test_a_keyless_run_is_traced_by_its_calls_alone(admin, api, calls):
+    run = (await answered(api))["run_id"]
+    await calls(run, None, ("intent", "default", "ok"), ("summary", "fallback", "ok"))
+
+    trace = await traced(admin, run)
+
+    assert (trace["stored"], trace["state"], trace["created_at"]) == (False, None, None)
+    assert (trace["manifest"], trace["stage_ms"], trace["results"]) == ({}, {}, [])
+    assert [(c["node"], c["route"]) for c in trace["calls"]] == [
+        ("intent", "default"),
+        ("summary", "fallback"),
+    ]
+
+
+async def test_a_trace_says_which_cache_answered(admin, api):
+    mine = await searches.session(api)
+    client = cache_store()
+    try:
+        api.use(cache=client)
+        first = (await answered(api, mine))["run_id"]
+        second = (await answered(api, mine))["run_id"]  # the day's cache
+        semantic = SemanticCache(client, uuid4().bytes * 2, L2)
+        api.use(cache=None, semantic=semantic, embedder=Fixed())
+        await answered(api, mine)
+        third = (await answered(api, mine, text="explain joins in sql"))["run_id"]
+    finally:
+        await client.aclose()
+
+    traces = [await traced(admin, run) for run in (first, second, third)]
+
+    assert [t["manifest"]["cache"] for t in traces] == ["pipeline", "l1", "l2"]
+    assert traces[2]["calls"] == [] and traces[2]["stored"] is True
+
+
+async def test_callers_are_told_neither_the_cache_nor_the_gates_verdict(admin, api):
+    mine = await searches.session(api)
+    client = cache_store()
+    try:
+        api.use(cache=client)
+        await answered(api, mine)
+        streamed = await api.post("/v1/search", json={"text": QUERY}, headers=mine)  # from the day's cache
+    finally:
+        await client.aclose()
+    (done_line,) = [block for block in streamed.text.split("\n\n") if "event: done" in block]
+    export = await api.get("/v1/sessions/export", headers=mine)
+
+    told = [json.loads(done_line.split("data: ", 1)[1])["manifest"]]
+    told += [run["manifest"] for run in export.json()["runs"]]
+    assert len(told) > 1 and not [m for m in told if "cache" in m or "scope" in m]
+
+
+async def test_a_run_nobody_made_is_a_404(admin, maint):
+    before = await audits(maint)
+
+    response = await admin.get(f"/admin/trace/{uuid4()}")
+
+    assert (response.status_code, response.json()["error"]["code"]) == (404, "not_found")
+    assert (await admin.get("/admin/trace/not-a-run")).status_code == 422
+    assert await audits(maint) == before
+
+
+@pytest.fixture
+async def usage_rows(maint):
+    """Three days of a plan of this test's own, today's first."""
+    plan, today = f"test-{uuid4().hex[:8]}", datetime.now(UTC).date()
+    for ago in (0, 6, 7):
+        await maint.execute(
+            "INSERT INTO usage_daily_agg (day, plan, principals, searches, trips, llm_units, tokens, cache_hits)"
+            " VALUES ($1, $2, 1, $3, 0, 4, 5, 6)",
+            today - timedelta(days=ago),
+            plan,
+            ago + 10,
+        )
+    yield plan, today
+    await maint.execute("DELETE FROM usage_daily_agg WHERE plan = $1", plan)
+
+
+async def test_usage_is_the_daily_totals_of_the_days_asked_for(admin, maint, usage_rows):
+    plan, today = usage_rows
+    before = await audits(maint)
+
+    week = (await admin.get("/admin/usage")).json()["rows"]
+    longer = (await admin.get("/admin/usage", params={"days": 90})).json()["rows"]
+
+    mine = [row for row in week if row["plan"] == plan]
+    assert [row["day"] for row in mine] == [str(today), str(today - timedelta(days=6))]  # newest first
+    assert mine[0] == {
+        "day": str(today),
+        "plan": plan,
+        "principals": 1,
+        "searches": 10,
+        "trips": 0,
+        "llm_units": 4,
+        "tokens": 5,
+        "cache_hits": 6,
+    }
+    assert len([row for row in longer if row["plan"] == plan]) == 3
+    assert await audits(maint) == before + 2
+    row = await maint.fetchrow("SELECT * FROM audit_log WHERE actor = 'admin' ORDER BY id DESC LIMIT 1")
+    assert (row["event"], json.loads(row["meta"])["days"]) == ("usage", 90)
+
+
+@pytest.mark.parametrize("days", [0, 91, "x"])
+async def test_usage_takes_one_to_90_days(admin, days):
+    assert (await admin.get("/admin/usage", params={"days": days})).status_code == 422
