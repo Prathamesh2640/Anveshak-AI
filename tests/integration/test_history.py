@@ -216,7 +216,8 @@ async def test_the_export_holds_exactly_this_sessions_rows(api, new_session, mai
         "how do sql joins work",
         "discover",
     )
-    assert run["manifest"]["pipeline"] and run["stage_ms"] and run["intent"]["topic"] == "sql joins"
+    assert run["manifest"]["pipeline"] and run["intent"]["topic"] == "sql joins"
+    assert "stage_ms" not in run  # timings would say the answer was a cached one
     assert [r["rank"] for r in run["results"]] == [1, 2] and run["results"][0]["summary"]
     assert [(f["run_id"], f["kind"], f["reason"]) for f in exported["feedback"]] == [
         (answer["run_id"], "up", "good")

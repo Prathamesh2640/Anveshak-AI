@@ -106,7 +106,6 @@ class ExportedRun(BaseModel):
     state: str | None
     degraded: bool
     manifest: dict[str, Any]
-    stage_ms: dict[str, Any] | None
     created_at: datetime
     finished_at: datetime | None
     results: list[ExportedResult]
@@ -124,9 +123,6 @@ class ExportedFeedback(BaseModel):
 class UsageDay(BaseModel):
     day: date
     searches: int
-    cache_hits: int
-    llm_calls: int
-    tokens: int
 
 
 class ExportOut(BaseModel):

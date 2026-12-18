@@ -200,12 +200,14 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   has expired or been marked as suspect is left out. A search on a topic that needs care is reopened with its
   caution banner.
 - `GET /v1/sessions/export` downloads everything the session holds as one JSON file: its dates, searches with their
-  results, feedback and daily usage. A very large history is cut to the newest 2,000 searches and says so. For a
+  results, feedback and searches per day. A very large history is cut to the newest 2,000 searches and says so. For a
   result whose card has expired or been marked as suspect, the summary and the reason it matched are left out.
 - `GET /v1/usage` says what the caller has used today and has left of searches and live lookups, when that resets,
   the plan's per-minute, stream and result limits (halved under `strict_limits`), and for a session its last seven
   days as of the hourly rollup. Without a session it gives the numbers of the caller's address. It takes nothing
   from the day and creates no session. A streamed search's first event says how many searches are left.
+- Callers are not told of cache hits, model use or stage timings: each would show that somebody else had just asked
+  the same thing. The admin trace and reports keep them.
 - Without a valid session these are refused; reading never creates one.
 - `POST /v1/feedback` records thumbs up, thumbs down or "not what I meant" for one of the session's searches or
   one of its results, with an optional reason of up to 200 characters, cleaned of personal details like a query.

@@ -314,10 +314,11 @@ async def _run(
 
 def _public(data: dict[str, Any]) -> dict[str, Any]:
     """What the caller is told of how an answer was made: not whether somebody else had just searched the same,
-    which the cache and the gate's verdict would both say. The stored run keeps them."""
+    which the cache, the gate's verdict and the stage timings would all say. The stored run keeps them."""
     if "manifest" not in data:
         return data
-    return data | {"manifest": {k: v for k, v in data["manifest"].items() if k not in ("cache", "scope")}}
+    manifest = {k: v for k, v in data["manifest"].items() if k not in ("cache", "scope")}
+    return {k: v for k, v in data.items() if k != "stage_ms"} | {"manifest": manifest}
 
 
 async def _previous(request: Request, principal: UUID | None, thread: UUID | None) -> str | None:
