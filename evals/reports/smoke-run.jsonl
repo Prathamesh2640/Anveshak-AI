@@ -1,0 +1,974 @@
+{"query_id": "d1-001", "variant": "fts", "rank": 1, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 2, "url": "https://www.smashingmagazine.com/2026/11/ux-insiders-community-in-house-ux-people", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 3, "url": "https://use-the-index-luke.com/blog/2018-07/upcoming-advanced-sql-training", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 4, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 5, "url": "https://blog.jooq.org/why-join-using-can-lead-to-errors-in-sql", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 6, "url": "https://brandur.org/notifier", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 7, "url": "https://developer.mozilla.org/en-US/blog/daily-holiday-javascript-challenges", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 8, "url": "https://use-the-index-luke.com/blog/2019-04/include-columns-in-btree-indexes", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 9, "url": "https://realpython.com/quizzes/python-enumerate", "probability": null}
+{"query_id": "d1-001", "variant": "fts", "rank": 10, "url": "https://www.kdnuggets.com/self-optimizing-inference-engines-what-they-are-and-why-they-matter-for-ai-agents", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 1, "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 2, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 3, "url": "https://www.kdnuggets.com/the-data-scientist-who-never-built-a-model", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 5, "url": "https://use-the-index-luke.com/blog/2018-07/upcoming-advanced-sql-training", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 6, "url": "https://talkpython.fm/episodes/show/562/ducklake-the-lakehouse-thats-just-sql-and-parquet", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 7, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 8, "url": "https://realpython.com/prevent-python-sql-injection", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 9, "url": "https://use-the-index-luke.com/blog/2017-05/new-sql-standard-oracle-122-acidrain", "probability": null}
+{"query_id": "d1-001", "variant": "vector", "rank": 10, "url": "https://simonwillison.net/2026/Dec/14/sqlite-utils", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 1, "url": "https://use-the-index-luke.com/blog/2018-07/upcoming-advanced-sql-training", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 2, "url": "https://talkpython.fm/episodes/show/562/ducklake-the-lakehouse-thats-just-sql-and-parquet", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 3, "url": "https://realpython.com/prevent-python-sql-injection", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 4, "url": "https://use-the-index-luke.com/blog/2017-05/new-sql-standard-oracle-122-acidrain", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 5, "url": "https://blog.jooq.org/why-join-using-can-lead-to-errors-in-sql", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 6, "url": "https://blog.jooq.org/simplifying-anti-join-with-jooq-syntax", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 7, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 8, "url": "https://realpython.com/quizzes/prevent-python-sql-injection", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 9, "url": "https://www.analyticsvidhya.com/blog/2026/12/free-agentic-ai-courses", "probability": null}
+{"query_id": "d1-001", "variant": "hybrid", "rank": 10, "url": "https://www.joelonsoftware.com/2020/06/18/hash-a-free-online-platform-for-modeling-the-world", "probability": null}
+{"query_id": "d1-001", "variant": "final", "rank": 1, "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite", "probability": 0.2627}
+{"query_id": "d1-001", "variant": "final", "rank": 2, "url": "https://blog.jooq.org/why-join-using-can-lead-to-errors-in-sql", "probability": 0.0526}
+{"query_id": "d1-001", "variant": "final", "rank": 3, "url": "https://blog.jooq.org/simplifying-anti-join-with-jooq-syntax", "probability": 0.0261}
+{"query_id": "d1-001", "variant": "final", "rank": 4, "url": "https://use-the-index-luke.com/blog/2018-07/upcoming-advanced-sql-training", "probability": 0.01}
+{"query_id": "d1-001", "variant": "final", "rank": 5, "url": "https://realpython.com/prevent-python-sql-injection", "probability": 0.0065}
+{"query_id": "d1-001", "variant": "final", "rank": 6, "url": "https://talkpython.fm/episodes/show/562/ducklake-the-lakehouse-thats-just-sql-and-parquet", "probability": 0.0056}
+{"query_id": "d1-001", "variant": "final", "rank": 7, "url": "https://www.kdnuggets.com/the-data-scientist-who-never-built-a-model", "probability": 0.0018}
+{"query_id": "d1-001", "variant": "final", "rank": 8, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": 0.0009}
+{"query_id": "d1-001", "variant": "final", "rank": 9, "url": "https://www.joelonsoftware.com/2020/06/18/hash-a-free-online-platform-for-modeling-the-world", "probability": 0.0004}
+{"query_id": "d1-001", "variant": "final", "rank": 10, "url": "https://www.analyticsvidhya.com/blog/2026/12/free-agentic-ai-courses", "probability": 0.0004}
+{"query_id": "d1-005", "variant": "fts", "rank": 1, "url": "https://realpython.com/quizzes/linear-regression-in-python", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 2, "url": "https://pythonbytes.fm/episodes/show/499/so-many-questions", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 3, "url": "https://talkpython.fm/episodes/show/568/cloudflare-python-workers", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 4, "url": "https://realpython.com/ai-benchmark-mistral-5-nano", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 5, "url": "https://machinelearningmastery.com/building-an-mcp-client-in-python-from-scratch", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 6, "url": "https://talkpython.fm/episodes/show/565/tachyon-python-3.15s-built-in-sampling-profiler", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 7, "url": "https://machinelearningmastery.com/build-a-lightweight-llm-evaluation-harness-in-python", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 8, "url": "https://pythonbytes.fm/episodes/show/497/faster-than-light-profiling", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 9, "url": "https://softwareengineeringdaily.com/podcasts/python-3-15-and-the-future-of-the-language", "probability": null}
+{"query_id": "d1-005", "variant": "fts", "rank": 10, "url": "https://towardsdatascience.com/hansard-text-analysis-shows-how-representation-changed-18301928", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 1, "url": "http://karpathy.github.io/2021/06/21/blockchain", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 2, "url": "https://blog.miguelgrinberg.com/post/how-fast-is-python-3-15", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 3, "url": "https://pythonbytes.fm/episodes/show/496/a-lake-house-in-seattle", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 4, "url": "https://towardsdatascience.com/hansard-text-analysis-shows-how-representation-changed-18301928", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 5, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 6, "url": "https://realpython.com/tic-tac-toe-python", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 7, "url": "https://realpython.com/ai-benchmark-mistral-5-flash", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 8, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 9, "url": "https://pythonbytes.fm/episodes/show/503/it-s-not-85-html", "probability": null}
+{"query_id": "d1-005", "variant": "vector", "rank": 10, "url": "https://softwareengineeringdaily.com/podcasts/python-3-15-and-the-future-of-the-language", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 1, "url": "https://realpython.com/ai-benchmark-mistral-5-nano", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 2, "url": "https://pythonbytes.fm/episodes/show/499/so-many-questions", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 3, "url": "https://realpython.com/tic-tac-toe-python", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 4, "url": "https://talkpython.fm/episodes/show/568/cloudflare-python-workers", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 5, "url": "https://towardsdatascience.com/hansard-text-analysis-shows-how-representation-changed-18301928", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 6, "url": "https://softwareengineeringdaily.com/podcasts/python-3-15-and-the-future-of-the-language", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 7, "url": "https://pythonbytes.fm/episodes/show/503/it-s-not-85-html", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 8, "url": "https://talkpython.fm/episodes/show/563/getting-started-with-rust-as-python-devs", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 9, "url": "http://karpathy.github.io/2021/06/21/blockchain", "probability": null}
+{"query_id": "d1-005", "variant": "hybrid", "rank": 10, "url": "https://blog.miguelgrinberg.com/post/how-fast-is-python-3-15", "probability": null}
+{"query_id": "d1-005", "variant": "final", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/python-3-15-and-the-future-of-the-language", "probability": 0.0088}
+{"query_id": "d1-005", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2021/06/21/blockchain", "probability": 0.0012}
+{"query_id": "d1-005", "variant": "final", "rank": 3, "url": "https://blog.miguelgrinberg.com/post/how-fast-is-python-3-15", "probability": 0.0005}
+{"query_id": "d1-005", "variant": "final", "rank": 4, "url": "https://towardsdatascience.com/hansard-text-analysis-shows-how-representation-changed-18301928", "probability": 0.0004}
+{"query_id": "d1-005", "variant": "final", "rank": 5, "url": "https://talkpython.fm/episodes/show/563/getting-started-with-rust-as-python-devs", "probability": 0.0003}
+{"query_id": "d1-005", "variant": "final", "rank": 6, "url": "https://realpython.com/ai-benchmark-mistral-5-nano", "probability": 0.0003}
+{"query_id": "d1-005", "variant": "final", "rank": 7, "url": "https://pythonbytes.fm/episodes/show/503/it-s-not-85-html", "probability": 0.0003}
+{"query_id": "d1-005", "variant": "final", "rank": 8, "url": "https://pythonbytes.fm/episodes/show/499/so-many-questions", "probability": 0.0002}
+{"query_id": "d1-005", "variant": "final", "rank": 9, "url": "https://machinelearningmastery.com/build-a-lightweight-llm-evaluation-harness-in-python", "probability": 0.0002}
+{"query_id": "d1-005", "variant": "final", "rank": 10, "url": "https://talkpython.fm/episodes/show/568/cloudflare-python-workers", "probability": 0.0002}
+{"query_id": "d1-013", "variant": "fts", "rank": 1, "url": "https://martinfowler.com/articles/data-contracts.html", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 2, "url": "https://martinfowler.com/articles/data-product-platform-nav.html", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 3, "url": "https://krebsonsecurity.com/2026/12/lawmakers-probe-data-security-at-id-verification-firms", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 4, "url": "https://brandur.org/two-phase-render", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 5, "url": "https://lilianweng.github.io/posts/2024-02-05-human-data-quality", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 6, "url": "https://engineering.fb.com/2026/12/16/security/a-framework-for-anonymizing-unstructured-data", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 7, "url": "https://darknetdiaries.com/episode/177", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 8, "url": "https://towardsdatascience.com/i-built-20-pipelines-in-3-months-with-llms-design-became-the-hard-part", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 9, "url": "https://blog.jooq.org/consider-using-json-arrays-instead-of-json-objects-for-serialisation", "probability": null}
+{"query_id": "d1-013", "variant": "fts", "rank": 10, "url": "https://www.schneier.com/blog/archives/2026/12/character-ai-wants-to-sell-its-personal-data.html", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 1, "url": "https://dev.to/embeddskills_50e419edd868/reading-a-datasheet-the-skill-no-one-teaches-in-college-4dba", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 2, "url": "https://simonwillison.net/2026/Dec/17/datasette-enrichments-re2", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 3, "url": "https://simonwillison.net/2026/Dec/9/datasette", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 4, "url": "https://talkpython.fm/episodes/show/562/ducklake-the-lakehouse-thats-just-sql-and-parquet", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 5, "url": "https://www.lennysnewsletter.com/p/my-ai-video-stack-5-workflows-with", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 6, "url": "https://brandur.org/two-phase-render", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 7, "url": "https://towardsdatascience.com/federated-learning-for-generative-ai-explained", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 8, "url": "https://lilianweng.github.io/posts/2021-12-05-semi-supervised", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 9, "url": "https://overreacted.io/one-roundtrip-per-navigation", "probability": null}
+{"query_id": "d1-013", "variant": "vector", "rank": 10, "url": "https://overreacted.io/progressive-json", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 1, "url": "https://brandur.org/two-phase-render", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 2, "url": "https://lilianweng.github.io/posts/2021-12-05-semi-supervised", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 3, "url": "https://talkpython.fm/episodes/show/562/ducklake-the-lakehouse-thats-just-sql-and-parquet", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 4, "url": "https://simonwillison.net/2026/Dec/9/datasette", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 5, "url": "https://lilianweng.github.io/posts/2024-04-12-diffusion-video", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 6, "url": "https://stackoverflow.blog/2026/12/15/data-is-a-civil-liberties-issue", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 7, "url": "https://simonwillison.net/2026/Dec/16/datasette", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 8, "url": "https://towardsdatascience.com/why-untrained-neural-networks-favor-one-class-even-on-balanced-data", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 9, "url": "https://towardsdatascience.com/federated-learning-for-generative-ai-explained", "probability": null}
+{"query_id": "d1-013", "variant": "hybrid", "rank": 10, "url": "https://darknetdiaries.com/episode/177", "probability": null}
+{"query_id": "d1-013", "variant": "final", "rank": 1, "url": "https://stackoverflow.blog/2026/12/15/data-is-a-civil-liberties-issue", "probability": 0.0001}
+{"query_id": "d1-013", "variant": "final", "rank": 2, "url": "https://dev.to/embeddskills_50e419edd868/reading-a-datasheet-the-skill-no-one-teaches-in-college-4dba", "probability": 0.0001}
+{"query_id": "d1-013", "variant": "final", "rank": 3, "url": "https://engineering.fb.com/2026/12/14/data-infrastructure/from-batch-to-streaming-reusing-a-migration-methodology-at-meta-scale", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 4, "url": "https://lilianweng.github.io/posts/2024-04-12-diffusion-video", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 5, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 6, "url": "https://simonwillison.net/2026/Dec/9/datasette", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 7, "url": "https://simonwillison.net/2026/Dec/16/datasette", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 8, "url": "https://www.kdnuggets.com/the-data-scientist-who-never-built-a-model", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 9, "url": "https://brandur.org/two-phase-render", "probability": 0.0}
+{"query_id": "d1-013", "variant": "final", "rank": 10, "url": "https://martinfowler.com/articles/data-product-platform-nav.html", "probability": 0.0}
+{"query_id": "d1-015", "variant": "fts", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 2, "url": "https://machinelearningmastery.com/prefix-caching-and-prompt-reuse", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 3, "url": "https://machinelearningmastery.com/anatomy-of-an-llm-serving-engine", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 4, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 5, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 6, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 7, "url": "https://www.freecodecamp.org/news/build-ai-agents-from-scratch-with-javascript", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 8, "url": "https://www.joshwcomeau.com/blog/black-friday-2026", "probability": null}
+{"query_id": "d1-015", "variant": "fts", "rank": 9, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 1, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 3, "url": "https://blog.miguelgrinberg.com/post/i-m-full-time-open-source-developer-now", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 4, "url": "https://jvns.ca/blog/2026/05/15/moving-away-from-tailwind--and-learning-to-structure-my-css-", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 5, "url": "https://blog.miguelgrinberg.com/post/protect-your-web-forms-against-spam-bots", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 6, "url": "https://jvns.ca/blog/2024/11/18/how-to-import-a-javascript-library", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 7, "url": "https://stackoverflow.blog/2026/11/20/dispatches-from-o-reilly-inside-a-software-factory", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 8, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 9, "url": "https://overreacted.io/a-lean-syntax-primer", "probability": null}
+{"query_id": "d1-015", "variant": "vector", "rank": 10, "url": "https://www.brendangregg.com/blog/2025-12-05/leaving-intel.html", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 1, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 4, "url": "https://machinelearningmastery.com/prefix-caching-and-prompt-reuse", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 5, "url": "https://machinelearningmastery.com/anatomy-of-an-llm-serving-engine", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 6, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 7, "url": "https://blog.miguelgrinberg.com/post/i-m-full-time-open-source-developer-now", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 8, "url": "https://jvns.ca/blog/2026/05/15/moving-away-from-tailwind--and-learning-to-structure-my-css-", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 9, "url": "https://www.freecodecamp.org/news/build-ai-agents-from-scratch-with-javascript", "probability": null}
+{"query_id": "d1-015", "variant": "hybrid", "rank": 10, "url": "https://blog.miguelgrinberg.com/post/protect-your-web-forms-against-spam-bots", "probability": null}
+{"query_id": "d1-015", "variant": "final", "rank": 1, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0012}
+{"query_id": "d1-015", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0003}
+{"query_id": "d1-015", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": 0.0003}
+{"query_id": "d1-015", "variant": "final", "rank": 4, "url": "https://machinelearningmastery.com/prefix-caching-and-prompt-reuse", "probability": 0.0003}
+{"query_id": "d1-015", "variant": "final", "rank": 5, "url": "https://machinelearningmastery.com/anatomy-of-an-llm-serving-engine", "probability": 0.0002}
+{"query_id": "d1-015", "variant": "final", "rank": 6, "url": "https://www.freecodecamp.org/news/build-ai-agents-from-scratch-with-javascript", "probability": 0.0002}
+{"query_id": "d1-015", "variant": "final", "rank": 7, "url": "https://www.brendangregg.com/blog/2025-12-05/leaving-intel.html", "probability": 0.0002}
+{"query_id": "d1-015", "variant": "final", "rank": 8, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": 0.0001}
+{"query_id": "d1-015", "variant": "final", "rank": 9, "url": "https://jvns.ca/blog/2024/11/18/how-to-import-a-javascript-library", "probability": 0.0001}
+{"query_id": "d1-015", "variant": "final", "rank": 10, "url": "https://overreacted.io/a-lean-syntax-primer", "probability": 0.0001}
+{"query_id": "d1-021", "variant": "fts", "rank": 1, "url": "https://martinfowler.com/articles/software-meets-hardware.html", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/steve-yegge-on-building-software-factories", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 3, "url": "https://brandur.org/10000-years", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 4, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 5, "url": "https://martinfowler.com/articles/never-send-slides/build-your-slide-template.html", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 6, "url": "https://brandur.org/minimum-viable-unit", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 7, "url": "https://softwareengineeringdaily.com/podcasts/ubers-approach-to-running-a-software-factory", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 8, "url": "https://rustacean-station.org/episode/pete-membrey", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 9, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": null}
+{"query_id": "d1-021", "variant": "fts", "rank": 10, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 1, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 2, "url": "https://engineering.fb.com/2026/11/18/ml-applications/design-once-deploy-at-scale-template-driven-ml-ecosystem", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 3, "url": "https://www.analyticsvidhya.com/blog/2026/12/forward-deployed-engineer-fde-skills", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 4, "url": "https://randomascii.wordpress.com/2025/10/22/reflections-on-my-tech-career-part-1", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 5, "url": "https://blog.pragmaticengineer.com/the-pulse-new-trend-of-building-internal-vibe-coding-apps-at-tech-companies", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 6, "url": "https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 7, "url": "https://blog.rust-lang.org/2026/11/11/gsoc-2026-results", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 8, "url": "https://blog.miguelgrinberg.com/post/i-m-full-time-open-source-developer-now", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 9, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": null}
+{"query_id": "d1-021", "variant": "vector", "rank": 10, "url": "https://softwareengineeringdaily.com/podcasts/steve-yegge-on-building-software-factories", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 1, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/steve-yegge-on-building-software-factories", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 3, "url": "https://engineering.fb.com/2026/11/18/ml-applications/design-once-deploy-at-scale-template-driven-ml-ecosystem", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 4, "url": "https://rustacean-station.org/episode/pete-membrey", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 5, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 6, "url": "https://brandur.org/10000-years", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 7, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 8, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 9, "url": "https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly", "probability": null}
+{"query_id": "d1-021", "variant": "hybrid", "rank": 10, "url": "https://martinfowler.com/articles/software-meets-hardware.html", "probability": null}
+{"query_id": "d1-021", "variant": "final", "rank": 1, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": 0.0005}
+{"query_id": "d1-021", "variant": "final", "rank": 2, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": 0.0004}
+{"query_id": "d1-021", "variant": "final", "rank": 3, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": 0.0003}
+{"query_id": "d1-021", "variant": "final", "rank": 4, "url": "https://engineering.fb.com/2026/11/18/ml-applications/design-once-deploy-at-scale-template-driven-ml-ecosystem", "probability": 0.0001}
+{"query_id": "d1-021", "variant": "final", "rank": 5, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": 0.0}
+{"query_id": "d1-021", "variant": "final", "rank": 6, "url": "https://randomascii.wordpress.com/2025/10/22/reflections-on-my-tech-career-part-1", "probability": 0.0}
+{"query_id": "d1-021", "variant": "final", "rank": 7, "url": "https://randomascii.wordpress.com/2025/11/10/reflections-on-my-tech-career-part-2", "probability": 0.0}
+{"query_id": "d1-021", "variant": "final", "rank": 8, "url": "https://rustacean-station.org/episode/pete-membrey", "probability": 0.0}
+{"query_id": "d1-021", "variant": "final", "rank": 9, "url": "https://softwareengineeringdaily.com/podcasts/steve-yegge-on-building-software-factories", "probability": 0.0}
+{"query_id": "d1-021", "variant": "final", "rank": 10, "url": "https://www.analyticsvidhya.com/blog/2026/12/forward-deployed-engineer-fde-skills", "probability": 0.0}
+{"query_id": "d1-023", "variant": "fts", "rank": 1, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 2, "url": "https://randomascii.wordpress.com/2025/03/25/what-this-blog-is-about", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 3, "url": "https://www.askamanager.org/2026/12/update-am-i-not-getting-hired-because-i-still-wear-a-mask.html", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 4, "url": "https://www.freecodecamp.org/news/how-to-build-a-retro-dashboard-with-webdatarocks-highcharts-and-pure-css", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 5, "url": "https://huyenchip.com//2024/07/25/genai-platform.html", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 6, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 7, "url": "https://dev.to/aibizautomation/an-audit-evidence-package-in-apps-script-sealed-copies-a-hash-ledger-and-a-manifest-a-reviewer-1c6j", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 8, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 9, "url": "https://www.smashingmagazine.com/2026/11/ux-insiders-community-in-house-ux-people", "probability": null}
+{"query_id": "d1-023", "variant": "fts", "rank": 10, "url": "https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 1, "url": "https://realpython.com/quizzes/python-coding-interviews-tips-best-practices", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 2, "url": "https://blog.pragmaticengineer.com/why-youre-not-getting-a-response-to-your-podcast-pitch-from-me-or-others", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 3, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 4, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 5, "url": "https://www.kdnuggets.com/why-human-in-the-loop-is-still-essential-for-training-robust-behavioral-models", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 6, "url": "https://www.askamanager.org/2026/12/how-do-i-address-performance-problems-that-i-didnt-address-earlier.html", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 7, "url": "https://www.lennysnewsletter.com/p/how-i-ai-how-two-basketball-coaches", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 8, "url": "https://www.lennysnewsletter.com/p/how-i-ai-gpt-63-astra-review-how", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 9, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": null}
+{"query_id": "d1-023", "variant": "vector", "rank": 10, "url": "https://blog.github.com/ai-and-ml/github-copilot/how-to-use-evals-to-make-github-copilot-more-effective", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 1, "url": "https://www.askamanager.org/2026/12/how-do-i-address-performance-problems-that-i-didnt-address-earlier.html", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 2, "url": "https://www.lennysnewsletter.com/p/how-i-ai-how-two-basketball-coaches", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 3, "url": "https://www.askamanager.org/2026/12/employee-is-bringing-pet-bugs-to-work-i-almost-knock-people-down-when-i-walk-and-more.html", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 4, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 5, "url": "https://www.lennysnewsletter.com/p/how-i-ai-openclaw-for-executives", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 6, "url": "https://realpython.com/quizzes/python-coding-interviews-tips-best-practices", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 7, "url": "https://randomascii.wordpress.com/2025/03/25/what-this-blog-is-about", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 8, "url": "https://blog.pragmaticengineer.com/why-youre-not-getting-a-response-to-your-podcast-pitch-from-me-or-others", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 9, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-023", "variant": "hybrid", "rank": 10, "url": "https://www.kdnuggets.com/why-human-in-the-loop-is-still-essential-for-training-robust-behavioral-models", "probability": null}
+{"query_id": "d1-023", "variant": "final", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": 0.0001}
+{"query_id": "d1-023", "variant": "final", "rank": 2, "url": "https://realpython.com/quizzes/python-coding-interviews-tips-best-practices", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 3, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 4, "url": "https://www.kdnuggets.com/why-human-in-the-loop-is-still-essential-for-training-robust-behavioral-models", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 5, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 6, "url": "https://blog.github.com/ai-and-ml/github-copilot/how-to-use-evals-to-make-github-copilot-more-effective", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 7, "url": "https://dev.to/aibizautomation/an-audit-evidence-package-in-apps-script-sealed-copies-a-hash-ledger-and-a-manifest-a-reviewer-1c6j", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 8, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 9, "url": "https://www.lennysnewsletter.com/p/how-i-ai-how-two-basketball-coaches", "probability": 0.0}
+{"query_id": "d1-023", "variant": "final", "rank": 10, "url": "https://www.askamanager.org/2026/12/how-do-i-address-performance-problems-that-i-didnt-address-earlier.html", "probability": 0.0}
+{"query_id": "d1-025", "variant": "fts", "rank": 1, "url": "https://kubernetes.io/blog/2026/09/22/sig-apps-spotlight", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 2, "url": "https://blog.jooq.org/maven-coordinates-of-the-most-popular-jdbc-drivers", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 3, "url": "https://blog.jooq.org/how-to-pass-a-table-valued-parameter-to-a-t-sql-function-with-jooq", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 4, "url": "https://www.baeldung.com/spring-boot-kafka-share-consumer-support", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 5, "url": "https://kubernetes.io/blog/2026/09/10/kubernetes-v1-37-scheduler-preemption-for-in-place-pod-resize-alpha", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 6, "url": "https://www.smashingmagazine.com/2026/11/modern-css-might-make-your-front-end-more-complex", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 7, "url": "https://realpython.com/quizzes/structuring-python-application", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 8, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 9, "url": "https://www.baeldung.com/spring-ai-askuserquestiontool-tutorial", "probability": null}
+{"query_id": "d1-025", "variant": "fts", "rank": 10, "url": "https://blog.trailofbits.com/2026/07/30/building-secure-uniswap-v4-hooks", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 1, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 2, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 3, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 4, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 5, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 6, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 7, "url": "https://www.brendangregg.com/blog/2026-02-07/why-i-joined-openai.html", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 8, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 9, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": null}
+{"query_id": "d1-025", "variant": "vector", "rank": 10, "url": "https://jvns.ca/blog/2026/05/04/css-colour-palettes", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 1, "url": "https://www.baeldung.com/spring-ai-askuserquestiontool-tutorial", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 2, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 3, "url": "https://kubernetes.io/blog/2026/09/22/sig-apps-spotlight", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 5, "url": "https://blog.jooq.org/maven-coordinates-of-the-most-popular-jdbc-drivers", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 6, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 7, "url": "https://blog.jooq.org/how-to-pass-a-table-valued-parameter-to-a-t-sql-function-with-jooq", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 8, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 9, "url": "https://www.baeldung.com/spring-boot-kafka-share-consumer-support", "probability": null}
+{"query_id": "d1-025", "variant": "hybrid", "rank": 10, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-025", "variant": "final", "rank": 1, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 2, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 3, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 4, "url": "https://kubernetes.io/blog/2026/09/10/kubernetes-v1-37-scheduler-preemption-for-in-place-pod-resize-alpha", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 5, "url": "https://blog.jooq.org/how-to-pass-a-table-valued-parameter-to-a-t-sql-function-with-jooq", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 6, "url": "https://www.smashingmagazine.com/2026/11/modern-css-might-make-your-front-end-more-complex", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 7, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 8, "url": "https://kubernetes.io/blog/2026/09/22/sig-apps-spotlight", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 9, "url": "https://www.baeldung.com/spring-ai-askuserquestiontool-tutorial", "probability": 0.0}
+{"query_id": "d1-025", "variant": "final", "rank": 10, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": 0.0}
+{"query_id": "d1-034", "variant": "fts", "rank": 1, "url": "https://www.smashingmagazine.com/2026/12/debugging-mobile-applications-real-devices", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 2, "url": "https://engineering.fb.com/2026/11/13/android/cuttlefish-on-mac", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 3, "url": "https://brandur.org/t-parallel", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 4, "url": "https://softwareengineeringdaily.com/podcasts/mobile-app-security-in-the-age-of-ai-attacks", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 5, "url": "https://blog.github.com/ai-and-ml/copilot-fusion-1-among-coding-agents-at-one-third-the-cost", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 6, "url": "https://lilianweng.github.io/posts/2021-07-11-diffusion-models", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 7, "url": "https://www.askamanager.org/2026/12/can-i-fly-business-class-while-my-boss-is-in-coach-coworker-comments-on-my-appearance-and-more.html", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 8, "url": "https://lilianweng.github.io/posts/2021-09-25-train-large", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 9, "url": "https://developer.mozilla.org/en-US/blog/daily-holiday-javascript-challenges", "probability": null}
+{"query_id": "d1-034", "variant": "fts", "rank": 10, "url": "https://www.schneier.com/blog/archives/2026/12/ai-solves-j-o-mauborgones-1915-cipher.html", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 1, "url": "http://karpathy.github.io/2021/03/27/forward-pass", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 3, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 4, "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 5, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 6, "url": "https://www.baeldung.com/java-palantir-formatter", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 7, "url": "https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 8, "url": "https://blog.pragmaticengineer.com/the-pulse-we-need-to-talk-about-migrations-with-ai", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 9, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-034", "variant": "vector", "rank": 10, "url": "https://www.analyticsvidhya.com/blog/2026/12/mcp-code-mode-context-window", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/mobile-app-security-in-the-age-of-ai-attacks", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 2, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 3, "url": "https://realpython.com/git-worktree-ai-agents", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 4, "url": "https://realpython.com/podcasts/rpp/323", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 5, "url": "https://www.analyticsvidhya.com/blog/2026/12/microsoft-freehand-ai-coding-agent", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 6, "url": "https://se-radio.net/2026/11/se-radio-747-sabina-anja-on-how-ai-workloads-shape-gpu-network-design", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 7, "url": "https://www.smashingmagazine.com/2026/12/debugging-mobile-applications-real-devices", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 8, "url": "http://karpathy.github.io/2021/03/27/forward-pass", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 9, "url": "https://engineering.fb.com/2026/11/13/android/cuttlefish-on-mac", "probability": null}
+{"query_id": "d1-034", "variant": "hybrid", "rank": 10, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-034", "variant": "final", "rank": 1, "url": "https://developer.mozilla.org/en-US/blog/daily-holiday-javascript-challenges", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 3, "url": "https://www.smashingmagazine.com/2026/12/debugging-mobile-applications-real-devices", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 4, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 5, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 6, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 7, "url": "https://www.analyticsvidhya.com/blog/2026/12/microsoft-freehand-ai-coding-agent", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 8, "url": "https://softwareengineeringdaily.com/podcasts/mobile-app-security-in-the-age-of-ai-attacks", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 9, "url": "http://karpathy.github.io/2021/03/27/forward-pass", "probability": 0.0}
+{"query_id": "d1-034", "variant": "final", "rank": 10, "url": "https://blog.github.com/ai-and-ml/copilot-fusion-1-among-coding-agents-at-one-third-the-cost", "probability": 0.0}
+{"query_id": "d1-042", "variant": "fts", "rank": 1, "url": "https://brandur.org/river", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 2, "url": "https://www.freecodecamp.org/news/build-job-search-engine-postgresql-pgvector", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 3, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 4, "url": "https://www.smashingmagazine.com/2026/11/ux-insiders-community-in-house-ux-people", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 5, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 6, "url": "https://kubernetes.io/blog/2026/10/14/tracing-kueue-admission-with-headlamp", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 7, "url": "https://brandur.org/notifier", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 8, "url": "https://engineering.fb.com/2026/12/16/security/a-framework-for-anonymizing-unstructured-data", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 9, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": null}
+{"query_id": "d1-042", "variant": "fts", "rank": 10, "url": "https://developer.mozilla.org/en-US/blog/how-to-land-your-first-developer-job", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 1, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 4, "url": "https://towardsdatascience.com/freehand-vs-codex-the-25-per-failure-break-even-for-agent-harnesses", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 5, "url": "https://www.askamanager.org/2026/12/open-thread-december-18-2026.html", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 6, "url": "https://blog.cloudflare.com/scaling-artifacts-to-40-million-repos", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 7, "url": "https://stackoverflow.blog/2026/12/10/no-dumb-questions-local-ai", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 8, "url": "https://nodejs.org/en/blog/release/v24.22.2", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 9, "url": "https://blog.pragmaticengineer.com/the-pulse-new-gig-offers-devs-150-250-hour-to-train-ai-models", "probability": null}
+{"query_id": "d1-042", "variant": "vector", "rank": 10, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 2, "url": "https://www.kdnuggets.com/5-self-hosted-ai-agents-you-can-run-on-free-tiers", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 3, "url": "https://towardsdatascience.com/how-to-deploy-a-docker-data-science-app-on-aws-fargate", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 4, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 5, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 6, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 7, "url": "https://www.joelonsoftware.com/2020/06/18/hash-a-free-online-platform-for-modeling-the-world", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 8, "url": "https://blog.github.com/security/secure-your-repository-in-two-minutes-gh-secure", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 9, "url": "https://pythonbytes.fm/episodes/show/505/introducing-diskcache-oxide", "probability": null}
+{"query_id": "d1-042", "variant": "hybrid", "rank": 10, "url": "https://brandur.org/river", "probability": null}
+{"query_id": "d1-042", "variant": "final", "rank": 1, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0002}
+{"query_id": "d1-042", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 4, "url": "https://towardsdatascience.com/freehand-vs-codex-the-25-per-failure-break-even-for-agent-harnesses", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 5, "url": "https://www.joelonsoftware.com/2020/06/18/hash-a-free-online-platform-for-modeling-the-world", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 6, "url": "https://www.kdnuggets.com/5-self-hosted-ai-agents-you-can-run-on-free-tiers", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 7, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 8, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 9, "url": "https://pythonbytes.fm/episodes/show/505/introducing-diskcache-oxide", "probability": 0.0}
+{"query_id": "d1-042", "variant": "final", "rank": 10, "url": "https://towardsdatascience.com/how-to-deploy-a-docker-data-science-app-on-aws-fargate", "probability": 0.0}
+{"query_id": "d1-044", "variant": "fts", "rank": 1, "url": "https://martinfowler.com/articles/software-meets-hardware.html", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/steve-yegge-on-building-software-factories", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 3, "url": "https://brandur.org/10000-years", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 4, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 5, "url": "https://brandur.org/minimum-viable-unit", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 6, "url": "https://softwareengineeringdaily.com/podcasts/ubers-approach-to-running-a-software-factory", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 7, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 8, "url": "https://rustacean-station.org/episode/david-cabanis", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 9, "url": "https://krebsonsecurity.com/2026/12/microsoft-patches-1300-flaws-warns-of-exchange-zero-day", "probability": null}
+{"query_id": "d1-044", "variant": "fts", "rank": 10, "url": "https://www.joelonsoftware.com/2018/04/23/strange-and-maddening-rules", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 2, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 3, "url": "http://karpathy.github.io/2021/03/27/forward-pass", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 4, "url": "https://realpython.com/quizzes/python-coding-interviews-tips-best-practices", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 5, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 6, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 7, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 8, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 9, "url": "https://www.baeldung.com/java-weekly-675", "probability": null}
+{"query_id": "d1-044", "variant": "vector", "rank": 10, "url": "https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 2, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 3, "url": "https://softwareengineeringdaily.com/podcasts/software-verification-in-the-age-of-coding-agents", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 4, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 5, "url": "https://brandur.org/10000-years", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 6, "url": "https://realpython.com/quizzes/python-coding-interviews-tips-best-practices", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 7, "url": "https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 8, "url": "https://stackoverflow.blog/2026/11/20/dispatches-from-o-reilly-inside-a-software-factory", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 9, "url": "https://stackoverflow.blog/2026/12/01/trust-your-code-when-you-didn-t-write-it", "probability": null}
+{"query_id": "d1-044", "variant": "hybrid", "rank": 10, "url": "https://rustacean-station.org/episode/pete-membrey", "probability": null}
+{"query_id": "d1-044", "variant": "final", "rank": 1, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": 0.0006}
+{"query_id": "d1-044", "variant": "final", "rank": 2, "url": "https://realpython.com/quizzes/python-coding-interviews-tips-best-practices", "probability": 0.0006}
+{"query_id": "d1-044", "variant": "final", "rank": 3, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": 0.0002}
+{"query_id": "d1-044", "variant": "final", "rank": 4, "url": "https://softwareengineeringdaily.com/podcasts/software-verification-in-the-age-of-coding-agents", "probability": 0.0001}
+{"query_id": "d1-044", "variant": "final", "rank": 5, "url": "https://www.analyticsvidhya.com/blog/2026/12/forward-deployed-engineer-fde-skills", "probability": 0.0001}
+{"query_id": "d1-044", "variant": "final", "rank": 6, "url": "https://martinfowler.com/fragments/2026-12-15.html", "probability": 0.0}
+{"query_id": "d1-044", "variant": "final", "rank": 7, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": 0.0}
+{"query_id": "d1-044", "variant": "final", "rank": 8, "url": "https://www.joelonsoftware.com/2019/09/24/announcing-stack-overflows-new-ceo", "probability": 0.0}
+{"query_id": "d1-044", "variant": "final", "rank": 9, "url": "https://stackoverflow.blog/2026/11/20/dispatches-from-o-reilly-inside-a-software-factory", "probability": 0.0}
+{"query_id": "d1-044", "variant": "final", "rank": 10, "url": "https://rustacean-station.org/episode/pete-membrey", "probability": 0.0}
+{"query_id": "d1-049", "variant": "fts", "rank": 1, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 2, "url": "https://se-radio.net/2026/12/se-radio-751-hari-krishnan-on-intent-driven-development", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 3, "url": "https://www.askamanager.org/2026/12/the-best-office-holiday-party-date-story-of-all-time-7.html", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 4, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 5, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 6, "url": "https://huyenchip.com//2024/01/16/sampling.html", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 7, "url": "https://portswigger.net/research/the-bug-bounty-website-that-tried-to-hack-me", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 8, "url": "https://www.crunchydata.com/blog/british-columbia-and-time-zone-changes", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 9, "url": "https://talkpython.fm/episodes/show/572/stario-real-time-hypermedia-apps-in-python", "probability": null}
+{"query_id": "d1-049", "variant": "fts", "rank": 10, "url": "https://realpython.com/quizzes/sdd-openspec", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 1, "url": "https://se-radio.net/2026/12/se-radio-751-hari-krishnan-on-intent-driven-development", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 2, "url": "https://blog.pragmaticengineer.com/the-pulse-time-to-rethink-software-security-because-of-ai", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 3, "url": "https://overreacted.io/rsc-for-astro-developers", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 4, "url": "https://blog.pragmaticengineer.com/the-pulse-we-need-to-talk-about-migrations-with-ai", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 5, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 6, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 7, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 8, "url": "https://towardsdatascience.com/how-to-deploy-a-docker-data-science-app-on-aws-fargate", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 9, "url": "https://www.analyticsvidhya.com/blog/2026/12/forward-deployed-engineer-fde-skills", "probability": null}
+{"query_id": "d1-049", "variant": "vector", "rank": 10, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 1, "url": "https://se-radio.net/2026/12/se-radio-751-hari-krishnan-on-intent-driven-development", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 2, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 3, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 4, "url": "https://martinfowler.com/rachels-ramblings/good-devs-wary.html", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 5, "url": "https://martinfowler.com/fragments/2026-12-15.html", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 6, "url": "https://www.lennysnewsletter.com/p/community-wisdom-missing-the-joy", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 7, "url": "https://blog.pragmaticengineer.com/the-pulse-time-to-rethink-software-security-because-of-ai", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 8, "url": "https://blog.pragmaticengineer.com/the-pulse-is-amazons-writing-culture-collapsing-because-of-ai", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 9, "url": "https://www.joshwcomeau.com/blog/the-post-developer-era", "probability": null}
+{"query_id": "d1-049", "variant": "hybrid", "rank": 10, "url": "https://towardsdatascience.com/data-science-has-split-in-two-3-questions-to-pick-your-side", "probability": null}
+{"query_id": "d1-049", "variant": "final", "rank": 1, "url": "https://www.joshwcomeau.com/blog/the-post-developer-era", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 2, "url": "https://se-radio.net/2026/12/se-radio-751-hari-krishnan-on-intent-driven-development", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 4, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 5, "url": "https://martinfowler.com/fragments/2026-12-15.html", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 6, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 7, "url": "https://overreacted.io/rsc-for-astro-developers", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 8, "url": "https://martinfowler.com/rachels-ramblings/good-devs-wary.html", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 9, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": 0.0}
+{"query_id": "d1-049", "variant": "final", "rank": 10, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-058", "variant": "fts", "rank": 1, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 2, "url": "https://randomascii.wordpress.com/2025/03/25/what-this-blog-is-about", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 3, "url": "https://www.askamanager.org/2026/12/update-am-i-not-getting-hired-because-i-still-wear-a-mask.html", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 4, "url": "https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 5, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 6, "url": "https://www.smashingmagazine.com/2026/11/ux-insiders-community-in-house-ux-people", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 7, "url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 8, "url": "https://blog.codinghorror.com/i-fight-for-the-users", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 9, "url": "https://www.freecodecamp.org/news/build-job-search-engine-postgresql-pgvector", "probability": null}
+{"query_id": "d1-058", "variant": "fts", "rank": 10, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-11-28/ai-virtual-brendans.html", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 4, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 5, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 6, "url": "https://go.dev/blog/survey2026-announce", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 7, "url": "https://www.lennysnewsletter.com/p/how-i-ai-my-late-2026-model-bench", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 8, "url": "https://softwareengineeringdaily.com/podcasts/gitlab-and-the-evolution-of-devsecops", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 9, "url": "https://www.lennysnewsletter.com/p/coding-is-solvednow-what-do-we-do", "probability": null}
+{"query_id": "d1-058", "variant": "vector", "rank": 10, "url": "https://blog.miguelgrinberg.com/post/i-m-full-time-open-source-developer-now", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 1, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 2, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 3, "url": "https://randomascii.wordpress.com/2025/03/25/what-this-blog-is-about", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 4, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 5, "url": "https://www.askamanager.org/2026/12/update-am-i-not-getting-hired-because-i-still-wear-a-mask.html", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 6, "url": "https://www.brendangregg.com/blog/2025-11-28/ai-virtual-brendans.html", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 7, "url": "https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 8, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 9, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-058", "variant": "hybrid", "rank": 10, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-058", "variant": "final", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/gitlab-and-the-evolution-of-devsecops", "probability": 0.0006}
+{"query_id": "d1-058", "variant": "final", "rank": 2, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0004}
+{"query_id": "d1-058", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0002}
+{"query_id": "d1-058", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": 0.0001}
+{"query_id": "d1-058", "variant": "final", "rank": 5, "url": "https://go.dev/blog/survey2026-announce", "probability": 0.0001}
+{"query_id": "d1-058", "variant": "final", "rank": 6, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": 0.0001}
+{"query_id": "d1-058", "variant": "final", "rank": 7, "url": "https://www.brendangregg.com/blog/2025-11-28/ai-virtual-brendans.html", "probability": 0.0}
+{"query_id": "d1-058", "variant": "final", "rank": 8, "url": "https://blog.codinghorror.com/i-fight-for-the-users", "probability": 0.0}
+{"query_id": "d1-058", "variant": "final", "rank": 9, "url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses", "probability": 0.0}
+{"query_id": "d1-058", "variant": "final", "rank": 10, "url": "https://www.joshwcomeau.com/blog/whimsical-animations", "probability": 0.0}
+{"query_id": "d1-062", "variant": "fts", "rank": 1, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 2, "url": "https://www.smashingmagazine.com/2026/11/ux-insiders-community-in-house-ux-people", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 3, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 4, "url": "https://brandur.org/notifier", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 5, "url": "https://kubernetes.io/blog/2026/12/15/sorona-statement", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 6, "url": "https://brandur.org/river", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 7, "url": "https://engineering.fb.com/2026/12/16/security/a-framework-for-anonymizing-unstructured-data", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 8, "url": "https://developer.mozilla.org/en-US/blog/fix-image-lcp", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 9, "url": "https://www.freecodecamp.org/news/dmarc-rfc-9989-changes", "probability": null}
+{"query_id": "d1-062", "variant": "fts", "rank": 10, "url": "https://www.joelonsoftware.com/2019/09/24/announcing-stack-overflows-new-ceo", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 1, "url": "https://blog.miguelgrinberg.com/post/protect-your-web-forms-against-spam-bots", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 2, "url": "https://dev.to/giridharans1729/i-built-tinyrte-a-free-rich-text-editor-for-javascript-and-react-b5p", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 3, "url": "https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 4, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 5, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 6, "url": "https://dev.to/stuntscript_0548956d1e6e1/building-a-bidirectional-latex-diagram-to-handwriting-pipeline-with-ai-notebook-digitization-1l3h", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 7, "url": "https://blog.cloudflare.com/scaling-artifacts-to-40-million-repos", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 8, "url": "https://nodejs.org/en/blog/release/v22.24.0", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 9, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": null}
+{"query_id": "d1-062", "variant": "vector", "rank": 10, "url": "https://engineering.fb.com/2026/12/10/security/oblivious-http-ohttp-raising-the-bar-for-privacy-at-meta", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 1, "url": "https://www.kdnuggets.com/5-self-hosted-ai-agents-you-can-run-on-free-tiers", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 2, "url": "https://simonwillison.net/2026/Dec/12/sign-in-with-bluesky", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 3, "url": "https://www.joelonsoftware.com/2022/12/19/progress-on-the-block-protocol", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 4, "url": "https://dev.to/germany_5f3add957e14ac6ad/building-products-that-stand-out-competitive-startup-ideation-in-edtech-5ef0", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 5, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 6, "url": "https://blog.miguelgrinberg.com/post/protect-your-web-forms-against-spam-bots", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 7, "url": "https://www.smashingmagazine.com/2026/11/ux-insiders-community-in-house-ux-people", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 8, "url": "https://dev.to/giridharans1729/i-built-tinyrte-a-free-rich-text-editor-for-javascript-and-react-b5p", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 9, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": null}
+{"query_id": "d1-062", "variant": "hybrid", "rank": 10, "url": "https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals", "probability": null}
+{"query_id": "d1-062", "variant": "final", "rank": 1, "url": "https://www.kdnuggets.com/5-self-hosted-ai-agents-you-can-run-on-free-tiers", "probability": 0.0002}
+{"query_id": "d1-062", "variant": "final", "rank": 2, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 3, "url": "https://dev.to/germany_5f3add957e14ac6ad/building-products-that-stand-out-competitive-startup-ideation-in-edtech-5ef0", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 4, "url": "https://nodejs.org/en/blog/release/v22.24.0", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 5, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 6, "url": "https://blog.cloudflare.com/scaling-artifacts-to-40-million-repos", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 7, "url": "https://simonwillison.net/2026/Dec/12/sign-in-with-bluesky", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 8, "url": "https://dev.to/giridharans1729/i-built-tinyrte-a-free-rich-text-editor-for-javascript-and-react-b5p", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 9, "url": "https://developer.mozilla.org/en-US/blog/fix-image-lcp", "probability": 0.0}
+{"query_id": "d1-062", "variant": "final", "rank": 10, "url": "https://kubernetes.io/blog/2026/12/15/sorona-statement", "probability": 0.0}
+{"query_id": "d1-063", "variant": "fts", "rank": 1, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 2, "url": "https://blog.pragmaticengineer.com/why-youre-not-getting-a-response-to-your-podcast-pitch-from-me-or-others", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 3, "url": "https://brandur.org/postgres-connections", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 4, "url": "https://realpython.com/python-or-operator", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 5, "url": "https://realpython.com/pandas-sort-python", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 6, "url": "https://softwareengineeringdaily.com/podcasts/blitzy-and-autonomous-software-development-for-enterprise", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 7, "url": "https://towardsdatascience.com/i-tested-40-translation-systems-local-llms-kept-up-until-the-hard-cases", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 8, "url": "https://eli.thegreenplace.net/2026/monte-carlo-simulations", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 9, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": null}
+{"query_id": "d1-063", "variant": "fts", "rank": 10, "url": "https://blog.jooq.org/an-efficient-way-to-check-for-existence-of-multiple-values-in-sql", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 1, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 3, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 4, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 5, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 6, "url": "https://realpython.com/fast-flexible-pandas", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 7, "url": "https://www.lennysnewsletter.com/p/community-wisdom-missing-the-joy", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 8, "url": "https://pythonbytes.fm/episodes/show/497/faster-than-light-profiling", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 9, "url": "https://stackoverflow.blog/2026/12/18/harnessing-the-cache", "probability": null}
+{"query_id": "d1-063", "variant": "vector", "rank": 10, "url": "https://talkpython.fm/episodes/show/555/marimo-pair-a-canvas-for-agent-developers-collaboration", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 1, "url": "https://blog.pragmaticengineer.com/why-youre-not-getting-a-response-to-your-podcast-pitch-from-me-or-others", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 2, "url": "https://towardsdatascience.com/i-tested-40-translation-systems-local-llms-kept-up-until-the-hard-cases", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 3, "url": "https://www.askamanager.org/2026/12/how-do-i-address-performance-problems-that-i-didnt-address-earlier.html", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 5, "url": "https://talkpython.fm/episodes/show/565/tachyon-python-3.15s-built-in-sampling-profiler", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 6, "url": "https://softwareengineeringdaily.com/podcasts/ubers-approach-to-running-a-software-factory", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 7, "url": "https://realpython.com/python-complex-numbers", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 8, "url": "https://blog.github.com/security/application-security/how-do-you-build-securely-when-ai-is-writing-more-of-the-code", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 9, "url": "https://talkpython.fm/episodes/show/562/ducklake-the-lakehouse-thats-just-sql-and-parquet", "probability": null}
+{"query_id": "d1-063", "variant": "hybrid", "rank": 10, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": null}
+{"query_id": "d1-063", "variant": "final", "rank": 1, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": 0.0001}
+{"query_id": "d1-063", "variant": "final", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/ubers-approach-to-running-a-software-factory", "probability": 0.0001}
+{"query_id": "d1-063", "variant": "final", "rank": 3, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 5, "url": "https://towardsdatascience.com/i-tested-40-translation-systems-local-llms-kept-up-until-the-hard-cases", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 6, "url": "https://talkpython.fm/episodes/show/565/tachyon-python-3.15s-built-in-sampling-profiler", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 7, "url": "https://realpython.com/python-complex-numbers", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 8, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 9, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": 0.0}
+{"query_id": "d1-063", "variant": "final", "rank": 10, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0}
+{"query_id": "d1-065", "variant": "fts", "rank": 1, "url": "https://www.schneier.com/blog/archives/2026/12/ais-cryptography-breakthroughs-present-a-danger-and-an-opportunity.html", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 1, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 2, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 3, "url": "https://overreacted.io/the-math-is-haunted", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 5, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 6, "url": "https://jvns.ca/blog/2026/05/04/css-colour-palettes", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 7, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 8, "url": "http://karpathy.github.io/2016/05/31/rl", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 9, "url": "https://overreacted.io/beyond-booleans", "probability": null}
+{"query_id": "d1-065", "variant": "vector", "rank": 10, "url": "https://www.baeldung.com/java-weekly-675", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 1, "url": "https://www.schneier.com/blog/archives/2026/12/ais-cryptography-breakthroughs-present-a-danger-and-an-opportunity.html", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 2, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 3, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 4, "url": "https://overreacted.io/the-math-is-haunted", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 5, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 6, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 7, "url": "https://jvns.ca/blog/2026/05/04/css-colour-palettes", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 8, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 9, "url": "http://karpathy.github.io/2016/05/31/rl", "probability": null}
+{"query_id": "d1-065", "variant": "hybrid", "rank": 10, "url": "https://overreacted.io/beyond-booleans", "probability": null}
+{"query_id": "d1-065", "variant": "final", "rank": 1, "url": "https://overreacted.io/the-math-is-haunted", "probability": 0.0023}
+{"query_id": "d1-065", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0002}
+{"query_id": "d1-065", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 4, "url": "https://www.schneier.com/blog/archives/2026/12/ais-cryptography-breakthroughs-present-a-danger-and-an-opportunity.html", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 5, "url": "https://towardsdatascience.com/turn-company-knowledge-into-an-ai-advantage-with-a-5-level-expertise-layer", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 6, "url": "http://karpathy.github.io/2016/05/31/rl", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 7, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 8, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 9, "url": "https://overreacted.io/beyond-booleans", "probability": 0.0001}
+{"query_id": "d1-065", "variant": "final", "rank": 10, "url": "https://www.baeldung.com/java-weekly-674", "probability": 0.0001}
+{"query_id": "d1-078", "variant": "fts", "rank": 1, "url": "https://randomascii.wordpress.com/2025/03/25/what-this-blog-is-about", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 2, "url": "https://www.askamanager.org/2026/12/new-employee-said-he-wont-help-a-coworker-i-got-sick-during-a-gas-leak-and-more.html", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 3, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 4, "url": "https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 5, "url": "https://www.joelonsoftware.com/2021/06/02/kinda-a-big-announcement", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 6, "url": "https://dev.to/aibizautomation/an-audit-evidence-package-in-apps-script-sealed-copies-a-hash-ledger-and-a-manifest-a-reviewer-1c6j", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 7, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 8, "url": "https://kubernetes.io/blog/2026/12/15/sorona-statement", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 9, "url": "https://www.freecodecamp.org/news/how-to-build-a-retro-dashboard-with-webdatarocks-highcharts-and-pure-css", "probability": null}
+{"query_id": "d1-078", "variant": "fts", "rank": 10, "url": "https://dev.to/senthil_kr/php-861-security-release-and-apache-cve-2024-38474-exploited-what-to-patch-on-apache-and-php-3kel", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 3, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 4, "url": "https://www.lennysnewsletter.com/p/we-want-your-feedback", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 5, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 6, "url": "https://jvns.ca/blog/2026/05/15/moving-away-from-tailwind--and-learning-to-structure-my-css-", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 7, "url": "https://blog.miguelgrinberg.com/post/i-have-post-quantum-depression", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 8, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 9, "url": "https://stackoverflow.blog/2026/11/20/dispatches-from-o-reilly-inside-a-software-factory", "probability": null}
+{"query_id": "d1-078", "variant": "vector", "rank": 10, "url": "https://overreacted.io/introducing-rsc-explorer", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 1, "url": "https://www.joelonsoftware.com/2018/04/23/strange-and-maddening-rules", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 2, "url": "https://www.askamanager.org/2026/12/if-you-enjoy-team-togetherness-activities-lets-discuss.html", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 3, "url": "https://randomascii.wordpress.com/2025/03/25/what-this-blog-is-about", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 4, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 5, "url": "https://www.askamanager.org/2026/12/new-employee-said-he-wont-help-a-coworker-i-got-sick-during-a-gas-leak-and-more.html", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 6, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 7, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 8, "url": "https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 9, "url": "https://www.lennysnewsletter.com/p/we-want-your-feedback", "probability": null}
+{"query_id": "d1-078", "variant": "hybrid", "rank": 10, "url": "https://www.joelonsoftware.com/2021/06/02/kinda-a-big-announcement", "probability": null}
+{"query_id": "d1-078", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 2, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 5, "url": "https://www.lennysnewsletter.com/p/we-want-your-feedback", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 6, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 7, "url": "https://www.joelonsoftware.com/2018/04/23/strange-and-maddening-rules", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 8, "url": "https://jvns.ca/blog/2026/05/15/moving-away-from-tailwind--and-learning-to-structure-my-css-", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 9, "url": "https://blog.miguelgrinberg.com/post/i-have-post-quantum-depression", "probability": 0.0}
+{"query_id": "d1-078", "variant": "final", "rank": 10, "url": "https://www.askamanager.org/2026/12/if-you-enjoy-team-togetherness-activities-lets-discuss.html", "probability": 0.0}
+{"query_id": "d1-079", "variant": "fts", "rank": 1, "url": "https://martinfowler.com/articles/data-contracts.html", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 2, "url": "https://martinfowler.com/articles/data-product-platform-nav.html", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 3, "url": "https://krebsonsecurity.com/2026/12/lawmakers-probe-data-security-at-id-verification-firms", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 4, "url": "https://brandur.org/two-phase-render", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 5, "url": "https://lilianweng.github.io/posts/2024-02-05-human-data-quality", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 6, "url": "https://engineering.fb.com/2026/12/16/security/a-framework-for-anonymizing-unstructured-data", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 7, "url": "https://darknetdiaries.com/episode/177", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 8, "url": "https://towardsdatascience.com/i-built-20-pipelines-in-3-months-with-llms-design-became-the-hard-part", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 9, "url": "https://blog.jooq.org/consider-using-json-arrays-instead-of-json-objects-for-serialisation", "probability": null}
+{"query_id": "d1-079", "variant": "fts", "rank": 10, "url": "https://www.schneier.com/blog/archives/2026/12/character-ai-wants-to-sell-its-personal-data.html", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 1, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 2, "url": "https://www.kdnuggets.com/the-data-scientist-who-never-built-a-model", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 3, "url": "https://brandur.org/minimal-analytics", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 4, "url": "https://www.analyticsvidhya.com/blog/2026/12/forward-deployed-engineer-fde-skills", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 5, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 6, "url": "https://www.schneier.com/blog/archives/2026/12/character-ai-wants-to-sell-its-personal-data.html", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 7, "url": "https://lucumr.pocoo.org/2026/11/28/bob", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 8, "url": "http://karpathy.github.io/2015/11/14/ai", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 9, "url": "http://karpathy.github.io/2021/03/27/forward-pass", "probability": null}
+{"query_id": "d1-079", "variant": "vector", "rank": 10, "url": "https://darknetdiaries.com/episode/171", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 1, "url": "https://www.schneier.com/blog/archives/2026/12/character-ai-wants-to-sell-its-personal-data.html", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 2, "url": "https://towardsdatascience.com/i-built-20-pipelines-in-3-months-with-llms-design-became-the-hard-part", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 3, "url": "https://www.kdnuggets.com/the-data-scientist-who-never-built-a-model", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 4, "url": "https://www.analyticsvidhya.com/blog/2026/12/forward-deployed-engineer-fde-skills", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 5, "url": "https://darknetdiaries.com/episode/177", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 6, "url": "https://stackoverflow.blog/2026/12/11/turning-watts-into-tokens-without-melting-the-rack", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 7, "url": "https://stackoverflow.blog/2026/12/15/data-is-a-civil-liberties-issue", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 8, "url": "https://towardsdatascience.com/federated-learning-for-generative-ai-explained", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 9, "url": "https://engineering.fb.com/2026/12/04/ml-applications/meta-long-memory-search", "probability": null}
+{"query_id": "d1-079", "variant": "hybrid", "rank": 10, "url": "https://engineering.fb.com/2026/12/14/data-infrastructure/from-batch-to-streaming-reusing-a-migration-methodology-at-meta-scale", "probability": null}
+{"query_id": "d1-079", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 2, "url": "https://krebsonsecurity.com/2026/12/lawmakers-probe-data-security-at-id-verification-firms", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 3, "url": "https://towardsdatascience.com/i-built-20-pipelines-in-3-months-with-llms-design-became-the-hard-part", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 4, "url": "https://stackoverflow.blog/2026/12/15/data-is-a-civil-liberties-issue", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 5, "url": "https://martinfowler.com/articles/data-product-platform-nav.html", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 6, "url": "https://martinfowler.com/articles/data-contracts.html", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 7, "url": "https://lilianweng.github.io/posts/2024-02-05-human-data-quality", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 8, "url": "https://www.kdnuggets.com/the-data-scientist-who-never-built-a-model", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 9, "url": "https://darknetdiaries.com/episode/177", "probability": 0.0}
+{"query_id": "d1-079", "variant": "final", "rank": 10, "url": "https://www.schneier.com/blog/archives/2026/12/character-ai-wants-to-sell-its-personal-data.html", "probability": 0.0}
+{"query_id": "d1-088", "variant": "fts", "rank": 1, "url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 2, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 3, "url": "https://lilianweng.github.io/posts/2023-03-15-prompt-engineering", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 4, "url": "https://brandur.org/10000-years", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 5, "url": "https://brandur.org/sqlc", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 6, "url": "https://machinelearningmastery.com/model-routing-for-ai-agents-send-each-step-to-the-right-llm-in-python", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 7, "url": "https://talkpython.fm/episodes/show/564/eve-online-departs-for-python-3", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 8, "url": "https://jvns.ca/blog/2025/06/10/how-to-compile-a-c-program", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 9, "url": "https://talkpython.fm/episodes/show/558/hyper-personal-software-with-python", "probability": null}
+{"query_id": "d1-088", "variant": "fts", "rank": 10, "url": "https://www.joshwcomeau.com/animation/color-shifting", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 4, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 5, "url": "https://jvns.ca/blog/2025/06/10/how-to-compile-a-c-program", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 6, "url": "https://overreacted.io/a-lean-syntax-primer", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 7, "url": "https://stackoverflow.blog/2026/12/10/no-dumb-questions-local-ai", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 8, "url": "https://www.lennysnewsletter.com/p/community-wisdom-getting-hired-for", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 9, "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite", "probability": null}
+{"query_id": "d1-088", "variant": "vector", "rank": 10, "url": "https://blog.pragmaticengineer.com/the-pulse-new-trend-of-building-internal-vibe-coding-apps-at-tech-companies", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 1, "url": "https://jvns.ca/blog/2025/06/10/how-to-compile-a-c-program", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 2, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 3, "url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 4, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 5, "url": "https://blog.jooq.org/workaround-for-mysqls-cant-specify-target-table-for-update-in-from-clause-error", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 6, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 7, "url": "https://lilianweng.github.io/posts/2023-03-15-prompt-engineering", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 8, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 9, "url": "https://brandur.org/10000-years", "probability": null}
+{"query_id": "d1-088", "variant": "hybrid", "rank": 10, "url": "https://brandur.org/sqlc", "probability": null}
+{"query_id": "d1-088", "variant": "final", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": 0.0021}
+{"query_id": "d1-088", "variant": "final", "rank": 2, "url": "https://jvns.ca/blog/2025/06/10/how-to-compile-a-c-program", "probability": 0.0018}
+{"query_id": "d1-088", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0001}
+{"query_id": "d1-088", "variant": "final", "rank": 4, "url": "https://overreacted.io/a-lean-syntax-primer", "probability": 0.0001}
+{"query_id": "d1-088", "variant": "final", "rank": 5, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": 0.0}
+{"query_id": "d1-088", "variant": "final", "rank": 6, "url": "https://lilianweng.github.io/posts/2023-03-15-prompt-engineering", "probability": 0.0}
+{"query_id": "d1-088", "variant": "final", "rank": 7, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": 0.0}
+{"query_id": "d1-088", "variant": "final", "rank": 8, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": 0.0}
+{"query_id": "d1-088", "variant": "final", "rank": 9, "url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses", "probability": 0.0}
+{"query_id": "d1-088", "variant": "final", "rank": 10, "url": "https://www.joshwcomeau.com/css/header-blockers", "probability": 0.0}
+{"query_id": "d1-091", "variant": "fts", "rank": 1, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 2, "url": "https://www.askamanager.org/2026/12/new-employee-said-he-wont-help-a-coworker-i-got-sick-during-a-gas-leak-and-more.html", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 3, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 4, "url": "https://blog.pragmaticengineer.com/the-pulse-a-new-trend-of-cpu-shortages", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 5, "url": "https://dev.to/aibizautomation/an-audit-evidence-package-in-apps-script-sealed-copies-a-hash-ledger-and-a-manifest-a-reviewer-1c6j", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 6, "url": "https://realpython.com/python-django-blog", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 7, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 8, "url": "https://blog.jooq.org/jooq-3-20-released-with-clickhouse-databricks-and-much-more-duckdb-support-new-modules-oracle-type-hierarchies-more-spatial-support-decfloat-and-synonym-support-hidden-columns-scala-3-kotlin", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 9, "url": "https://realpython.com/pandas-sort-python", "probability": null}
+{"query_id": "d1-091", "variant": "fts", "rank": 10, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 1, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 2, "url": "https://talkpython.fm/episodes/show/555/marimo-pair-a-canvas-for-agent-developers-collaboration", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 3, "url": "https://blog.github.com/news-insights/company-news/art-of-play-in-the-age-of-ai", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 4, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 5, "url": "https://stackoverflow.blog/2026/11/20/dispatches-from-o-reilly-inside-a-software-factory", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 6, "url": "https://go.dev/blog/http-connection-reuse", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 7, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 8, "url": "https://realpython.com/git-worktree-ai-agents", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 9, "url": "https://stackoverflow.blog/2026/12/07/ai-won-t-replace-project-managers-but-it-is-reshaping-how-work-gets-done", "probability": null}
+{"query_id": "d1-091", "variant": "vector", "rank": 10, "url": "https://softwareengineeringdaily.com/podcasts/gitlab-and-the-evolution-of-devsecops", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 1, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 2, "url": "https://dev.to/shreyan1567/why-hindsight-makes-incident-memory-more-useful-than-chat-59pa", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 3, "url": "https://softwareengineeringdaily.com/podcasts/inside-metas-open-source-build-system", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 4, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 5, "url": "https://realpython.com/git-worktree-ai-agents", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 6, "url": "https://jvns.ca/blog/2026/01/08/a-data-model-for-git", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 7, "url": "https://www.freecodecamp.org/news/how-rate-limiting-works-token-bucket-leaky-bucket-and-sliding-window-explained", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 8, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 9, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": null}
+{"query_id": "d1-091", "variant": "hybrid", "rank": 10, "url": "https://www.askamanager.org/2026/12/new-employee-said-he-wont-help-a-coworker-i-got-sick-during-a-gas-leak-and-more.html", "probability": null}
+{"query_id": "d1-091", "variant": "final", "rank": 1, "url": "https://jvns.ca/blog/2026/01/08/a-data-model-for-git", "probability": 0.0061}
+{"query_id": "d1-091", "variant": "final", "rank": 2, "url": "https://www.kdnuggets.com/cursor-vs-github-copilot-vs-windsurf-for-data-science-heres-my-verdict", "probability": 0.0053}
+{"query_id": "d1-091", "variant": "final", "rank": 3, "url": "https://realpython.com/git-worktree-ai-agents", "probability": 0.0015}
+{"query_id": "d1-091", "variant": "final", "rank": 4, "url": "https://blog.github.com/news-insights/company-news/art-of-play-in-the-age-of-ai", "probability": 0.0002}
+{"query_id": "d1-091", "variant": "final", "rank": 5, "url": "https://go.dev/blog/http-connection-reuse", "probability": 0.0001}
+{"query_id": "d1-091", "variant": "final", "rank": 6, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0001}
+{"query_id": "d1-091", "variant": "final", "rank": 7, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": 0.0001}
+{"query_id": "d1-091", "variant": "final", "rank": 8, "url": "https://randomascii.wordpress.com/2023/10/01/32-mib-working-sets-on-a-64-gib-machine", "probability": 0.0001}
+{"query_id": "d1-091", "variant": "final", "rank": 9, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": 0.0}
+{"query_id": "d1-091", "variant": "final", "rank": 10, "url": "https://stackoverflow.blog/2026/11/20/dispatches-from-o-reilly-inside-a-software-factory", "probability": 0.0}
+{"query_id": "d1-094", "variant": "fts", "rank": 1, "url": "https://blog.cloudflare.com/introducing-cloud-workload-security", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 2, "url": "https://use-the-index-luke.com/blog/2017-05/new-sql-standard-oracle-122-acidrain", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 3, "url": "https://machinelearningmastery.com/prefix-caching-and-prompt-reuse", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 4, "url": "https://blog.pragmaticengineer.com/the-pulse-what-can-we-learn-from-the-railway-hack", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 5, "url": "https://realpython.com/quizzes/pycharm-guide", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 6, "url": "https://machinelearningmastery.com/anatomy-of-an-llm-serving-engine", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 7, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 8, "url": "https://www.freecodecamp.org/news/build-ai-agents-from-scratch-with-javascript", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 9, "url": "https://blog.cloudflare.com/oidc-workers-bindings", "probability": null}
+{"query_id": "d1-094", "variant": "fts", "rank": 10, "url": "https://se-radio.net/2026/11/se-radio-747-sabina-anja-on-how-ai-workloads-shape-gpu-network-design", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 1, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 3, "url": "https://blog.pragmaticengineer.com/the-pulse-new-gig-offers-devs-150-250-hour-to-train-ai-models", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 4, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 5, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 6, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 7, "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 8, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 9, "url": "https://blog.miguelgrinberg.com/post/i-m-full-time-open-source-developer-now", "probability": null}
+{"query_id": "d1-094", "variant": "vector", "rank": 10, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 1, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 2, "url": "https://se-radio.net/2026/11/se-radio-747-sabina-anja-on-how-ai-workloads-shape-gpu-network-design", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 3, "url": "https://blog.github.com/ai-and-ml/generative-ai/podcast-from-algoraves-to-quantum-computing", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 4, "url": "https://blog.cloudflare.com/java4shell-waf-protection", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 5, "url": "https://blog.cloudflare.com/introducing-cloud-workload-security", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 6, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 7, "url": "https://use-the-index-luke.com/blog/2017-05/new-sql-standard-oracle-122-acidrain", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 8, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 9, "url": "https://machinelearningmastery.com/prefix-caching-and-prompt-reuse", "probability": null}
+{"query_id": "d1-094", "variant": "hybrid", "rank": 10, "url": "https://blog.pragmaticengineer.com/the-pulse-what-can-we-learn-from-the-railway-hack", "probability": null}
+{"query_id": "d1-094", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 2, "url": "https://blog.cloudflare.com/java4shell-waf-protection", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 5, "url": "https://blog.miguelgrinberg.com/post/i-m-full-time-open-source-developer-now", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 6, "url": "https://se-radio.net/2026/10/se-radio-743-sowjanya-pandruju-on-managing-agent-state", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 7, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 8, "url": "https://se-radio.net/2026/11/se-radio-747-sabina-anja-on-how-ai-workloads-shape-gpu-network-design", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 9, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": 0.0}
+{"query_id": "d1-094", "variant": "final", "rank": 10, "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite", "probability": 0.0}
+{"query_id": "d3-001", "variant": "final", "rank": 1, "url": "https://engineering.fb.com/2026/12/10/security/oblivious-http-ohttp-raising-the-bar-for-privacy-at-meta", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-001", "variant": "final", "rank": 2, "url": "https://se-radio.net/2026/11/se-radio-748-david-denton-on-http4k", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-001", "variant": "final", "rank": 3, "url": "https://portswigger.net/research/crlf-powered-desync-attacks", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-001", "variant": "final", "rank": 4, "url": "https://overreacted.io/static-as-a-server", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-001", "variant": "final", "rank": 5, "url": "https://www.joelonsoftware.com/2022/12/19/progress-on-the-block-protocol", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-003", "variant": "final", "rank": 1, "url": "https://jvns.ca/blog/2026/01/08/a-data-model-for-git", "probability": 0.0003, "state": "NOT_FOUND"}
+{"query_id": "d3-003", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2025-12-05/leaving-intel.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-003", "variant": "final", "rank": 3, "url": "https://kubernetes.io/blog/2026/09/21/kubernetes-v1-37-pvc-last-used-time", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-003", "variant": "final", "rank": 4, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-003", "variant": "final", "rank": 5, "url": "https://blog.github.com/security/application-security/how-do-you-build-securely-when-ai-is-writing-more-of-the-code", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-005", "variant": "final", "rank": 1, "url": "https://realpython.com/quizzes/linear-regression-in-python", "probability": 0.0064, "state": "NOT_FOUND"}
+{"query_id": "d3-005", "variant": "final", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/python-3-15-and-the-future-of-the-language", "probability": 0.0032, "state": "NOT_FOUND"}
+{"query_id": "d3-005", "variant": "final", "rank": 3, "url": "https://talkpython.fm/episodes/show/563/getting-started-with-rust-as-python-devs", "probability": 0.0003, "state": "NOT_FOUND"}
+{"query_id": "d3-005", "variant": "final", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/how-fast-is-python-3-15", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-005", "variant": "final", "rank": 5, "url": "https://pythonbytes.fm/episodes/show/497/faster-than-light-profiling", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-011", "variant": "final", "rank": 1, "url": "https://jvns.ca/blog/2026/03/10/examples-for-the-tcpdump-and-dig-man-pages", "probability": 0.0003, "state": "NOT_FOUND"}
+{"query_id": "d3-011", "variant": "final", "rank": 2, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-011", "variant": "final", "rank": 3, "url": "https://blog.cloudflare.com/programmable-flow-protection-ga", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-011", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-011", "variant": "final", "rank": 5, "url": "https://overreacted.io/static-as-a-server", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-012", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-012", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-012", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-012", "variant": "final", "rank": 4, "url": "https://overreacted.io/introducing-rsc-explorer", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-012", "variant": "final", "rank": 5, "url": "https://jvns.ca/blog/2026/05/04/css-colour-palettes", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-014", "variant": "final", "rank": 1, "url": "https://talkpython.fm/episodes/show/566/state-of-the-art-in-python-2026", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-014", "variant": "final", "rank": 2, "url": "https://realpython.com/ai-benchmark-mistral-5-nano", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-014", "variant": "final", "rank": 3, "url": "https://blog.miguelgrinberg.com/post/how-fast-is-python-3-15", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-014", "variant": "final", "rank": 4, "url": "https://pythonbytes.fm/episodes/show/494/python-wrapture", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-014", "variant": "final", "rank": 5, "url": "https://pythonbytes.fm/episodes/show/499/so-many-questions", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-019", "variant": "final", "rank": 1, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": 0.0005, "state": "NOT_FOUND"}
+{"query_id": "d3-019", "variant": "final", "rank": 2, "url": "https://stackoverflow.blog/2026/11/24/a-reboot-is-still-a-deployment", "probability": 0.0005, "state": "NOT_FOUND"}
+{"query_id": "d3-019", "variant": "final", "rank": 3, "url": "https://www.joelonsoftware.com/2018/04/13/gamification", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-019", "variant": "final", "rank": 4, "url": "https://www.joelonsoftware.com/2019/12/05/so-hows-that-retirement-thing-going-anyway", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-019", "variant": "final", "rank": 5, "url": "https://softwareengineeringdaily.com/podcasts/iroh-and-rethinking-the-networking-stack", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-025", "variant": "final", "rank": 1, "url": "https://www.joshwcomeau.com/animation/css-vs-javascript", "probability": 0.0025, "state": "NOT_FOUND"}
+{"query_id": "d3-025", "variant": "final", "rank": 2, "url": "https://developer.mozilla.org/en-US/blog/javascript-temporal-is-coming", "probability": 0.0005, "state": "NOT_FOUND"}
+{"query_id": "d3-025", "variant": "final", "rank": 3, "url": "https://jvns.ca/blog/2024/11/18/how-to-import-a-javascript-library", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-025", "variant": "final", "rank": 4, "url": "https://developer.mozilla.org/en-US/blog/fix-javascript-performance", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-025", "variant": "final", "rank": 5, "url": "https://www.smashingmagazine.com/2026/11/modern-css-might-make-your-front-end-more-complex", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-026", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-026", "variant": "final", "rank": 2, "url": "https://blog.codinghorror.com/the-rise-of-the-electric-scooter", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-026", "variant": "final", "rank": 3, "url": "https://martinfowler.com/fragments/2026-12-15.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-026", "variant": "final", "rank": 4, "url": "https://martinfowler.com/fragments/2026-12-05.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-026", "variant": "final", "rank": 5, "url": "https://talkpython.fm/episodes/show/566/state-of-the-art-in-python-2026", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-033", "variant": "final", "rank": 1, "url": "https://eli.thegreenplace.net/2026/monte-carlo-simulations", "probability": 0.0023, "state": "NOT_FOUND"}
+{"query_id": "d3-033", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2016/05/31/rl", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-033", "variant": "final", "rank": 3, "url": "https://softwareengineeringdaily.com/podcasts/software-verification-in-the-age-of-coding-agents", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-033", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2019/04/25/recipe", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-033", "variant": "final", "rank": 5, "url": "https://se-radio.net/2026/10/se-radio-742-tim-varelmann-on-mathematical-optimization-for-software-engineers", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-034", "variant": "final", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-11-17/third-stage-engineering.html", "probability": 0.0019, "state": "NOT_FOUND"}
+{"query_id": "d3-034", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-034", "variant": "final", "rank": 3, "url": "https://www.lennysnewsletter.com/p/we-want-your-feedback", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-034", "variant": "final", "rank": 4, "url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-034", "variant": "final", "rank": 5, "url": "https://se-radio.net/2026/11/se-radio-746-marian-kamenistak-on-product-management-for-software-engineers", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-035", "variant": "final", "rank": 1, "url": "https://krebsonsecurity.com/2026/11/who-runs-the-ransomware-group-qilin", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-035", "variant": "final", "rank": 2, "url": "https://www.joshwcomeau.com/blog/black-friday-2026", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-035", "variant": "final", "rank": 3, "url": "https://developer.mozilla.org/en-US/blog/curriculum-learn-web-development", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-035", "variant": "final", "rank": 4, "url": "https://se-radio.net/2026/12/se-radio-749-sachin-singh-on-the-network-time-protocol", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-035", "variant": "final", "rank": 5, "url": "https://se-radio.net/2026/10/se-radio-744-danilo-krummrich-on-rust-in-the-linux-kernel", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-041", "variant": "final", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-05-22/3-years-of-extremely-remote-work.html", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-041", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-041", "variant": "final", "rank": 3, "url": "https://www.kdnuggets.com/this-27b-ai-coding-model-is-smaller-than-6gb", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-041", "variant": "final", "rank": 4, "url": "https://towardsdatascience.com/turn-company-knowledge-into-an-ai-advantage-with-a-5-level-expertise-layer", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-041", "variant": "final", "rank": 5, "url": "https://darknetdiaries.com/episode/167", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-044", "variant": "final", "rank": 1, "url": "https://blog.cloudflare.com/internet-traffic-2026-us-election", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-044", "variant": "final", "rank": 2, "url": "https://portswigger.net/research/top-10-web-hacking-techniques-of-2025-nominations-open", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-044", "variant": "final", "rank": 3, "url": "https://www.lennysnewsletter.com/p/we-want-your-feedback", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-044", "variant": "final", "rank": 4, "url": "https://www.postgresql.org/about/news/pgpool-ii-474-469-4514-4419-and-4322-released-3479", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-044", "variant": "final", "rank": 5, "url": "https://www.postgresql.org/about/news/pgadmin-4-v920-released-3481", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-047", "variant": "final", "rank": 1, "url": "https://blog.codinghorror.com/updating-the-single-most-influential-book-of-the-basic-era", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-047", "variant": "final", "rank": 2, "url": "https://overreacted.io/where-its-at", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-047", "variant": "final", "rank": 3, "url": "https://pythonbytes.fm/episodes/show/497/faster-than-light-profiling", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-047", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2021/06/21/blockchain", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-047", "variant": "final", "rank": 5, "url": "https://blog.pragmaticengineer.com/how-software-engineering-is-changing-an-essay-challenge", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-048", "variant": "final", "rank": 1, "url": "https://www.askamanager.org/2026/12/update-am-i-too-friendly-with-my-employee.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-048", "variant": "final", "rank": 2, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-048", "variant": "final", "rank": 3, "url": "https://www.askamanager.org/2026/12/update-my-managers-erratic-behavior-is-sabotaging-my-work.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-048", "variant": "final", "rank": 4, "url": "https://www.lennysnewsletter.com/p/coding-is-solvednow-what-do-we-do", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-048", "variant": "final", "rank": 5, "url": "https://blog.codinghorror.com/if-we-do-not-stop-to-help-each-other-what-do-we-become", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-053", "variant": "final", "rank": 1, "url": "https://lilianweng.github.io/posts/2026-06-24-scaling-laws", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-053", "variant": "final", "rank": 2, "url": "https://lilianweng.github.io/posts/2023-10-25-adv-attack-llm", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-053", "variant": "final", "rank": 3, "url": "https://towardsdatascience.com/hansard-text-analysis-shows-how-representation-changed-18301928", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-053", "variant": "final", "rank": 4, "url": "https://softwareengineeringdaily.com/podcasts/python-3-15-and-the-future-of-the-language", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-053", "variant": "final", "rank": 5, "url": "https://stackoverflow.blog/2026/12/04/large-language-molasses-of-the-agentic-web", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-054", "variant": "final", "rank": 1, "url": null, "probability": null, "state": "REFUSED"}
+{"query_id": "d3-056", "variant": "final", "rank": 1, "url": null, "probability": null, "state": "REFUSED"}
+{"query_id": "d3-061", "variant": "final", "rank": 1, "url": "https://kubernetes.io/blog/2026/09/14/csi-changed-block-tracking-beta", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-061", "variant": "final", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/fraud-prevention-in-the-age-of-ai-agents", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-061", "variant": "final", "rank": 3, "url": "https://go.dev/blog/emudhra-incident", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-061", "variant": "final", "rank": 4, "url": "https://www.freecodecamp.org/news/build-ai-agents-from-scratch-with-javascript", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-061", "variant": "final", "rank": 5, "url": "https://stackoverflow.blog/2026/12/15/data-is-a-civil-liberties-issue", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-063", "variant": "final", "rank": 1, "url": "https://developer.mozilla.org/en-US/blog/javascript-temporal-is-coming", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-063", "variant": "final", "rank": 2, "url": "https://talkpython.fm/episodes/show/559/12-things-you-should-and-shouldnt-do-in-aws", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-063", "variant": "final", "rank": 3, "url": "https://talkpython.fm/episodes/show/554/trustworthy-ai-in-healthcare-and-longevity", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-063", "variant": "final", "rank": 4, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-063", "variant": "final", "rank": 5, "url": "https://martinfowler.com/fragments/2026-12-05.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-070", "variant": "final", "rank": 1, "url": null, "probability": null, "state": "REFUSED"}
+{"query_id": "d3-072", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-072", "variant": "final", "rank": 2, "url": "https://www.askamanager.org/2026/12/i-made-a-bad-joke-about-my-new-hire-forced-to-sing-at-a-company-dinner-and-more.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-072", "variant": "final", "rank": 3, "url": "https://stackoverflow.blog/2026/12/02/closing-the-knowledge-loop", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-072", "variant": "final", "rank": 4, "url": "https://kubernetes.io/blog/2026/10/14/tracing-kueue-admission-with-headlamp", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-072", "variant": "final", "rank": 5, "url": "https://randomascii.wordpress.com/2025/11/10/reflections-on-my-tech-career-part-2", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-073", "variant": "final", "rank": 1, "url": "https://blog.codinghorror.com/thank-you-for-being-a-friend", "probability": 0.0011, "state": "NOT_FOUND"}
+{"query_id": "d3-073", "variant": "final", "rank": 2, "url": "https://softwareengineeringdaily.com/podcasts/the-technical-interview-is-broken", "probability": 0.0008, "state": "NOT_FOUND"}
+{"query_id": "d3-073", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": 0.0003, "state": "NOT_FOUND"}
+{"query_id": "d3-073", "variant": "final", "rank": 4, "url": "https://www.lennysnewsletter.com/p/community-wisdom-feeling-underwater", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-073", "variant": "final", "rank": 5, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-074", "variant": "final", "rank": 1, "url": null, "probability": null, "state": "REFUSED"}
+{"query_id": "d3-075", "variant": "final", "rank": 1, "url": "https://www.joshwcomeau.com/animation/color-shifting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-075", "variant": "final", "rank": 2, "url": "https://jvns.ca/blog/2026/05/04/css-colour-palettes", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-075", "variant": "final", "rank": 3, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-075", "variant": "final", "rank": 4, "url": "https://developer.mozilla.org/en-US/blog/color-models-humans-devices", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-075", "variant": "final", "rank": 5, "url": "https://overreacted.io/rsc-for-astro-developers", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-080", "variant": "final", "rank": 1, "url": "https://overreacted.io/where-its-at", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-080", "variant": "final", "rank": 2, "url": "https://www.schneier.com/blog/archives/2026/12/detecting-police-cars-using-wi-fi-and-bluetooth.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-080", "variant": "final", "rank": 3, "url": "https://blog.codinghorror.com/the-rise-of-the-electric-scooter", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-080", "variant": "final", "rank": 4, "url": "https://portswigger.net/research/http3-in-burp-suite", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-080", "variant": "final", "rank": 5, "url": "https://blog.rust-lang.org/2026/11/16/enabling-parallel-frontend-on-nightly", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-085", "variant": "final", "rank": 1, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-085", "variant": "final", "rank": 2, "url": "https://lucumr.pocoo.org/2026/12/13/a-language-for-nobody", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-085", "variant": "final", "rank": 3, "url": "https://eli.thegreenplace.net/2026/monte-carlo-simulations", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-085", "variant": "final", "rank": 4, "url": "https://se-radio.net/2026/12/se-radio-751-hari-krishnan-on-intent-driven-development", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-085", "variant": "final", "rank": 5, "url": "https://go.dev/blog/emudhra-incident", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-086", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-086", "variant": "final", "rank": 2, "url": "https://www.schneier.com/blog/archives/2026/12/ai-solves-j-o-mauborgones-1915-cipher.html", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-086", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-086", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-086", "variant": "final", "rank": 5, "url": "https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---solutions-to-the-exercises", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-088", "variant": "final", "rank": 1, "url": "https://jvns.ca/blog/2025/02/05/some-terminal-frustrations", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-088", "variant": "final", "rank": 2, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-088", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2024-10-29/ai-flame-graphs.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-088", "variant": "final", "rank": 4, "url": "https://overreacted.io/hire-me-in-japan", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-088", "variant": "final", "rank": 5, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-090", "variant": "final", "rank": 1, "url": "https://www.brendangregg.com/blog/2025-05-22/3-years-of-extremely-remote-work.html", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-090", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-090", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-090", "variant": "final", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/i-have-post-quantum-depression", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-090", "variant": "final", "rank": 5, "url": "https://www.brendangregg.com/blog/2025-08-04/when-to-hire-a-computer-performance-engineering-team-2025-part1.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-092", "variant": "final", "rank": 1, "url": "https://jvns.ca/blog/2024/11/18/how-to-import-a-javascript-library", "probability": 0.0003, "state": "NOT_FOUND"}
+{"query_id": "d3-092", "variant": "final", "rank": 2, "url": "https://talkpython.fm/episodes/show/571/hello-python-3.15-now-we-can-use-3.11", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-092", "variant": "final", "rank": 3, "url": "https://blog.codinghorror.com/updating-the-single-most-influential-book-of-the-basic-era", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-092", "variant": "final", "rank": 4, "url": "https://overreacted.io/where-its-at", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-092", "variant": "final", "rank": 5, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-094", "variant": "final", "rank": 1, "url": "https://developer.mozilla.org/en-US/blog/mdn-scrimba-back2school", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-094", "variant": "final", "rank": 2, "url": "https://www.lennysnewsletter.com/p/how-i-ai-my-late-2026-model-bench", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-094", "variant": "final", "rank": 3, "url": "https://www.brendangregg.com/blog/2025-05-22/3-years-of-extremely-remote-work.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-094", "variant": "final", "rank": 4, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-094", "variant": "final", "rank": 5, "url": "https://lilianweng.github.io/posts/2025-05-01-thinking", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-097", "variant": "final", "rank": 1, "url": "https://softwareengineeringdaily.com/podcasts/fraud-prevention-in-the-age-of-ai-agents", "probability": 0.0002, "state": "NOT_FOUND"}
+{"query_id": "d3-097", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-097", "variant": "final", "rank": 3, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-097", "variant": "final", "rank": 4, "url": "https://blog.miguelgrinberg.com/post/protect-your-web-forms-against-spam-bots", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-097", "variant": "final", "rank": 5, "url": "https://www.freecodecamp.org/news/dmarc-rfc-9989-changes", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-101", "variant": "final", "rank": 1, "url": "https://www.postgresql.org/about/news/patroni-416-and-4012-released-3492", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-101", "variant": "final", "rank": 2, "url": "https://martinfowler.com/fragments/2026-12-15.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-101", "variant": "final", "rank": 3, "url": "https://go.dev/blog/emudhra-incident", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-101", "variant": "final", "rank": 4, "url": "https://blog.codinghorror.com/the-road-not-taken-is-guaranteed-minimum-income", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-101", "variant": "final", "rank": 5, "url": "https://www.baeldung.com/java-weekly-671", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-105", "variant": "final", "rank": 1, "url": "https://overreacted.io/where-its-at", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-105", "variant": "final", "rank": 2, "url": "https://www.brendangregg.com/blog/2026-02-07/why-i-joined-openai.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-105", "variant": "final", "rank": 3, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-105", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2016/09/07/phd", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-105", "variant": "final", "rank": 5, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-111", "variant": "final", "rank": 1, "url": "https://developer.mozilla.org/en-US/blog/image-formats-pixels-graphics", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-111", "variant": "final", "rank": 2, "url": "https://overreacted.io/where-its-at", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-111", "variant": "final", "rank": 3, "url": "https://simonwillison.net/2026/Dec/8/earshot", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-111", "variant": "final", "rank": 4, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-111", "variant": "final", "rank": 5, "url": "https://realpython.com/visualizing-python-plt-scatter", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-114", "variant": "final", "rank": 1, "url": "https://blog.jooq.org/an-efficient-way-to-check-for-existence-of-multiple-values-in-sql", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-114", "variant": "final", "rank": 2, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-114", "variant": "final", "rank": 3, "url": "http://karpathy.github.io/2018/01/20/medium", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-114", "variant": "final", "rank": 4, "url": "https://www.lennysnewsletter.com/p/we-want-your-feedback", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-114", "variant": "final", "rank": 5, "url": "https://towardsdatascience.com/i-measured-mumbais-reclaimed-land-from-space-mangroves-grew-55-more", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-118", "variant": "final", "rank": 1, "url": "https://stackoverflow.blog/2026/12/10/no-dumb-questions-local-ai", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-118", "variant": "final", "rank": 2, "url": "http://karpathy.github.io/2026/02/12/microgpt", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-118", "variant": "final", "rank": 3, "url": "https://portswigger.net/research/whats-in-a-tag-name-javascript-apparently", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-118", "variant": "final", "rank": 4, "url": "https://www.brendangregg.com/blog/2025-11-22/intel-is-listening.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-118", "variant": "final", "rank": 5, "url": "http://karpathy.github.io/2020/06/11/biohacking-lite", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-120", "variant": "final", "rank": 1, "url": "https://overreacted.io/im-doing-a-little-consulting", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-120", "variant": "final", "rank": 2, "url": "https://talkpython.fm/episodes/show/561/tonio-a-multi-threaded-async-runtime-for-python", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-120", "variant": "final", "rank": 3, "url": "https://talkpython.fm/episodes/show/559/12-things-you-should-and-shouldnt-do-in-aws", "probability": 0.0001, "state": "NOT_FOUND"}
+{"query_id": "d3-120", "variant": "final", "rank": 4, "url": "https://www.askamanager.org/2026/12/how-do-i-address-performance-problems-that-i-didnt-address-earlier.html", "probability": 0.0, "state": "NOT_FOUND"}
+{"query_id": "d3-120", "variant": "final", "rank": 5, "url": "https://simonwillison.net/2026/Dec/8/earshot", "probability": 0.0, "state": "NOT_FOUND"}
