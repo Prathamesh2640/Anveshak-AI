@@ -55,6 +55,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   preflight.
 - One daily model budget for everyone, per provider: a call reserves its most before it is made and settles what it
   used, also when its caller hangs up. With the budget spent, searches answer from the index without summaries.
+- Card making may use at most 30% of a model's day, and none of its last 20%, under which no search is moved to a
+  stronger model either. Two metrics say how much of each pool is left and how likely it is to run out today.
 - Abuse points per session and per address, halving every half hour: going over a limit, unsafe requests, text that
   gives the model orders and the same query again and again add to them. Points lead to a Cloudflare Turnstile
   bot-check for searches and new sessions (`challenge_required`; without a bot-check secret, a halved plan), a halved
@@ -113,17 +115,18 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Keys travel in headers only, every call has a timeout, and unusable links are dropped.
 - Every request is counted in a ledger that holds no query text. The application can add to it but not edit,
   backdate or lower what a provider has cost.
-- Each step has a list of models and tries the next when one fails, is cooling after a rate limit, has no key or has
-  its circuit open (five failures in 30 seconds stop a model for a minute). Besides Groq and Gemini the list can reach
-  Cloudflare Workers AI, OpenRouter's free models and a local llama.cpp server, only on free tiers. What a person types
-  never goes to a provider that may train on it; public page text may. Each model counts against its own quota.
+- Each step has a list of models and tries the next when one fails, is cooling after a rate limit or has no key.
+  Besides Groq and Gemini the list can reach Cloudflare Workers AI, OpenRouter's free models and a local llama.cpp
+  server, only on free tiers. What a person types never goes to a provider that may train on it; public page text may.
+  Each model counts against its own quota.
 - A summary or intent that a check scores poorly (unverified quotes, a language that does not fit the script) gets one
-  try on a stronger model when its quota has room, and the better answer is kept. Intents are remembered for a day
-  under a keyed hash, never the text.
+  try on a stronger model when its quota has room, and the better answer is kept.
 - Every attempt is recorded with its route (default, fallback or escalated), its token counts and what a paid plan
   would have charged, and each model call carries the id of the search that made it, even before that search is
   saved. The application may only append those rows, with the columns it names, and no amount can be negative. A
   drill switch makes one provider fail in dev only.
+- Built and tested, but not switched on yet: a circuit breaker in redis-state, shared by every replica (five failures
+  in 30 seconds would stop a model for a minute), and a day's cache of intents under a keyed hash.
 
 ## Baseline and evaluation
 
@@ -158,7 +161,18 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   and nothing is stored. A follow-up in the same thread is read with the question before it.
 - E-mail addresses, phone numbers, id numbers and decimal coordinates are removed from a request before anything
   else reads it.
-- A whole answer is cached for a day. A slow request returns what is ready, marked degraded.
+- A whole answer is cached for a day, apart for those who may and may not cause a live web lookup. A slow request
+  returns what is ready, marked degraded.
+- Identical searches that arrive while one is running wait for it (at most 8 seconds, and never more than half of
+  what the caller said it would wait) and share its answer, each under its own run. The caller is not told that
+  somebody else had searched the same.
+- A second cache, switched off, can serve a stored answer to a search read the same way whose query vector is almost
+  the same. It is off because at the only safe threshold, where no measured pair of different needs matches
+  ([report](../evals/reports/cache.md)), none of the 33 measured paraphrases matches either. When on, it is neither
+  read nor written for a request too long for the embedding model to read whole. It drops a summary point holding a
+  word of four letters or more that the earlier person typed and this one did not (unless the source's title or quote
+  says it). That is a word filter, not a guarantee: a shorter word, another form of a word or a translation of it
+  gets through.
 - By default the answer arrives as a stream of events, cards before summaries. It is kept alive while quiet, closed
   after two minutes, and stops when the client goes away.
 - `POST /v1/search/{run_id}/cancel` stops a running streamed search within a second. A session's search can be
