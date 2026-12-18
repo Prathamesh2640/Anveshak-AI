@@ -17,7 +17,7 @@ from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
 from anveshak.core.tenancy.limits import Limits, LlmPool
-from anveshak.workers.ingest import CardBudget, ingest_feed
+from anveshak.workers.ingest import CardBudget, ingest_feed, ingest_pages
 from anveshak.workers.metrics import serve
 
 ROOT = Path(__file__).parents[2]
@@ -81,7 +81,10 @@ async def shutdown(ctx: dict) -> None:
 
 class WorkerSettings:
     # results are kept a day, for `status` and so that a feed queued twice in a day runs once
-    functions: ClassVar = [func(ingest_feed, keep_result=86_400)]
+    functions: ClassVar = [
+        func(ingest_feed, keep_result=86_400),
+        func(ingest_pages, keep_result=86_400),
+    ]
     redis_settings = redis_settings(Settings())
     on_startup = startup
     on_shutdown = shutdown

@@ -1,0 +1,282 @@
+# Single pages worth keeping in the index, one address a line: url  # type | title. Approved on 2026-12-18.
+# Picked by topic, not by test question. (short page) = only a title and description can be kept.
+# `uv run python -m anveshak.workers.seed --kind page --check` shows which still answer.
+
+## Free course platforms
+https://www.freecodecamp.org/learn  # course | freeCodeCamp curriculum  (short page)
+https://ocw.mit.edu/  # course | MIT OpenCourseWare
+https://pll.harvard.edu/catalog/free  # course | Harvard free courses
+https://cs50.harvard.edu/x/  # course | CS50: introduction to computer science
+https://cs50.harvard.edu/python/  # course | CS50 Python
+https://cs50.harvard.edu/web/  # course | CS50 web programming
+https://cs50.harvard.edu/sql/  # course | CS50 SQL
+https://cs50.harvard.edu/ai/  # course | CS50 artificial intelligence
+https://nptel.ac.in/courses  # course | NPTEL courses
+https://swayam.gov.in/  # course | SWAYAM free courses from India  (short page)
+https://www.edx.org/search?tab=course  # course | edX course search
+https://www.coursera.org/courses?query=free  # course | Coursera free courses
+https://www.kaggle.com/learn  # course | Kaggle Learn  (short page)
+https://learn.microsoft.com/en-us/training/  # course | Microsoft Learn training
+https://skillsbuild.org/  # course | IBM SkillsBuild
+https://www.cloudskillsboost.google/  # course | Google Cloud Skills Boost
+https://www.netacad.com/  # course | Cisco Networking Academy  (short page)
+https://www.theodinproject.com/paths  # course | The Odin Project  (short page)
+https://teachyourselfcs.com/  # roadmap | Teach Yourself Computer Science
+https://github.com/ossu/computer-science  # roadmap | OSSU computer science curriculum
+https://missing.csail.mit.edu/  # course | The Missing Semester of your CS education
+
+## Roadmaps
+https://roadmap.sh/backend  # roadmap | Backend developer
+https://roadmap.sh/frontend  # roadmap | Frontend developer
+https://roadmap.sh/full-stack  # roadmap | Full stack developer
+https://roadmap.sh/devops  # roadmap | DevOps
+https://roadmap.sh/ai-data-scientist  # roadmap | AI and data scientist
+https://roadmap.sh/data-analyst  # roadmap | Data analyst
+https://roadmap.sh/android  # roadmap | Android developer  (short page)
+https://roadmap.sh/cyber-security  # roadmap | Cyber security  (short page)
+https://roadmap.sh/qa  # roadmap | QA engineer  (short page)
+https://roadmap.sh/computer-science  # roadmap | Computer science  (short page)
+
+## Python
+https://docs.python.org/3/tutorial/  # docs | Official Python tutorial
+https://wiki.python.org/moin/BeginnersGuide  # guide | Python beginner's guide  (short page)
+https://automatetheboringstuff.com/  # book | Automate the Boring Stuff with Python
+https://greenteapress.com/wp/think-python-3rd-edition/  # book | Think Python
+https://www.py4e.com/  # course | Python for Everybody
+https://realpython.com/learning-paths/  # course | Real Python learning paths
+https://exercism.org/tracks/python  # practice | Exercism Python
+https://www.practicepython.org/  # practice | Practice Python exercises
+https://docs.python-guide.org/  # guide | The Hitchhiker's Guide to Python
+
+## Java, C, C++
+https://dev.java/learn/  # docs | Learn Java  (short page)
+https://java-programming.mooc.fi/  # course | Java programming MOOC
+https://www.learncpp.com/  # course | Learn C++
+https://en.cppreference.com/w/  # reference | C and C++ reference
+https://isocpp.org/get-started  # guide | Get started with C++
+https://beej.us/guide/bgc/  # book | Beej's guide to C
+https://beej.us/guide/bgnet/  # book | Beej's guide to network programming
+https://exercism.org/tracks/java  # practice | Exercism Java
+https://exercism.org/tracks/cpp  # practice | Exercism C++
+
+## Other languages
+https://javascript.info/  # book | The Modern JavaScript Tutorial
+https://eloquentjavascript.net/  # book | Eloquent JavaScript
+https://www.typescriptlang.org/docs/handbook/intro.html  # docs | TypeScript handbook
+https://go.dev/tour/  # course | A tour of Go  (short page)
+https://gobyexample.com/  # reference | Go by Example
+https://doc.rust-lang.org/book/  # book | The Rust programming language  (short page)
+https://github.com/rust-lang/rustlings  # practice | Rustlings exercises
+https://kotlinlang.org/docs/getting-started.html  # docs | Kotlin getting started
+https://docs.swift.org/swift-book/documentation/the-swift-programming-language/  # book | The Swift programming language  (short page)
+https://learn.microsoft.com/en-us/dotnet/csharp/  # docs | C# documentation
+https://www.ruby-lang.org/en/documentation/quickstart/  # docs | Ruby in twenty minutes
+https://www.php.net/manual/en/getting-started.php  # docs | PHP getting started  (short page)
+https://learnxinyminutes.com/  # cheatsheet | Learn X in Y minutes
+https://exercism.org/tracks  # practice | Exercism language tracks  (short page)
+
+## Data structures, algorithms, competitive programming
+https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2/  # practice | Striver's A2Z DSA sheet
+https://neetcode.io/roadmap  # practice | NeetCode roadmap  (short page)
+https://cses.fi/problemset/  # practice | CSES problem set
+https://cses.fi/book/index.php  # book | Competitive Programmer's Handbook  (short page)
+https://usaco.guide/  # course | USACO Guide
+https://cp-algorithms.com/  # reference | Algorithms for competitive programming
+https://visualgo.net/en  # tool | Algorithm visualisations
+https://www.cs.usfca.edu/~galles/visualization/Algorithms.html  # tool | Data structure visualisations
+https://algs4.cs.princeton.edu/home/  # book | Algorithms, 4th edition site
+https://jeffe.cs.illinois.edu/teaching/algorithms/  # book | Algorithms by Jeff Erickson
+https://opendatastructures.org/  # book | Open Data Structures
+https://www.bigocheatsheet.com/  # cheatsheet | Big-O cheat sheet
+https://leetcode.com/explore/  # practice | LeetCode explore
+https://www.hackerrank.com/domains  # practice | HackerRank practice  (short page)
+https://codeforces.com/problemset  # practice | Codeforces problem set
+https://atcoder.jp/  # practice | AtCoder contests
+https://projecteuler.net/  # practice | Project Euler
+https://adventofcode.com/  # practice | Advent of Code
+https://www.geeksforgeeks.org/dsa/dsa-tutorial-learn-data-structures-and-algorithms/  # course | GeeksforGeeks DSA tutorial  (short page)
+
+## Web development
+https://developer.mozilla.org/en-US/docs/Learn_web_development  # course | MDN learn web development
+https://developer.mozilla.org/en-US/docs/Web/HTML  # reference | MDN HTML
+https://developer.mozilla.org/en-US/docs/Web/CSS  # reference | MDN CSS
+https://developer.mozilla.org/en-US/docs/Web/JavaScript  # reference | MDN JavaScript
+https://web.dev/learn  # course | web.dev courses
+https://react.dev/learn  # docs | React: learn
+https://vuejs.org/guide/introduction.html  # docs | Vue guide
+https://nextjs.org/learn  # course | Next.js course
+https://nodejs.org/en/learn  # docs | Node.js learn  (short page)
+https://docs.djangoproject.com/en/stable/intro/tutorial01/  # docs | Django tutorial
+https://fastapi.tiangolo.com/tutorial/  # docs | FastAPI tutorial
+https://flask.palletsprojects.com/en/stable/tutorial/  # docs | Flask tutorial
+https://spring.io/guides  # docs | Spring guides  (short page)
+https://flexboxfroggy.com/  # practice | Flexbox Froggy  (short page)
+https://cssgridgarden.com/  # practice | CSS Grid Garden  (short page)
+https://www.frontendmentor.io/challenges  # practice | Front-end challenges
+https://cheatsheetseries.owasp.org/  # cheatsheet | OWASP cheat sheets  (short page)
+
+## APIs and system design
+https://restfulapi.net/  # guide | REST API design
+https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design  # guide | Web API design best practices
+https://google.aip.dev/general  # reference | Google API design guides
+https://github.com/microsoft/api-guidelines  # reference | Microsoft REST API guidelines
+https://graphql.org/learn/  # docs | Learn GraphQL
+https://github.com/donnemartin/system-design-primer  # guide | System design primer
+https://12factor.net/  # guide | The twelve-factor app
+https://refactoring.guru/design-patterns  # reference | Design patterns
+
+## Databases and SQL
+https://sqlbolt.com/  # practice | SQLBolt interactive lessons
+https://sqlzoo.net/wiki/SQL_Tutorial  # practice | SQLZoo tutorial
+https://pgexercises.com/  # practice | PostgreSQL exercises  (short page)
+https://mode.com/sql-tutorial  # course | Mode SQL tutorial
+https://www.postgresql.org/docs/current/tutorial.html  # docs | PostgreSQL tutorial
+https://use-the-index-luke.com/  # book | SQL indexing and tuning
+https://selectstarsql.com/  # practice | Select Star SQL
+https://cs186berkeley.net/  # course | Berkeley database systems
+https://redis.io/learn  # course | Redis learning
+https://learn.mongodb.com/  # course | MongoDB University  (short page)
+
+## Git, Linux, tools
+https://git-scm.com/book/en/v2  # book | Pro Git
+https://learngitbranching.js.org/  # practice | Learn Git Branching  (short page)
+https://ohmygit.org/  # practice | Oh My Git game
+https://docs.github.com/en/get-started  # docs | GitHub getting started
+https://linuxcommand.org/tlcl.php  # book | The Linux Command Line
+https://overthewire.org/wargames/bandit/  # practice | Bandit shell game
+https://explainshell.com/  # tool | Explain a shell command  (short page)
+https://tldr.sh/  # cheatsheet | Short command examples  (short page)
+https://code.visualstudio.com/docs/getstarted/tips-and-tricks  # cheatsheet | VS Code tips and shortcuts
+https://vim-adventures.com/  # practice | Vim game
+https://regex101.com/  # tool | Regular expression tester  (short page)
+https://regexone.com/  # practice | Regular expression lessons
+
+## DevOps and cloud
+https://docs.docker.com/get-started/  # docs | Docker get started  (short page)
+https://kubernetes.io/docs/tutorials/  # docs | Kubernetes tutorials
+https://developer.hashicorp.com/terraform/tutorials  # docs | Terraform tutorials
+https://docs.github.com/en/actions  # docs | GitHub Actions
+https://nginx.org/en/docs/beginners_guide.html  # docs | nginx beginner's guide
+https://prometheus.io/docs/introduction/overview/  # docs | Prometheus overview
+https://sre.google/books/  # book | Site reliability engineering books
+https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html  # reference | AWS Well-Architected
+
+## Core computer science
+https://pages.cs.wisc.edu/~remzi/OSTEP/  # book | Operating Systems: Three Easy Pieces
+https://book.systemsapproach.org/  # book | Computer Networks: A Systems Approach
+https://intronetworks.cs.luc.edu/  # book | An Introduction to Computer Networks
+https://www.nand2tetris.org/  # course | Build a computer from first principles  (short page)
+https://craftinginterpreters.com/  # book | Crafting Interpreters
+https://diveintosystems.org/  # book | Dive into Systems
+https://sarabander.github.io/sicp/  # book | Structure and Interpretation of Computer Programs  (short page)
+https://www.cloudflare.com/learning/  # reference | Cloudflare learning centre
+https://howdns.works/  # guide | How DNS works  (short page)
+https://hpbn.co/  # book | High Performance Browser Networking
+
+## Security
+https://portswigger.net/web-security  # course | Web Security Academy
+https://cryptopals.com/  # practice | Cryptography challenges
+https://cryptohack.org/  # practice | CryptoHack
+https://www.hacksplaining.com/lessons  # course | Hacksplaining lessons
+
+## Mathematics and statistics
+https://openintro-ims.netlify.app/  # book | Introduction to Modern Statistics  (short page)
+https://www.openintro.org/book/os/  # book | OpenIntro Statistics
+https://openstax.org/subjects/math  # book | OpenStax mathematics books  (short page)
+https://openstax.org/details/books/introductory-statistics-2e  # book | OpenStax statistics  (short page)
+https://greenteapress.com/wp/think-stats-3e/  # book | Think Stats
+https://www.3blue1brown.com/topics/linear-algebra  # course | Essence of linear algebra  (short page)
+https://seeing-theory.brown.edu/  # tool | Probability and statistics visualised
+https://mml-book.github.io/  # book | Mathematics for Machine Learning
+https://tutorial.math.lamar.edu/  # reference | Paul's online maths notes
+https://www.mathsisfun.com/data/  # reference | Data and probability basics
+
+## Data science and machine learning
+https://developers.google.com/machine-learning/crash-course  # course | Machine learning crash course
+https://course.fast.ai/  # course | Practical deep learning
+https://www.statlearning.com/  # book | An Introduction to Statistical Learning
+https://d2l.ai/  # book | Dive into Deep Learning
+https://www.deeplearningbook.org/  # book | Deep Learning
+https://scikit-learn.org/stable/getting_started.html  # docs | scikit-learn getting started
+https://pandas.pydata.org/docs/getting_started/  # docs | pandas getting started
+https://numpy.org/learn/  # docs | NumPy learning
+https://jakevdp.github.io/PythonDataScienceHandbook/  # book | Python Data Science Handbook
+https://wesmckinney.com/book/  # book | Python for Data Analysis
+https://huggingface.co/learn  # course | Hugging Face courses  (short page)
+https://pytorch.org/tutorials/  # docs | PyTorch tutorials
+https://www.tensorflow.org/tutorials  # docs | TensorFlow tutorials
+https://madewithml.com/  # course | Made With ML
+
+## Design
+https://help.figma.com/hc/en-us/categories/360002051613  # docs | Figma help for beginners
+https://lawsofux.com/  # reference | Laws of UX
+https://www.w3.org/WAI/fundamentals/  # reference | Web accessibility basics
+https://material.io/design  # reference | Material Design  (short page)
+https://www.canva.com/learn/design/  # guide | Design basics
+
+## Study methods
+https://www.learningscientists.org/downloadable-materials  # guide | Six strategies for effective learning
+https://www.retrievalpractice.org/why-it-works  # guide | Retrieval practice
+https://apps.ankiweb.net/  # tool | Anki flashcards
+https://docs.ankiweb.net/getting-started.html  # docs | Anki getting started
+https://pomofocus.io/  # tool | Pomodoro timer
+https://learningcenter.unc.edu/tips-and-tools/  # guide | Study tips and tools
+https://lsc.cornell.edu/how-to-study/  # guide | How to study
+https://www.coursera.org/learn/learning-how-to-learn  # course | Learning How to Learn
+https://fs.blog/feynman-technique/  # guide | The Feynman technique
+
+## Interviews, resumes, careers
+https://www.techinterviewhandbook.org/  # guide | Tech Interview Handbook
+https://www.techinterviewhandbook.org/behavioral-interview/  # guide | Behavioural interviews
+https://www.techinterviewhandbook.org/resume/  # guide | Resume for software engineers
+https://capd.mit.edu/resources/the-star-method-for-behavioral-interviews/  # guide | STAR method
+https://github.com/yangshun/front-end-interview-handbook  # guide | Front-end interview handbook
+https://github.com/h5bp/Front-end-Developer-Interview-Questions  # practice | Front-end interview questions
+https://www.interviewbit.com/sql-interview-questions/  # practice | SQL interview questions
+https://www.overleaf.com/latex/templates/tagged/cv  # tool | LaTeX resume templates
+https://www.overleaf.com/learn  # docs | LaTeX in Overleaf
+https://rxresu.me/  # tool | Free resume builder
+https://firstcontributions.github.io/  # guide | First open-source contribution
+https://opensource.guide/how-to-contribute/  # guide | How to contribute to open source
+https://summerofcode.withgoogle.com/  # reference | Google Summer of Code
+https://www.outreachy.org/  # reference | Outreachy internships
+
+## Aptitude and exams (India)
+https://www.indiabix.com/aptitude/questions-and-answers/  # practice | Quantitative aptitude
+https://www.indiabix.com/logical-reasoning/questions-and-answers/  # practice | Logical reasoning
+https://www.indiabix.com/verbal-ability/questions-and-answers/  # practice | Verbal ability
+https://ndl.iitkgp.ac.in/  # reference | National Digital Library of India
+https://epgp.inflibnet.ac.in/  # course | e-PG Pathshala
+https://gate2026.iitg.ac.in/  # reference | GATE exam
+https://nta.ac.in/  # reference | National Testing Agency
+https://ssc.gov.in/  # reference | Staff Selection Commission  (short page)
+
+## English and writing
+https://owl.purdue.edu/owl/general_writing/  # guide | Purdue writing lab  (short page)
+https://developers.google.com/tech-writing  # course | Technical writing courses
+
+## Scholarships and internships (India)
+https://www.myscheme.gov.in/  # scholarship | Government schemes finder
+https://www.buddy4study.com/scholarships  # scholarship | Scholarship listings  (short page)
+https://www.vidyasaarathi.co.in/  # scholarship | Vidyasaarathi scholarships  (short page)
+https://internshala.com/internships/  # reference | Internshala internships
+https://www.apprenticeshipindia.gov.in/  # reference | Apprenticeship portal  (short page)
+
+## Hindi
+https://hi.react.dev/learn  # docs | React in Hindi
+https://www.myscheme.gov.in/hi  # scholarship | Government schemes in Hindi
+https://hi.wikipedia.org/wiki/पाइथन  # reference | पाइथन (Python)
+https://hi.wikipedia.org/wiki/जावा_(प्रोग्रामिंग_भाषा)  # reference | जावा
+https://hi.wikipedia.org/wiki/सी_(प्रोग्रामिंग_भाषा)  # reference | सी भाषा
+https://hi.wikipedia.org/wiki/एसक्यूएल  # reference | एसक्यूएल (SQL)
+https://hi.wikipedia.org/wiki/डेटाबेस  # reference | डेटाबेस
+https://hi.wikipedia.org/wiki/ऑपरेटिंग_सिस्टम  # reference | ऑपरेटिंग सिस्टम
+https://hi.wikipedia.org/wiki/कंप्यूटर_नेटवर्क  # reference | कंप्यूटर नेटवर्क
+https://hi.wikipedia.org/wiki/कलन_विधि  # reference | कलन विधि (algorithm)
+https://hi.wikipedia.org/wiki/कृत्रिम_बुद्धिमत्ता  # reference | कृत्रिम बुद्धिमत्ता
+https://hi.wikipedia.org/wiki/सांख्यिकी  # reference | सांख्यिकी
+https://hi.wikipedia.org/wiki/प्रायिकता  # reference | प्रायिकता
+https://hi.wikipedia.org/wiki/रैखिक_बीजगणित  # reference | रैखिक बीजगणित
+https://hi.wikipedia.org/wiki/इंटरनेट  # reference | इंटरनेट
+https://hi.wikipedia.org/wiki/साइबर_सुरक्षा  # reference | साइबर सुरक्षा
+https://hi.wikipedia.org/wiki/लिनक्स  # reference | लिनक्स

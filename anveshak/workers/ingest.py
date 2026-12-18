@@ -1,4 +1,4 @@
-"""One job: a feed becomes cards. Running it again skips what is already there and not expired."""
+"""A feed, or a few listed pages, become cards. Running a job again skips what is there and not expired."""
 
 import asyncio
 import random
@@ -92,22 +92,37 @@ async def ingest_feed(ctx: dict, url: str, kind: Kind) -> int:
 
     told = kind != "blog"
     by_address = {canonical_url(entry.url): entry for entry in entries}
-    have = await held(db, list(by_address), fetched_only=not told)
+    if not told:
+        return await _store(ctx, await _read_new(ctx, by_address, url))
+    have = await held(db, list(by_address), fetched_only=False)
     new = [entry for address, entry in by_address.items() if address not in have]
-    if told:
-        sources = [
-            Source(e.url, kind, url, e.title, e.summary, [], "", e.published, e.duration_min, None)
-            for e in new
-        ]
-    else:
-        read = [source for entry in new if (source := await _read(polite, entry, url))]
-        # a page can have moved: what is held under the address it was read from is not read into again
-        have = await held(db, [canonical_url(source.url) for source in read], fetched_only=True)
-        sources = [source for source in read if canonical_url(source.url) not in have]
+    sources = [
+        Source(e.url, kind, url, e.title, e.summary, [], "", e.published, e.duration_min, None) for e in new
+    ]
+    return await _store(ctx, sources)
 
+
+async def ingest_pages(ctx: dict, urls: list[str]) -> int:
+    """Cards stored from listed pages. One we may not or cannot read is left for the next run."""
+    by_address = {canonical_url(url): Entry(url, "", "", None, None) for url in urls}
+    return await _store(ctx, await _read_new(ctx, by_address, "pages"))
+
+
+async def _read_new(ctx: dict, by_address: dict[str, Entry], adapter: str) -> list[Source]:
+    """The pages not already held as a card, read."""
+    polite, db = ctx["polite"], ctx["db"]
+    have = await held(db, list(by_address), fetched_only=True)
+    new = [entry for address, entry in by_address.items() if address not in have]
+    read = [source for entry in new if (source := await _read(polite, entry, adapter))]
+    # a page can have moved: what is held under the address it was read from is not read into again
+    have = await held(db, [canonical_url(source.url) for source in read], fetched_only=True)
+    return [source for source in read if canonical_url(source.url) not in have]
+
+
+async def _store(ctx: dict, sources: list[Source]) -> int:
     cards = []
     # one site to a model call: a page's words must not reach the card of another site's page
     for _, pages in groupby(sorted(sources, key=_host), key=_host):
         cards += await make_cards(list(pages), ctx["gateway"])
-    await store_cards(db, cards, ctx["embedder"], PIPELINE_VERSION)
+    await store_cards(ctx["db"], cards, ctx["embedder"], PIPELINE_VERSION)
     return len(cards)
