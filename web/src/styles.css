@@ -335,3 +335,27 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.figures caption {
+  text-align: left;
+  color: var(--muted);
+}
+
+.figures th,
+.figures td {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--panel);
+  text-align: left;
+  font-weight: normal;
+  vertical-align: top;
+}
+
+.figures td {
+  padding-left: 1rem;
+  text-align: right;
+}

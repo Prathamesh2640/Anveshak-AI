@@ -293,14 +293,38 @@ class LlmPool:
         most = -1 if limits.tpd is None else limits.tpd * self.share // whole
         return limits.rpd * self.share // whole, most
 
-    def _report(self, quota: str, pool: tuple[int, int], used: tuple[int, int], at: datetime) -> None:
+    @staticmethod
+    def _day(pool: tuple[int, int], used: tuple[int, int], at: datetime) -> tuple[float, bool] | None:
+        """The share of the day still left, and whether today's pace would empty it. None: nothing to share."""
         sized = [(spent, most) for spent, most in zip(used, pool, strict=True) if most > 0]
         if not sized:
-            return
-        POOL_LEFT.labels(quota).set(min(max(1 - spent / most, 0.0) for spent, most in sized))
+            return None
+        left = min(max(1 - spent / most, 0.0) for spent, most in sized)
         hours = at.hour + at.minute / 60
         # ponytail: a straight line over the day so far, nothing before 2 h; a daily profile when there is one
-        EXHAUSTS.labels(quota).set(float(hours >= 2 and any(n / hours * 24 > most for n, most in sized)))
+        return left, hours >= 2 and any(n / hours * 24 > most for n, most in sized)
+
+    def _report(self, quota: str, pool: tuple[int, int], used: tuple[int, int], at: datetime) -> None:
+        if (found := self._day(pool, used, at)) is None:
+            return
+        POOL_LEFT.labels(quota).set(found[0])
+        EXHAUSTS.labels(quota).set(float(found[1]))
+
+    async def forecast(self) -> dict[str, tuple[float, bool]]:
+        """`_day` of every quota that may be spent, as counted now. Takes nothing. Raises when the counters
+        cannot be read."""
+        at = self.now()
+        day = at.date().isoformat()
+        pools = {name: pool for name in self.quotas.llm if (pool := await self._pool(name))}
+        held = await self.state.mget(
+            [f"pool:{kind}:{name}:{day}" for name in pools for kind in ("req", "tok")]
+        )
+        counts = iter(int(count or 0) for count in held)
+        spent = zip(counts, counts, strict=True)  # requests and tokens, two by two
+        days = {
+            name: self._day(pool, used, at) for (name, pool), used in zip(pools.items(), spent, strict=True)
+        }
+        return {name: found for name, found in days.items() if found}
 
     async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool:
         pool = await self._pool(quota)

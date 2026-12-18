@@ -18,6 +18,8 @@ COPY config ./config
 COPY prompts ./prompts
 # only the list of model files: the files themselves are mounted at /models
 COPY models/manifest.json ./models/manifest.json
+# the figures `/v1/trust` shows; the evals themselves stay out of the image
+COPY evals/reports/scoreboard.json ./evals/reports/scoreboard.json
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app MODEL_DIR=/models
 # the commit this image was built from: /healthz reports it, and the host's deploy script reads it
 ARG APP_TAG=dev

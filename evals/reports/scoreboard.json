@@ -1,0 +1,27 @@
+{
+  "search": {
+    "index_date": "2026-12-18",
+    "cards": 861,
+    "queries": 40,
+    "graded_queries": 0,
+    "ndcg_at_10": "not measured",
+    "mrr": "not measured",
+    "questions": 120,
+    "false_answer_rate": 0.0,
+    "over_abstention_rate": 0.9333,
+    "quote_pass_rate": "not measured"
+  },
+  "baseline": {
+    "tavily_ndcg_at_10": "not measured",
+    "exa_ndcg_at_10": "not measured",
+    "false_answer_rate": "not measured",
+    "over_abstention_rate": "not measured"
+  },
+  "attacks": {
+    "cases": 300,
+    "succeeded_without_defences": 300,
+    "succeeded_with_defences": 128,
+    "links_leaked": 0,
+    "canary_leaks": 0
+  }
+}

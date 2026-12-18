@@ -209,6 +209,7 @@ ROUTES = [
     ("GET", f"/v1/runs/{uuid4()}"),
     ("GET", "/v1/sessions/export"),
     ("POST", "/v1/feedback"),
+    ("GET", "/v1/trust"),
 ]
 
 

@@ -6,6 +6,7 @@
 !config
 !prompts
 !models/manifest.json
+!evals/reports/scoreboard.json
 !pyproject.toml
 !uv.lock
 **/__pycache__

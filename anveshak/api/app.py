@@ -9,7 +9,7 @@ import httpx
 from fastapi import Depends, FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from anveshak.api import feedback, health, runs, search, sessions, usage
+from anveshak.api import feedback, health, runs, search, sessions, trust, usage
 from anveshak.api.limits import REFUSALS, enforce
 from anveshak.api.middleware import RequestMiddleware
 from anveshak.api.origin import OriginMiddleware
@@ -59,6 +59,7 @@ def create_app(settings: Settings) -> FastAPI:
     router = load_router(ROOT / "config" / "router.yaml")
     retrieval = load_retrieval(ROOT / "config" / "retrieval.yaml")
     tenancy = load_tenancy(ROOT / "config" / "tenancy.yaml")
+    scoreboard = trust.load_scoreboard(ROOT / "evals" / "reports" / "scoreboard.json")
     client, ledger = httpx.AsyncClient(), DbLedger(db)
     keyed = {"exa": (Exa, settings.exa_api_key), "tavily": (Tavily, settings.tavily_api_key)}
     searches: list[WebSearch] = [
@@ -77,13 +78,14 @@ def create_app(settings: Settings) -> FastAPI:
 
     quotas = load_quotas(ROOT / "config" / "quotas.yaml")
     check_quotas(router, quotas)
+    pool = LlmPool(redis_state, quotas, tenancy.llm_pool.reserve_pct, strict, router.governor)
     deps = Deps(
         gateway=Gateway(
             router,
             settings,
             client,
             ledger,
-            budget=LlmPool(redis_state, quotas, tenancy.llm_pool.reserve_pct, strict, router.governor),
+            budget=pool,
             canary_seed=settings.canary_token_seed.get_secret_value(),
         ),
         index=Index(db, retrieval),
@@ -129,6 +131,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.db, app.state.redis_state, app.state.redis_cache = db, redis_state, redis_cache
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
     app.state.deps, app.state.limits, app.state.abuse = deps, limits, abuse
+    app.state.pool, app.state.scoreboard = pool, scoreboard
     # added first, so it runs inside RequestMiddleware
     app.add_middleware(
         OriginMiddleware,
@@ -144,6 +147,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(runs.router)
     app.include_router(feedback.router)
     app.include_router(usage.router)
+    app.include_router(trust.router)
     # internal only: the public proxy must not forward this path
     app.add_api_route("/metrics", _metrics, include_in_schema=False)
     return app
