@@ -66,8 +66,8 @@ def http_request(
         with _OPENER.open(request, timeout=15) as answer:
             return answer.status, {k.lower(): v for k, v in answer.headers.items()}, answer.read(1_000_000)
     except urllib.error.HTTPError as error:
-        error.close()
-        return error.code, {}, b""
+        with error:  # the body says why: the smoke test tells maintenance from a fault by it
+            return error.code, {}, error.read(1_000_000)
     except http.client.HTTPException as error:  # not an OSError, unlike every other way a request can break
         raise OSError(type(error).__name__) from None
 
@@ -175,24 +175,34 @@ class Deploy:
                 return value
         return None
 
-    def answers(self, path: str) -> bytes | None:
+    def answers(self, path: str) -> tuple[int, bytes]:
         try:
             status, _, body = self.http("GET", ORIGIN + path, {"X-Origin-Auth": self.secret})
         except OSError:
-            return None
-        return body if status == 200 else None
+            return 0, b""
+        return status, body
+
+    def serves_the_api(self) -> bool:
+        """An API route answers, or says the owner has the site in maintenance: that is no fault of the image."""
+        status, body = self.answers("/v1/trust")
+        if status != 503:
+            return status == 200
+        try:
+            return bool(json.loads(body)["error"]["code"] == "maintenance")
+        except (ValueError, TypeError, KeyError):
+            return False
 
     def smoke(self, release: str | None) -> bool:
         """Ready, running the expected commit, and serving an API route. No model is called."""
         deadline = self.clock.monotonic() + SMOKE_SECONDS
         while True:
-            health = self.answers("/healthz")
+            status, health = self.answers("/healthz")
             try:
-                running = json.loads(health)["release"] if health else None
+                running = json.loads(health)["release"] if status == 200 else None
             except (ValueError, TypeError, KeyError):
                 running = None
             expected = release is not None and running == release
-            if expected and all(self.answers(path) is not None for path in ("/readyz", "/v1/trust")):
+            if expected and self.answers("/readyz")[0] == 200 and self.serves_the_api():
                 return True
             if self.clock.monotonic() >= deadline:
                 return False
