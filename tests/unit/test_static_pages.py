@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from anveshak.admin.purge import _OLD, _STEPS
 from anveshak.core.common.config import Settings
 
 ROOT = Path(__file__).parents[2]
@@ -56,13 +57,29 @@ def test_the_providers_are_found() -> None:
         "searches of the last 30 days",  # what history lists
         "kept for 1 day",  # cached answers
         "for at most 30 days after",  # cards and quoted passages
-        "does not yet delete them on a timer",  # no retention job exists: the page must not promise one
+        "until you delete your data or your session ends",  # searches and feedback
+        "a clean-up that runs every hour deletes it",  # purge.py: the expired session and what it owns
+        "deleted after 90 days",  # purge.py: model and provider call records
+        "the session id together with a hash of your ip address",  # abuse.py: what an abuse event holds
+        "the log is kept for 90 days",  # purge.py: abuse events
+        "delete my data does not remove it",  # abuse events have no foreign key to the session
+        "gone within 2 days",  # the limit counters in redis-state
+        "set by hand lasts until it ends, at most 30 days",  # admin ban
+        "kept with no end date yet",  # audit_log is never purged
+        "deleted about 30 days after it was made",  # infra/host/backup.sh
         "export my data",
         "delete my data",
     ],
 )
 def test_privacy_says(said: str) -> None:
     assert said in _words("privacy.html")
+
+
+def test_the_purge_keeps_logs_as_long_as_the_privacy_page_says() -> None:
+    assert "90 days" in _OLD
+    logs = {table for table, condition in _STEPS if condition == _OLD}
+    assert logs == {"abuse_events", "llm_calls", "provider_calls"}
+    assert ("principals", "kind = 'session' AND expires_at < now()") in _STEPS
 
 
 def test_privacy_says_which_coordinates_are_removed() -> None:
