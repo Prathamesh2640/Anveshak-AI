@@ -348,7 +348,7 @@ class Gateway:
             body["response_format"] = {"type": "json_object"}
         # the most the call can cost: a token is rarely under two bytes of UTF-8, and the reply is capped
         reserved = len(f"{job.system}{job.user}".encode("utf-8", "replace")) // 2 + tier.max_out_tokens
-        await self._reserve(quota, reserved)
+        await self._reserve(quota, reserved, batch=node in PUBLIC_TEXT_NODES)
         call = LLMCall(
             node,
             model.provider,
@@ -437,11 +437,11 @@ class Gateway:
         except Exception as problem:  # noqa: BLE001
             log.warning("breaker_not_told", quota=quota, error=type(problem).__name__)
 
-    async def _reserve(self, quota: str, tokens: int) -> None:
+    async def _reserve(self, quota: str, tokens: int, *, batch: bool) -> None:
         if self.budget is None:
             return
         try:
-            allowed = await self.budget.reserve(quota, tokens)
+            allowed = await self.budget.reserve(quota, tokens, batch=batch)
         except Exception as error:  # noqa: BLE001 - a budget that cannot be asked says no
             log.warning("budget_not_asked", provider=quota, error=type(error).__name__)
             allowed = False
