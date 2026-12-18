@@ -34,3 +34,10 @@ def fault_transport(spec: str, inner: httpx.AsyncBaseTransport) -> httpx.AsyncBa
     if provider not in HOSTS or fault not in FAULTS:
         raise ValueError(f"fault {spec!r} is <{'|'.join(HOSTS)}>:<{'|'.join(FAULTS)}>")
     return _Fault(HOSTS[provider], fault, inner)
+
+
+def provider_client(spec: str) -> httpx.AsyncClient:
+    """The client model calls go out on. With a drill set (`CoreSettings.fault_provider`), that provider fails."""
+    if not spec:
+        return httpx.AsyncClient()
+    return httpx.AsyncClient(transport=fault_transport(spec, httpx.AsyncHTTPTransport()))

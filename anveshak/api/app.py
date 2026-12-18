@@ -5,7 +5,6 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-import httpx
 from fastapi import Depends, FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -20,6 +19,8 @@ from anveshak.core.common.files import check_quotas, load_quotas, load_retrieval
 from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
+from anveshak.core.gateway.breaker import RedisBreaker
+from anveshak.core.gateway.fault import provider_client
 from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.graph.discover import PROMPTS, Deps
 from anveshak.core.graph.live import LiveWeb, record_missing
@@ -60,7 +61,7 @@ def create_app(settings: Settings) -> FastAPI:
     retrieval = load_retrieval(ROOT / "config" / "retrieval.yaml")
     tenancy = load_tenancy(ROOT / "config" / "tenancy.yaml")
     scoreboard = trust.load_scoreboard(ROOT / "evals" / "reports" / "scoreboard.json")
-    client, ledger = httpx.AsyncClient(), DbLedger(db)
+    client, ledger = provider_client(settings.fault_provider), DbLedger(db)
     keyed = {"exa": (Exa, settings.exa_api_key), "tavily": (Tavily, settings.tavily_api_key)}
     searches: list[WebSearch] = [
         adapter(key, client, ledger)
@@ -86,6 +87,9 @@ def create_app(settings: Settings) -> FastAPI:
             client,
             ledger,
             budget=pool,
+            breaker=RedisBreaker(redis_state, router.breaker),
+            cache=redis_cache,
+            cache_secret=settings.cache_secret,
             canary_seed=settings.canary_token_seed.get_secret_value(),
         ),
         index=Index(db, retrieval),
@@ -132,6 +136,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
     app.state.deps, app.state.limits, app.state.abuse = deps, limits, abuse
     app.state.pool, app.state.scoreboard = pool, scoreboard
+    app.state.searching = 0  # searches in flight in this process
     # added first, so it runs inside RequestMiddleware
     app.add_middleware(
         OriginMiddleware,

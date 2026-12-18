@@ -10,6 +10,8 @@ import asyncpg
 import pytest
 from dotenv import dotenv_values
 
+from anveshak.core.common.redis import connect as redis_connect
+
 ROOT = Path(__file__).parents[2]
 ENV = {k: v or "" for k, v in dotenv_values(ROOT / ".env").items()}
 # Never the development database: the environment wins over .env for Settings and for alembic.
@@ -31,6 +33,14 @@ async def connect(role: str) -> asyncpg.Connection:
         password=ENV[f"{role.upper()}_PASSWORD"],
         timeout=5,
     )
+
+
+def apart(host, port, password):
+    """A Redis client on a database of the tests' own. Breaker and pool keys are named for the quota and nothing
+    else, and database 0 is the development one, shared with a running worker."""
+    client = redis_connect(host, port, password)
+    client.connection_pool.connection_kwargs["db"] = 15
+    return client
 
 
 @pytest.fixture(scope="session", autouse=True)
