@@ -14,12 +14,13 @@ from typing import Any, cast
 from uuid import UUID
 
 import structlog
+from prometheus_client import Gauge
 from redis.asyncio import Redis
 from sqlalchemy import text
 
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import AppError
-from anveshak.core.common.files import PerIp, PlanLimits, Quotas, Tenancy
+from anveshak.core.common.files import GovernorConfig, PerIp, PlanLimits, Quotas, Tenancy
 
 log = structlog.get_logger(__name__)
 
@@ -206,67 +207,150 @@ class Limits:
 
 
 _RESERVE = """
-if redis.call('EXISTS', KEYS[3]) == 1 then return 0 end
-local tokens, most = tonumber(ARGV[1]), tonumber(ARGV[3])
-if tonumber(redis.call('GET', KEYS[1]) or '0') >= tonumber(ARGV[2]) then return 0 end
-if most >= 0 and tonumber(redis.call('GET', KEYS[2]) or '0') + tokens > most then return 0 end
-redis.call('INCR', KEYS[1])
-redis.call('INCRBY', KEYS[2], tokens)
-redis.call('EXPIRE', KEYS[1], 172800)
-redis.call('EXPIRE', KEYS[2], 172800)
-return 1
+local tokens, most_req, most_tok = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+local req = tonumber(redis.call('GET', KEYS[1]) or '0')
+local tok = tonumber(redis.call('GET', KEYS[2]) or '0')
+if redis.call('EXISTS', KEYS[3]) == 1 then return {0, req, tok} end
+if req >= most_req then return {0, req, tok} end
+if most_tok >= 0 and tok + tokens > most_tok then return {0, req, tok} end
+local batch = ARGV[4] == '1'
+if batch then
+  local share, floor = tonumber(ARGV[5]), tonumber(ARGV[6])
+  local breq = tonumber(redis.call('GET', KEYS[4]) or '0')
+  if breq + 1 > share * most_req or most_req - req - 1 < floor * most_req then return {0, req, tok} end
+  local btok = tonumber(redis.call('GET', KEYS[5]) or '0')
+  if most_tok >= 0 and (btok + tokens > share * most_tok or most_tok - tok - tokens < floor * most_tok) then
+    return {0, req, tok}
+  end
+end
+for i, key in ipairs({KEYS[1], KEYS[2], KEYS[4], KEYS[5]}) do
+  if i <= 2 or batch then
+    redis.call('INCRBY', key, (i % 2 == 1) and 1 or tokens)
+    redis.call('EXPIRE', key, 172800)
+  end
+end
+return {1, req + 1, tok + tokens}
 """
 
 _SETTLE = """
-if redis.call('INCRBY', KEYS[1], ARGV[1]) < 0 then redis.call('SET', KEYS[1], 0) end
-redis.call('EXPIRE', KEYS[1], 172800)
-return 1
+for i, key in ipairs({KEYS[2], KEYS[3]}) do
+  if i == 1 or ARGV[2] == '1' then
+    if redis.call('INCRBY', key, ARGV[1]) < 0 then redis.call('SET', key, 0) end
+    redis.call('EXPIRE', key, 172800)
+  end
+end
+return {tonumber(redis.call('GET', KEYS[1]) or '0'), tonumber(redis.call('GET', KEYS[2]))}
 """
+
+POOL_LEFT = Gauge(
+    "anv_llm_pool_remaining_ratio", "What is left of a quota's day, requests or tokens", ["quota"]
+)
+EXHAUSTS = Gauge(
+    "anv_forecast_exhaust_probability",
+    "1 when today's pace would empty the pool before the day ends",
+    ["quota"],
+)
 
 
 class LlmPool:
     """One day's model calls for everybody, per quota name, a provider or one of its models (`gateway.Budget`). What it cannot count it refuses.
 
     A quota with no known daily request limit gets nothing; one with no daily token limit is counted
-    in requests only.
+    in requests only. Background work (`batch`) is held to a share of the day and gets nothing under the floor.
     """
 
     def __init__(
-        self, state: Redis, quotas: Quotas, reserve_pct: int, strict: Callable[[], Awaitable[bool]]
+        self,
+        state: Redis,
+        quotas: Quotas,
+        reserve_pct: int,
+        strict: Callable[[], Awaitable[bool]],
+        governor: GovernorConfig,
+        *,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.state, self.quotas, self.share, self.strict = state, quotas, 100 - reserve_pct, strict
+        self.governor, self.now = governor, now
 
-    async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool:
-        # ponytail: `batch` is accepted and ignored until the governor's share for background work (stage 5, task 7)
+    async def _pool(self, quota: str) -> tuple[int, int] | None:
+        """Today's requests and tokens, -1 for tokens nobody limits. None: nothing may be spent."""
         limits = self.quotas.llm.get(quota)
         if limits is None or limits.rpd is None:
-            return False
+            return None
         whole = 200 if await self.strict() else 100
-        requests = limits.rpd * self.share // whole
         most = -1 if limits.tpd is None else limits.tpd * self.share // whole
-        day = datetime.now(UTC).date().isoformat()
-        granted = await cast(
-            Awaitable[int],
+        return limits.rpd * self.share // whole, most
+
+    def _report(self, quota: str, pool: tuple[int, int], used: tuple[int, int], at: datetime) -> None:
+        sized = [(spent, most) for spent, most in zip(used, pool, strict=True) if most > 0]
+        if not sized:
+            return
+        POOL_LEFT.labels(quota).set(min(max(1 - spent / most, 0.0) for spent, most in sized))
+        hours = at.hour + at.minute / 60
+        # ponytail: a straight line over the day so far, nothing before 2 h; a daily profile when there is one
+        EXHAUSTS.labels(quota).set(float(hours >= 2 and any(n / hours * 24 > most for n, most in sized)))
+
+    async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool:
+        pool = await self._pool(quota)
+        if pool is None:
+            return False
+        at = self.now()
+        day = at.date().isoformat()
+        granted, req, tok = await cast(
+            Awaitable[list[int]],
             self.state.eval(
                 _RESERVE,
-                3,
+                5,
                 f"pool:req:{quota}:{day}",
                 f"pool:tok:{quota}:{day}",
                 f"cool:{quota}",
+                f"pool:breq:{quota}:{day}",
+                f"pool:btok:{quota}:{day}",
                 str(tokens),
-                str(requests),
-                str(most),
+                str(pool[0]),
+                str(pool[1]),
+                "1" if batch else "0",
+                str(self.governor.batch_share),
+                str(self.governor.floor),
             ),
         )
+        self._report(quota, pool, (req, tok), at)
         return bool(granted)
 
-    async def settle(self, quota: str, reserved: int, used: int | None) -> None:
+    async def settle(self, quota: str, reserved: int, used: int | None, *, batch: bool = False) -> None:
         # ponytail: a call that straddles midnight settles against the new day; the floor at 0 bounds it
-        key = f"pool:tok:{quota}:{datetime.now(UTC).date().isoformat()}"
-        await cast(Awaitable[int], self.state.eval(_SETTLE, 1, key, str((used or 0) - reserved)))
+        at = self.now()
+        day = at.date().isoformat()
+        req, tok = await cast(
+            Awaitable[list[int]],
+            self.state.eval(
+                _SETTLE,
+                3,
+                f"pool:req:{quota}:{day}",
+                f"pool:tok:{quota}:{day}",
+                f"pool:btok:{quota}:{day}",
+                str((used or 0) - reserved),
+                "1" if batch else "0",
+            ),
+        )
+        if pool := await self._pool(quota):
+            self._report(quota, pool, (req, tok), at)
 
     async def cool(self, quota: str, seconds: float) -> None:
         await self.state.set(f"cool:{quota}", "1", px=max(1, int(seconds * 1000)))
 
     async def low(self, quota: str) -> bool:
-        return False  # ponytail: the governor floor arrives with stage 5, task 7
+        """Under the floor, or not to be known: nobody escalates onto it and no background work runs."""
+        try:
+            pool = await self._pool(quota)
+            if pool is None:
+                return True
+            day = self.now().date().isoformat()
+            held = await self.state.mget(f"pool:req:{quota}:{day}", f"pool:tok:{quota}:{day}")
+        except Exception as error:  # noqa: BLE001 - what cannot be counted is taken as spent
+            log.warning("pool_not_read", error=type(error).__name__)
+            return True
+        return any(
+            most >= 0 and most - int(spent or 0) < self.governor.floor * most
+            for spent, most in zip(held, pool, strict=True)
+        )

@@ -81,20 +81,12 @@ async def test_each_feed_is_queued_once_a_day(tmp_path):
 
 
 class Store:
-    def __init__(self, used: int = 0) -> None:
-        self.used = used
+    def __init__(self) -> None:
         self.paced: list[int] = []
 
     async def set(self, key, value, nx, px):
         self.paced.append(px)
         return True
-
-    async def incr(self, key):
-        self.used += 1
-        return self.used
-
-    async def expire(self, key, seconds):
-        pass
 
 
 class Model:
@@ -109,16 +101,12 @@ class Model:
 GEMINI = LLMQuota(rpm=10, rpd=100, tpm=250_000, tpd=None)
 
 
-async def test_cards_use_a_share_of_the_day_and_keep_the_pace():
-    model, store = Model(), Store(used=29)
-    budget = CardBudget(model, store, GEMINI)
+async def test_cards_keep_the_pace():
+    model, store = Model(), Store()
 
-    assert await budget.complete("card", "s", "u") == "reply"
-    with pytest.raises(ProviderError) as refused:
-        await budget.complete("card", "s", "u")
+    assert await CardBudget(model, store, GEMINI).complete("card", "s", "u") == "reply"
 
-    assert (refused.value.kind, model.calls) == ("rate_limited", 1)  # 30 of 100 a day
-    assert store.paced[0] == 6000  # ten a minute
+    assert store.paced == [6000] and model.calls == 1  # ten a minute; the day's share is the pool's
 
 
 @pytest.mark.parametrize("quota", [None, LLMQuota(rpm=None, rpd=None, tpm=None, tpd=None)])

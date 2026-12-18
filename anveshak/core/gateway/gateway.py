@@ -94,7 +94,9 @@ class Budget(Protocol):
 
     async def reserve(self, quota: str, tokens: int, *, batch: bool = False) -> bool: ...
 
-    async def settle(self, quota: str, reserved: int, used: int | None) -> None: ...  # None: it failed
+    async def settle(
+        self, quota: str, reserved: int, used: int | None, *, batch: bool = False
+    ) -> None: ...  # None: it failed
 
     async def cool(self, quota: str, seconds: float) -> None: ...
 
@@ -276,8 +278,6 @@ class Gateway:
         assert name is not None
         if self.budget is None or asyncio.get_running_loop().time() + _ROOM_S > job.deadline:
             return first, score
-        if await self._low(self.router.tiers[name].models[0].quota_name()):
-            return first, score
         try:
             second = await self._tier(job, name, "escalated", skip=(first.provider, first.model))
         except ProviderError:
@@ -301,6 +301,8 @@ class Gateway:
         tier = self.router.tiers[name]
         models = [m for m in tier.models if (m.provider, m.id) != skip]  # not the one that just answered
         models = models if self.budget else models[:1]
+        if route == "escalated":  # the floor is each quota's own
+            models = [m for m in models if not await self._low(m.quota_name())]
         if not models:
             raise ProviderError("gateway", "config")
         error: ProviderError | None = None
@@ -413,7 +415,7 @@ class Gateway:
     async def _told(
         self, call: LLMCall, quota: str, reserved: int, used: int | None, error: ProviderError | None
     ) -> None:
-        await self._settle(quota, reserved, used, error)
+        await self._settle(quota, reserved, used, error, batch=call.node in PUBLIC_TEXT_NODES)
         await self._record(quota, call.status, error)
         await self.ledger.llm_call(call)
         CALLS.labels(call.provider, call.tier, call.status).inc()
@@ -449,12 +451,14 @@ class Gateway:
             REFUSED.labels(quota).inc()
             raise ProviderError(quota, "budget")
 
-    async def _settle(self, quota: str, reserved: int, used: int | None, error: ProviderError | None) -> None:
+    async def _settle(
+        self, quota: str, reserved: int, used: int | None, error: ProviderError | None, *, batch: bool
+    ) -> None:
         """The answer is in hand: what goes wrong while the budget is told costs nothing but a warning."""
         if self.budget is None:
             return
         try:
-            await self.budget.settle(quota, reserved, used)
+            await self.budget.settle(quota, reserved, used, batch=batch)
         except Exception as problem:  # noqa: BLE001
             log.warning("budget_not_settled", provider=quota, error=type(problem).__name__)
         if error is None or error.kind != "rate_limited":

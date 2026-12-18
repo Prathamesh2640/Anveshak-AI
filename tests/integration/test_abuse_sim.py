@@ -194,7 +194,11 @@ async def test_09_with_the_model_budget_drained_searches_answer_from_the_index(a
     async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
         api.use(
             gateway=RealGateway(
-                ROUTER, keyed, client, MemoryLedger(), budget=LlmPool(state, none_left, 20, calm)
+                ROUTER,
+                keyed,
+                client,
+                MemoryLedger(),
+                budget=LlmPool(state, none_left, 20, calm, ROUTER.governor),
             )
         )
         response = await search(api, await searches.session(api))

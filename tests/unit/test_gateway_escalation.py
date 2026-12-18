@@ -148,6 +148,24 @@ async def test_no_escalation_without_a_budget_that_allows_it(extra, settings):
     assert result.text == "weak" and "m2" not in wire.models
 
 
+M4 = {"provider": "groq", "id": "m4", "quota": "groq-other"}
+
+
+@pytest.mark.parametrize(
+    "under, first_strong, sent",
+    [
+        ("groq-big", reply("strong"), ["m1", "m4"]),  # passed over, the next one may still be tried
+        ("groq-other", httpx.Response(500, json={}), ["m1", "m2"]),  # nothing falls back onto a low quota
+    ],
+)
+async def test_the_floor_is_checked_for_every_route_of_the_stronger_tier(under, first_strong, sent, settings):
+    wire = Wire(m1=reply("weak"), m2=first_strong, m4=reply("strong"))
+
+    await ask(config((M2, M4)), settings, wire, budget=Budget(under=frozenset({under})), judge=lambda t: 0.0)
+
+    assert wire.models == sent
+
+
 async def test_a_node_without_escalation_never_calls_the_judge(settings):
     def judge(text: str) -> float:
         raise AssertionError("called")

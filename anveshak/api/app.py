@@ -15,7 +15,7 @@ from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import register_error_handlers
-from anveshak.core.common.files import load_quotas, load_retrieval, load_router, load_tenancy
+from anveshak.core.common.files import check_quotas, load_quotas, load_retrieval, load_router, load_tenancy
 from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
@@ -80,13 +80,14 @@ def create_app(settings: Settings) -> FastAPI:
         return (await limits.policy()).flags.get("strict_limits", False)
 
     quotas = load_quotas(ROOT / "config" / "quotas.yaml")
+    check_quotas(router, quotas)
     deps = Deps(
         gateway=Gateway(
             router,
             settings,
             client,
             ledger,
-            budget=LlmPool(redis_state, quotas, tenancy.llm_pool.reserve_pct, strict),
+            budget=LlmPool(redis_state, quotas, tenancy.llm_pool.reserve_pct, strict, router.governor),
             canary_seed=settings.canary_token_seed.get_secret_value(),
         ),
         index=Index(db, retrieval),

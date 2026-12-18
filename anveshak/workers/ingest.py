@@ -3,7 +3,6 @@
 import asyncio
 import random
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
 from itertools import groupby
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -25,7 +24,6 @@ from anveshak.core.retrieval.search import canonical_url
 Kind = Literal["blog", "youtube", "podcast"]
 _HTML = frozenset({"text/html", "application/xhtml+xml"})
 _CALL_TOKENS = 7000  # five pages in and five cards out, roughly
-_SHARE = 3  # tenths of a day's requests that cards may use; the rest is for searches and retries
 
 log = structlog.get_logger(__name__)
 
@@ -49,11 +47,6 @@ class CardBudget:
         pace_ms = int(1000 * max(60 / quota.rpm, 60 * _CALL_TOKENS / quota.tpm))
         while not await self.state.set("pace:card", 1, nx=True, px=pace_ms):
             await self.sleep(pace_ms / 1000)
-        day = f"card_calls:{datetime.now(UTC):%Y%m%d}"
-        used = await self.state.incr(day)
-        await self.state.expire(day, 2 * 86_400)
-        if used > quota.rpd * _SHARE // 10:
-            raise ProviderError("gemini", "rate_limited")
         return await self.gateway.complete(node, system, user)
 
 
