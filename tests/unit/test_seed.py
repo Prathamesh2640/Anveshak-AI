@@ -115,6 +115,15 @@ async def test_cards_to_redo_are_queued_five_to_a_job_and_one_site_to_a_job():
     assert "7 cards, at most 3 model calls" in said and said[-1] == "queued 3 jobs"
 
 
+async def test_a_card_on_a_host_anybody_publishes_on_is_queued_alone():
+    queue, said = Queue(), []
+
+    await recard([("a", "github.com"), ("b", "github.com")], queue, ask=lambda _: "yes", say=said.append)
+
+    assert [args for _, args, _ in queue.jobs] == [(["a"],), (["b"],)]
+    assert "2 cards, at most 2 model calls" in said
+
+
 class Store:
     def __init__(self) -> None:
         self.paced: list[int] = []
