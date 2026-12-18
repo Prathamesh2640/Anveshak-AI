@@ -61,12 +61,15 @@ class LiveWeb:
     search_s: float = 1.5
     fetch_s: float = 2.5  # for all the pages together
 
-    async def look_up(self, query: str, max_urls: int) -> list[str]:
-        """Ids of the cards newly made. An address in the query is never searched for or fetched."""
+    async def look_up(self, query: str, max_urls: int) -> list[str] | None:
+        """Ids of the cards newly made; None when no provider could be asked. An address in the query is never
+        searched for or fetched."""
         wanted = clean_text(query[:_QUERY_CHARS])
         if not wanted:
             return []
         addresses = await self._search(wanted, max_urls)
+        if addresses is None:
+            return None
         # a card already held, however it was made, is never read again or written over from here
         already = await held(self.db, [canonical_url(url) for url in addresses], fetched_only=False)
         new = [url for url in addresses if canonical_url(url) not in already]
@@ -85,7 +88,7 @@ class LiveWeb:
         await store_cards(self.db, cards, self.embedder, PIPELINE_VERSION)
         return [card.id for card in cards]
 
-    async def _search(self, query: str, n: int) -> list[str]:
+    async def _search(self, query: str, n: int) -> list[str] | None:
         try:
             async with asyncio.timeout(self.search_s):
                 for search in self.searches:
@@ -97,7 +100,7 @@ class LiveWeb:
                     return list({canonical_url(hit.url): hit.url for hit in hits}.values())[:n]
         except TimeoutError:
             log.warning("live_search_slow")
-        return []
+        return None
 
     async def _read(self, url: str) -> Source | None:
         try:

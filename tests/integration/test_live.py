@@ -139,7 +139,7 @@ async def test_the_second_provider_is_asked_only_when_the_first_fails(database, 
 
 async def test_a_slow_search_or_page_is_left_behind(database, site):
     slow = Search([f"{site}/a"], wait=5)
-    assert await live(database, [slow], Web(), search_s=0.05).look_up("q", 6) == []
+    assert await live(database, [slow], Web(), search_s=0.05).look_up("q", 6) is None  # not asked at all
 
     search, web = Search([f"{site}/a", f"{site}/b"]), Web(slow={f"{site}/a"})
     assert len(await live(database, [search], web, fetch_s=0.3).look_up("q", 6)) == 1

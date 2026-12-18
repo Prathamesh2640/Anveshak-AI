@@ -87,7 +87,7 @@ class CardIndex(Protocol):
 
 
 class Web(Protocol):
-    async def look_up(self, query: str, max_urls: int) -> list[str]: ...
+    async def look_up(self, query: str, max_urls: int) -> list[str] | None: ...
 
 
 @dataclass(frozen=True)
@@ -136,7 +136,7 @@ def prompt_digests() -> dict[str, str]:
 
 
 def _manifest(deps: Deps, gate: scope_module.ScopeResult) -> dict[str, Any]:
-    """`scope` and `cache` are for the admin's trace: a caller is told neither (they say who else asked)."""
+    """A caller is told none of `scope`, `cache` and `live`: they say what others asked or used up."""
     router = deps.gateway.router
     return {
         "scope": {"verdict": gate.verdict, "source": gate.source},
@@ -178,18 +178,22 @@ def _card_event(number: int, card: CardRow, odds: float | None, intent: Intent) 
     }
 
 
-async def _may_look_up(
-    ask: Ask, deps: Deps, ranked: list[tuple[CardRow, float | None]], filters: Filters
-) -> bool:
-    """A weak answer, from a session, that a web page could fill, within the day's cap."""
+def _wants_web(ask: Ask, deps: Deps, ranked: list[tuple[CardRow, float | None]], filters: Filters) -> bool:
+    """A weak answer, for a caller who may cause a live lookup, that a web page could fill."""
     scored = [odds for _, odds in ranked if odds is not None]
     if scored and max(scored) >= deps.config.live_web.min_confidence:
         return False
     # a page read live is an article of unknown level: with these filters it could not be shown
-    if ask.principal is None or filters.level or (filters.types and "article" not in filters.types):
+    if ask.principal is None or ask.live_per_day <= 0:
         return False
-    if deps.live is None or deps.limits is None:
+    if filters.level or (filters.types and "article" not in filters.types):
         return False
+    return deps.live is not None and deps.limits is not None
+
+
+async def _take_slot(ask: Ask, deps: Deps) -> bool:
+    """Within the caller's lookups for the day and everyone's."""
+    assert ask.principal is not None and deps.limits is not None
     cap, today = deps.settings.live_web_daily_cap, datetime.now(UTC).date()
     if ask.strict:
         cap = half(cap)
@@ -369,10 +373,14 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
             query, found, deps.reranker, deps.config.calibration, deps.config.retrieval.rerank
         )
 
-    if await _may_look_up(ask, deps, ranked, filters):
+    capped = False  # the web would have been asked and could not be: a later search may do better
+    if _wants_web(ask, deps, ranked, filters):
         assert deps.live is not None
         with clock.stage("live"):
-            added = await deps.live.look_up(query, deps.config.live_web.max_urls)
+            added: list[str] | None = None
+            if await _take_slot(ask, deps):
+                added = await deps.live.look_up(query, deps.config.live_web.max_urls)
+            capped = added is None
             if added:
                 fresh = await deps.index.cards(added)
                 fitting = [card for card in fresh.values() if _fits(card, filters)]
@@ -416,6 +424,6 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
             yield said
 
     log.info("search", run_id=str(ask.run_id), state=state, cards=len(shown), degraded=degraded)
-    if semantic and bucket and vector is not None and not degraded:
+    if semantic and bucket and vector is not None and not degraded and not capped:
         await semantic.keep(bucket, vector, ask.text, kept)
-    yield _done(ask, clock, degraded, _manifest(deps, gate))
+    yield _done(ask, clock, degraded, _manifest(deps, gate) | ({"live": "capped"} if capped else {}))

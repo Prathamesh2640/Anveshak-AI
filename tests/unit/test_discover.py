@@ -11,6 +11,7 @@ from hypothesis import settings as limits
 from hypothesis import strategies as st
 from pydantic import SecretStr
 
+from anveshak.api.search import _keep, _public
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.gateway.gateway import Gateway as ModelGateway
 from anveshak.core.graph.discover import MESSAGES, SAFETY_RULES, Ask, Deps, discover, why_matched
@@ -250,7 +251,7 @@ class Live:
         self.added = list(cards_added)
         self.asked: list[tuple[str, int]] = []
 
-    async def look_up(self, query: str, max_urls: int) -> list[str]:
+    async def look_up(self, query: str, max_urls: int) -> list[str] | None:
         self.asked.append((query, max_urls))
         return [c.id for c in self.added]
 
@@ -333,6 +334,58 @@ async def test_strict_limits_halve_the_days_live_lookups_for_everyone(strict, da
     await run(asked(strict=strict), used)
 
     assert [cap for key, cap in caps.items() if not key.startswith("live:p:")] == [day_cap]
+
+
+class Unreached(Live):
+    async def look_up(self, query: str, max_urls: int) -> None:
+        return None
+
+
+class Semantic:
+    """The second cache: nothing stored yet, and what it is told to keep."""
+
+    def __init__(self) -> None:
+        self.kept: list = []
+
+    def bucket(self, parts) -> str:
+        return "bucket"
+
+    async def find(self, bucket, vector) -> None:
+        return None
+
+    async def keep(self, bucket, vector, text, events) -> None:
+        self.kept.append(events)
+
+
+class Cache:
+    def __init__(self) -> None:
+        self.kept: dict[str, str] = {}
+
+    async def get(self, key: str) -> str | None:
+        return self.kept.get(key)
+
+    async def set(self, key: str, value: str, ex: int) -> None:
+        self.kept[key] = value
+
+
+@pytest.mark.parametrize(
+    "cap, live, capped", [(0, Live(), True), (40, Unreached(), True), (40, Live(), False)]
+)
+async def test_a_weak_answer_the_web_could_not_be_asked_about_is_kept_by_neither_cache(
+    cap, live, capped, settings
+):
+    used, _ = with_live(settings, live)
+    semantic, cache = Semantic(), Cache()
+    capped_settings = used.settings.model_copy(update={"live_web_daily_cap": cap})
+    used = replace(used, semantic=semantic, cache=cache, settings=capped_settings)
+
+    events = await run(asked(), used)
+    await _keep(used, "search", events)
+
+    done = only(events, "done")[0]
+    assert done["degraded"] is False and done["manifest"].get("live") == ("capped" if capped else None)
+    assert (semantic.kept == [], "search" not in cache.kept) == (capped, capped)
+    assert "live" not in _public(done)["manifest"]  # it would say what others have used
 
 
 async def test_a_topic_nothing_answers_is_recorded(settings):
