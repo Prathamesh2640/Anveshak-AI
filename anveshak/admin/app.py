@@ -50,13 +50,13 @@ log = structlog.get_logger(__name__)
 _DAY = 86_400
 _BUSY = {"55P03", "57014", "40P01"}  # lock not available, statement cancelled, deadlock
 _STORES_DOWN = (RedisError, OSError, InterfaceError, OperationalError, PoolTimeoutError)
-_ADDRESSES = [
-    ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "100.64.0.0/10")
-]  # loopback, tailnet
+_ADDRESSES = [  # loopback, tailnet, and the production stack's admin network (infra/compose.prod.yml)
+    ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "100.64.0.0/10", "172.31.1.0/24")
+]
 
 
 def allowed_bind(host: str) -> bool:
-    """Only this machine or the tailnet. A name, a wildcard or a LAN address is a listener the owner did not mean."""
+    """Only this machine, the tailnet or the admin network. A name, a wildcard or a LAN address is a mistake."""
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
@@ -92,7 +92,9 @@ class AdminSettings(BaseSettings):
     @classmethod
     def _near(cls, host: str) -> str:
         if not allowed_bind(host):
-            raise ValueError("ADMIN_BIND must be a loopback or tailnet (100.64.0.0/10) address")
+            raise ValueError(
+                "ADMIN_BIND must be a loopback, tailnet (100.64.0.0/10) or admin network address"
+            )
         return host
 
 

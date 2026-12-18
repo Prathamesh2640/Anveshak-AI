@@ -1,4 +1,4 @@
-"""The admin listener refuses to start anywhere but this machine or the tailnet, and with a weak token."""
+"""The admin listener starts only on this machine, the tailnet or the admin network, and with a strong token."""
 
 import pytest
 from pydantic import ValidationError
@@ -12,8 +12,10 @@ def make(**changes):
     return AdminSettings(_env_file=None, **(GOOD | changes))
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "127.9.9.9", "::1", "100.64.0.1", "100.127.255.254"])
-def test_loopback_and_the_tailnet_are_allowed(host):
+@pytest.mark.parametrize(
+    "host", ["127.0.0.1", "127.9.9.9", "::1", "100.64.0.1", "100.127.255.254", "172.31.1.10"]
+)
+def test_loopback_the_tailnet_and_the_admin_network_are_allowed(host):
     assert allowed_bind(host)
     assert make(admin_bind=host).admin_bind == host
 
@@ -27,6 +29,8 @@ def test_loopback_and_the_tailnet_are_allowed(host):
         "10.0.0.1",
         "100.63.255.255",
         "100.128.0.1",
+        "172.31.0.5",  # the network the other containers are on
+        "172.31.2.10",
         "localhost",
         "",
         "::ffff:8.8.8.8",

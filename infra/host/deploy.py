@@ -156,7 +156,8 @@ class Deploy:
             return None
 
     def compose(self, step: str, env_file: Path, *argv: str) -> bool:
-        files = ["-f", str(INFRA / "compose.prod.yml"), "-f", str(INFRA / "compose.obs.yml")]
+        # The app stack only. compose.obs.yml is the drill's: merged here it would give the api its dev settings.
+        files = ["-f", str(INFRA / "compose.prod.yml")]
         return (
             self.docker(step, ["compose", "-p", "anveshak", *files, "--env-file", str(env_file), *argv], 300)
             is not None

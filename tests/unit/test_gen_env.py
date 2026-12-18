@@ -251,8 +251,7 @@ def test_the_production_settings(prod):
     [
         ("api.env", Settings, {}),
         ("worker.env", CoreSettings, {}),
-        # the container's own address, which allowed_bind learns with the production stack
-        ("admin.env", AdminSettings, {"admin_bind": "127.0.0.1"}),
+        ("admin.env", AdminSettings, {}),
         ("migrate.env", None, {}),  # migrations/env.py holds its own class
     ],
 )

@@ -1,0 +1,155 @@
+# The production stack (SPEC 8.6). Run by infra/host/deploy.py as the compose project `anveshak`.
+# Secrets: one file per service in /etc/anveshak (`scripts/gen_env.py --prod`). APP_IMAGE comes from the deploy
+# script, always by digest. Only the front door and the admin listener are published, on 127.0.0.1.
+name: anveshak
+
+# every service: nothing to write to, no capability, no way to gain one
+x-locked: &locked
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+
+x-app: &app
+  <<: *locked
+  image: ${APP_IMAGE:?the app image, by digest}
+  user: "10001"
+  environment: {HOME: /tmp}
+  tmpfs: ["/tmp:mode=1777"]
+
+x-redis: &redis
+  <<: *locked
+  image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+  user: "999:1000" # the image's redis user
+  env_file: ${ANV_ENV_DIR:-/etc/anveshak}/redis.env
+  networks: [data]
+  healthcheck:
+    # redis-cli exits 0 when the password is refused, so look for the answer
+    test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+    interval: 10s
+    timeout: 3s
+    retries: 10
+
+services:
+  postgres:
+    <<: *locked
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    user: "999:999" # the image's postgres user
+    env_file: ${ANV_ENV_DIR:-/etc/anveshak}/postgres.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # this script only: the other one in that directory makes the test database
+      - ./postgres/init/00-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+    tmpfs: ["/tmp:mode=1777", "/var/run/postgresql:mode=1777"]
+    shm_size: 256mb
+    networks: [data]
+    healthcheck:
+      # over TCP: the temporary server that runs the init script listens on the socket only
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "anveshak"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 2g
+
+  redis-state: # limits, bans, denylist, queue: must never evict
+    <<: *redis
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --requirepass "$${REDIS_PASSWORD:?}" --appendonly yes --appendfsync everysec
+        --maxmemory 128mb --maxmemory-policy noeviction
+    volumes: [redisstate:/data]
+    tmpfs: ["/tmp:mode=1777"]
+    mem_limit: 200m
+
+  redis-cache: # responses, pages, geo: LRU, kept in memory only
+    <<: *redis
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --requirepass "$${REDIS_PASSWORD:?}" --save "" --appendonly no
+        --maxmemory 192mb --maxmemory-policy allkeys-lru
+    tmpfs: ["/tmp:mode=1777", "/data:mode=1777"]
+    mem_limit: 260m
+
+  migrate: # run by the deploy script before `up`: `compose run --rm migrate`
+    <<: *app
+    profiles: [migrate]
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    env_file: ${ANV_ENV_DIR:-/etc/anveshak}/migrate.env
+    networks: [data]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck: {disable: true}
+    mem_limit: 600m
+
+  api:
+    <<: *app
+    env_file: ${ANV_ENV_DIR:-/etc/anveshak}/api.env
+    volumes: ["${ANV_MODEL_DIR:-/srv/anveshak/models}:/models:ro"]
+    networks: [data, edge, egress]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-state: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+    mem_limit: 2500m
+
+  worker:
+    <<: *app
+    command: ["arq", "anveshak.workers.main.WorkerSettings"]
+    env_file: ${ANV_ENV_DIR:-/etc/anveshak}/worker.env
+    volumes: ["${ANV_MODEL_DIR:-/srv/anveshak/models}:/models:ro"]
+    networks: [data, egress]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-state: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+    healthcheck: {disable: true}
+    mem_limit: 1200m
+
+  admin: # its own listener, never behind the front door
+    <<: *app
+    command: ["python", "-m", "anveshak.admin", "serve"]
+    env_file: ${ANV_ENV_DIR:-/etc/anveshak}/admin.env # ADMIN_BIND is its address on the admin network
+    ports: ["127.0.0.1:8081:8081"]
+    networks:
+      data: {}
+      admin: {ipv4_address: 172.31.1.10}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-state: {condition: service_healthy}
+    healthcheck: {disable: true}
+    mem_limit: 400m
+
+  caddy: # the only door into the api; Tailscale Funnel connects to it on this machine
+    <<: *locked
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    cap_add: [NET_BIND_SERVICE] # the binary carries it: without it in the bounding set it does not start
+    env_file: ${ANV_ENV_DIR:-/etc/anveshak}/caddy.env
+    volumes: ["./caddy:/etc/caddy:ro"]
+    tmpfs: ["/tmp:mode=1777", "/data:mode=1777", "/config:mode=1777"]
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [edge]
+    depends_on: [api]
+    mem_limit: 128m
+
+# All inside 172.31.0.0/16, the range the host firewall keeps off the home network (infra/host/setup.sh).
+networks:
+  data: # the stores; no way out
+    internal: true
+    ipam: {config: [{subnet: 172.31.0.0/24}]}
+  admin:
+    ipam: {config: [{subnet: 172.31.1.0/24}]}
+  edge:
+    ipam: {config: [{subnet: 172.31.2.0/24}]}
+  egress:
+    ipam: {config: [{subnet: 172.31.3.0/24}]}
+
+volumes:
+  pgdata:
+  redisstate:
