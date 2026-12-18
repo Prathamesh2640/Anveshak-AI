@@ -11,7 +11,7 @@ from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.gateway.gateway import LLMResult
 from anveshak.core.guard.fetch import FetchRefused, Page
-from anveshak.workers.ingest import ingest_feed
+from anveshak.workers.ingest import ingest_feed, ingest_pages
 
 WORDS = " ".join(f"word{n}" for n in range(250))
 
@@ -179,3 +179,17 @@ async def test_pages_of_different_sites_never_share_a_model_call(ctx, site, main
         assert ctx["gateway"].calls == 2
     finally:
         await maint.execute("DELETE FROM cards WHERE canonical_url LIKE $1", f"{other}%")
+
+
+async def test_listed_pages_become_article_cards_once(ctx, site, maint):
+    web = ctx["polite"]
+    links = [f"{site}/course", f"{site}/sheet"]
+    for link in links:
+        web.page(link)
+
+    assert await ingest_pages(ctx, [*links, f"{site}/closed"]) == 2
+    assert await stored(maint, site) == [(link, "article", "pages") for link in links]
+
+    web.asked.clear()
+    assert await ingest_pages(ctx, links) == 0
+    assert web.asked == [] and ctx["gateway"].calls == 1

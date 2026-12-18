@@ -3,7 +3,7 @@ import pytest
 from anveshak.core.common.files import LLMQuota
 from anveshak.core.common.providers import ProviderError
 from anveshak.workers.ingest import CardBudget
-from anveshak.workers.seed import FEEDS, Refused, read_list, seed
+from anveshak.workers.seed import LISTS, Refused, read_list, seed
 
 DRAFT = "# DRAFT\nhttps://one.example/feed\n"
 
@@ -20,7 +20,7 @@ class Queue:
 
 
 def lists(folder, **files: str):
-    for name in FEEDS.values():
+    for name in LISTS.values():
         (folder / name).write_text(files.get(name.removesuffix(".txt"), "# nothing\n"), encoding="utf-8")
     return folder
 
@@ -77,7 +77,24 @@ async def test_each_feed_is_queued_once_a_day(tmp_path):
         ("ingest_feed", ("https://one.example/feed", "blog")),
         ("ingest_feed", ("https://two.example/f", "podcast")),
     ]
-    assert said[-1] == "queued 0 feeds"
+    assert said[-1] == "queued 0 jobs"
+
+
+async def test_pages_are_queued_five_to_a_job_and_one_site_to_a_job(tmp_path):
+    queue, said = Queue(), []
+    one = [f"https://one.example/{n}" for n in range(6)]
+    lists(tmp_path, pages="\n".join([*one, "https://two.example/a  # course | A title"]))
+
+    await seed(tmp_path, ["page"], queue, ask=lambda _: "yes", say=said.append)
+    await seed(tmp_path, ["page"], queue, ask=lambda _: "yes", say=said.append)
+
+    assert [(name, args) for name, args, _ in queue.jobs] == [
+        ("ingest_pages", (one[:5],)),
+        ("ingest_pages", (one[5:],)),
+        ("ingest_pages", (["https://two.example/a"],)),
+    ]
+    assert "7 pages, at most 3 model calls" in said
+    assert said[-1] == "queued 0 jobs"
 
 
 class Store:

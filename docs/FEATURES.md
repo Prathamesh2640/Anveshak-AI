@@ -265,10 +265,12 @@ The search engine's core.
 
 ## Filling the index
 
-Built and tested; the feed lists (48 blogs, 8 podcasts) are approved and nothing has been ingested yet.
+Built and tested. Approved lists: 48 blog feeds, 8 podcasts and 235 single pages (courses, documentation, practice
+sheets, books, scholarships, some in Hindi). A card lasts 30 days, so the lists are queued again each month.
 
 - A queue reads the feeds listed in `config/seeds`. Blog pages are fetched; podcast cards come from the feed's own
   title and description. Running it again skips what is already there.
+- Listed pages (`config/seeds/pages.txt`) are read one site to a job, under the same fetch rules as feed entries.
 - No video channels are listed: YouTube's robots.txt forbids its feeds, and it is obeyed.
 - The model that reads page text has no tools, secrets or memory, returns a few fields that code checks, and sees
   one site at a time. Without it, or over its measured limits, a card is built from the source's own words.

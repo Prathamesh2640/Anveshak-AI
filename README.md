@@ -80,13 +80,13 @@ npm run build    # npm run size checks the limit on initial JavaScript
 ## Filling the index
 
 Fetch the search models once with `uv run python -m scripts.models fetch` (they stay in `models/`, out of git;
-without them search uses words only). The approved feed lists are in `config/seeds`; a new list marked `# DRAFT` on
+without them search uses words only). The approved feed and page lists are in `config/seeds`; a new list marked `# DRAFT` on
 its first line is refused until someone has read it and removed the mark. Set `FETCH_USER_AGENT` in `.env` to name a
 contact URL, then:
 
 ```powershell
-uv run python -m anveshak.workers.seed --check   # fetch each feed once and report
-uv run python -m anveshak.workers.seed           # queue them
+uv run python -m anveshak.workers.seed --check   # fetch each address once and report
+uv run python -m anveshak.workers.seed           # queue them (`--kind page` for the single pages only; repeat monthly)
 uv run arq anveshak.workers.main.WorkerSettings  # work through the queue
 uv run python -m anveshak.workers.status         # what is in the index
 ```
