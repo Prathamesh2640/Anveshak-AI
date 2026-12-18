@@ -2,7 +2,7 @@ import pytest
 
 from anveshak.core.common.files import LLMQuota
 from anveshak.core.common.providers import ProviderError
-from anveshak.workers.ingest import CardBudget
+from anveshak.workers.ingest import CardBudget, by_call
 from anveshak.workers.seed import LISTS, Refused, read_list, recard, seed
 
 DRAFT = "# DRAFT\nhttps://one.example/feed\n"
@@ -161,3 +161,9 @@ async def test_without_measured_limits_no_card_call_is_made(quota):
         await CardBudget(model, Store(), quota).complete("card", "s", "u")
 
     assert refused.value.kind == "config" and model.calls == 0
+
+
+def test_a_trailing_dot_does_not_hide_a_host_anybody_publishes_on():
+    pages = [("a", "github.com."), ("b", "github.com.")]
+
+    assert list(by_call(pages, lambda page: page[1])) == [[pages[0]], [pages[1]]]
