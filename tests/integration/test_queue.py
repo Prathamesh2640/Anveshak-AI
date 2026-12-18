@@ -1,19 +1,18 @@
+import json
 from uuid import uuid4
 
 import pytest
 
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
-from anveshak.workers.main import redis_settings
+from anveshak.workers.main import open_queue
 from anveshak.workers.status import report
 
 
 @pytest.fixture
 async def queue():
-    from arq import create_pool
-
     name = f"test:{uuid4().hex}"
-    pool = await create_pool(redis_settings(Settings()), default_queue_name=name)
+    pool = await open_queue(Settings(), default_queue_name=name)
     yield pool
     await pool.delete(name, *(await pool.keys("arq:job:test:*")))
     await pool.aclose()
@@ -27,6 +26,16 @@ async def test_the_same_job_is_queued_once(queue):
 
     assert first is not None and again is None
     assert await queue.zcard(queue.default_queue_name) == 1
+
+
+async def test_a_queued_job_is_plain_json_in_redis(queue):
+    job_id = f"test:{uuid4().hex}"
+
+    await queue.enqueue_job("ingest_feed", "https://one.example/f", "blog", _job_id=job_id)
+    stored = await queue.get(f"arq:job:{job_id}")
+
+    assert not stored.startswith(b"\x80")  # what every pickle starts with
+    assert json.loads(stored)["a"] == ["https://one.example/f", "blog"]
 
 
 @pytest.fixture

@@ -20,6 +20,8 @@ _SENSITIVE_VALUE = re.compile(
     r"|Bearer\s+\S+"
     r"|\b(?:\d{1,3}\.){3}\d{1,3}\b"  # IPv4
     r"|(?<=[?&])(?i:\w*key|\w*token|\w*secret)=[^&\s]+"  # credentials in a URL
+    # an e-mail address, `@` or `%40`; it starts only at the start of a word, which keeps the match linear
+    r"|(?<![\w.%+-])[\w.%+-]+(?:@|%40)(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}"
 )
 _MAYBE_IPV6 = re.compile(r"[0-9A-Fa-f]*:[0-9A-Fa-f:]*:[0-9A-Fa-f]*")
 
@@ -67,7 +69,8 @@ def setup_logging(level: str, stream: TextIO | None = None) -> None:
     root.handlers = [handler]
     root.setLevel(level)
 
-    for name in ("uvicorn", "uvicorn.error"):  # drop uvicorn's own handlers so redaction applies
+    # drop uvicorn's and arq's own handlers so redaction applies; arq's records hold job arguments
+    for name in ("uvicorn", "uvicorn.error", "arq"):
         logger = logging.getLogger(name)
         logger.handlers, logger.propagate = [], True
     logging.getLogger("uvicorn.access").disabled = True  # records client addresses

@@ -112,7 +112,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - One error shape for every failure, with a request id.
 - Security headers on every response, including a strict content security policy.
 - Request bodies over 32 KB are refused.
-- JSON logs with tokens, cookies, IP addresses and keys in URLs removed, including lines logged by libraries.
+- JSON logs with tokens, cookies, IP and e-mail addresses and keys in URLs removed, including lines logged by
+  libraries. The job queue's own log lines, which hold job arguments, go through the same removal.
 
 ## Delivery
 
@@ -279,6 +280,7 @@ sheets, books, scholarships, some in Hindi). A card lasts 30 days, so the lists 
 - Only public page text may go to a provider that trains on what it is sent. What a person types never does.
 - A feed can refresh only its own cards; it cannot replace a card read from the page or made by another feed.
 - A status command counts the cards and says whether ingestion is healthy.
+- Queued jobs and their results are stored as JSON, so reading the queue's store back cannot run code.
 
 ## Reading the web safely
 
