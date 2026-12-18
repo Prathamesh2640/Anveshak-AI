@@ -140,8 +140,12 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   would have charged, and each model call carries the id of the search that made it, even before that search is
   saved. The application may only append those rows, with the columns it names, and no amount can be negative. A
   drill switch makes one provider fail in dev only.
-- Built and tested, but not switched on yet: a circuit breaker in redis-state, shared by every replica (five failures
-  in 30 seconds would stop a model for a minute), and a day's cache of intents under a keyed hash.
+- A circuit breaker in redis-state, shared by the api and the worker: five failures in 30 seconds stop a model for a
+  minute, then one call tries it again. The api keeps a day's cache of intents under a keyed hash. If redis-cache is
+  down, searches are still answered in full.
+- A search degrades in steps instead of failing: a cached answer, then our index with summaries, then results without
+  summaries marked degraded (model budget spent, or no model answering). A replica already serving 20 searches
+  answers the next with 503 and `Retry-After`, before it is charged; a crisis search is never turned away.
 
 ## Baseline and evaluation
 

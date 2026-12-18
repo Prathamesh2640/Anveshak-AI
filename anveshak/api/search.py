@@ -53,6 +53,7 @@ RUN_TTL_S = 130  # longer than any stream lives
 _STORES_DOWN = (RedisError, OSError, InterfaceError, OperationalError, PoolTimeoutError)
 
 CANCELLED = Counter("anv_cancelled_total", "Searches stopped by their caller")
+BUSY = Counter("anv_busy_total", "Searches refused because this process was full")
 log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["search"])
 
@@ -169,6 +170,21 @@ def fold(events: list[Event]) -> dict[str, Any]:
 
 class CancelOut(BaseModel):
     cancelled: bool = True
+
+
+async def _admitted(request: Request) -> AsyncGenerator[None]:
+    """The last rung of the ladder: a full replica says so at once, instead of making every search slow.
+    It runs before the search is charged, and gives the slot back when the whole answer has been sent."""
+    state = request.app.state
+    # ponytail: counted per process, as load on this replica; it is nothing a request leaves behind
+    if state.searching >= state.settings.max_inflight_searches:
+        BUSY.inc()
+        raise AppError("upstream_unavailable", "Busy, retry in 5 s", 503, headers={"Retry-After": "5"})
+    state.searching += 1
+    try:
+        yield
+    finally:
+        state.searching -= 1
 
 
 async def _small_body(request: Request) -> None:
@@ -513,14 +529,14 @@ class _EventStream(StreamingResponse):
 @router.post(
     "/search",
     summary="Find the few best sources for a need",
-    dependencies=[Depends(_small_body)],
+    dependencies=[Depends(_small_body), Depends(_admitted)],
     openapi_extra={"x-rate-limit-class": "search"},
     response_model=SearchOut,
     responses={
         200: {"content": {"text/event-stream": {}}, "description": "One answer, or with `stream` its events"},
         403: {"description": "A session cookie was sent from outside our web page"},
         413: {"description": "The body is over 8 KB or the text over 2,000 characters"},
-        503: {"description": "A store cannot be reached"},
+        503: {"description": "A store cannot be reached, or this replica is full: Retry-After says when"},
     },
 )
 async def search(

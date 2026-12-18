@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from typing import Any, ClassVar
 
-import httpx
 from arq import create_pool, func
 from arq.connections import ArqRedis, RedisSettings
 
@@ -14,6 +13,8 @@ from anveshak.core.common.files import check_quotas, load_quotas, load_router, l
 from anveshak.core.common.ledger import DbLedger
 from anveshak.core.common.logging import setup_logging
 from anveshak.core.common.redis import connect
+from anveshak.core.gateway.breaker import RedisBreaker
+from anveshak.core.gateway.fault import provider_client
 from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
@@ -53,7 +54,7 @@ async def startup(ctx: dict) -> None:
     database = Database(settings)
     state = connect(settings.redis_state_host, settings.redis_state_port, settings.redis_password)
     cache = connect(settings.redis_cache_host, settings.redis_cache_port, settings.redis_password)
-    client = httpx.AsyncClient()
+    client = provider_client(settings.fault_provider)
     router = load_router(ROOT / "config" / "router.yaml")
     quotas = load_quotas(ROOT / "config" / "quotas.yaml")
     check_quotas(router, quotas)
@@ -63,12 +64,14 @@ async def startup(ctx: dict) -> None:
     async def strict() -> bool:
         return (await limits.policy()).flags.get("strict_limits", False)
 
+    # no reply cache: the card node asks for none, and the key it needs is made from a secret only the api holds
     gateway = Gateway(
         router,
         settings,
         client,
         DbLedger(database),
         budget=LlmPool(state, quotas, tenancy.llm_pool.reserve_pct, strict, router.governor),
+        breaker=RedisBreaker(state, router.breaker),
         canary_seed=settings.canary_token_seed.get_secret_value(),
     )
     quota = quotas.llm.get("gemini")

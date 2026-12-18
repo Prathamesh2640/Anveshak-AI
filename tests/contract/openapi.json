@@ -1643,7 +1643,7 @@
             "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
           },
           "503": {
-            "description": "A store cannot be reached"
+            "description": "A store cannot be reached, or this replica is full: Retry-After says when"
           }
         },
         "security": [
