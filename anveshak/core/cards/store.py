@@ -72,8 +72,12 @@ _CHUNK = text(
 )
 
 
-# a card the model never wrote: no topics and no level, or nobody knows its language
-_UNWRITTEN = "expires_at > now() AND (language IS NULL OR (topics = '{}' AND audience_level IS NULL))"
+# a card the model never wrote: no topics and no level, or nobody knows its language. One already marked
+# as giving orders is never shown, so it is not sent to a model again.
+_UNWRITTEN = (
+    "expires_at > now() AND NOT injection_suspect"
+    " AND (language IS NULL OR (topics = '{}' AND audience_level IS NULL))"
+)
 _LIST_UNWRITTEN = text(f"SELECT id, source FROM cards WHERE {_UNWRITTEN} ORDER BY source, id")
 _STORED = text(
     "SELECT id, url, type, title, gist, published, duration_min, language, source_adapter"

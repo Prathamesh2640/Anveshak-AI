@@ -8,7 +8,6 @@ import re
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
-from itertools import groupby
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -24,7 +23,7 @@ from anveshak.core.common.redis import connect
 from anveshak.core.guard.fetch import Fetcher, FetchRefused, Polite
 from anveshak.core.guard.sanitize import extract
 from anveshak.core.retrieval.search import usable_url
-from anveshak.workers.ingest import _HTML, Kind
+from anveshak.workers.ingest import _HTML, Kind, by_call
 from anveshak.workers.main import ROOT, redis_settings
 
 SEEDS = ROOT / "config" / "seeds"
@@ -72,10 +71,7 @@ async def seed(
     feeds = [(url, kind) for kind in kinds if kind != "page" for url in read_list(folder, kind)]
     pages = read_list(folder, "page") if "page" in kinds else []
     # one site to a job: pages of one site share a model call, pages of two sites never do
-    batches = []
-    for _, site in groupby(sorted(pages, key=_site), key=_site):
-        same = list(site)
-        batches += [same[start : start + BATCH] for start in range(0, len(same), BATCH)]
+    batches = _batches(pages, _site)
     if feeds:
         say(f"{len(feeds)} feeds, at most {_CALLS_PER_FEED * len(feeds)} model calls")
     if pages:
@@ -95,17 +91,23 @@ async def recard(
     ask: Callable[[str], str] = input,
     say: Callable[[str], None] = print,
 ) -> None:
-    """Queue the given (id, site) cards for the model, one site to a job."""
-    batches = []
-    for _, site in groupby(sorted(cards, key=lambda card: card[1]), key=lambda card: card[1]):
-        same = [card_id for card_id, _ in site]
-        batches += [same[start : start + BATCH] for start in range(0, len(same), BATCH)]
+    """Queue the given (id, site) cards for the model, one model call to a job."""
+    batches = [[card_id for card_id, _ in batch] for batch in _batches(cards, lambda card: card[1])]
     say(f"{len(cards)} cards, at most {len(batches)} model calls")
     _confirm(ask)
     queued = 0
     for batch in batches:
         queued += await _put(queue, "recard_cards", " ".join(batch), batch)
     say(f"queued {queued} jobs")
+
+
+def _batches[T](items: list[T], host: Callable[[T], str]) -> list[list[T]]:
+    """One model call's worth each."""
+    return [
+        group[start : start + BATCH]
+        for group in by_call(items, host)
+        for start in range(0, len(group), BATCH)
+    ]
 
 
 def _confirm(ask: Callable[[str], str]) -> None:

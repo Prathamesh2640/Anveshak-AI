@@ -3,7 +3,7 @@ Running a job again skips what is done and not expired."""
 
 import asyncio
 import random
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from itertools import groupby
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -20,6 +20,7 @@ from anveshak.core.common.providers import ProviderError
 from anveshak.core.gateway.gateway import LLMResult
 from anveshak.core.guard.fetch import FetchRefused, Polite
 from anveshak.core.guard.sanitize import extract
+from anveshak.core.retrieval.index import QUARANTINE
 from anveshak.core.retrieval.search import canonical_url
 
 Kind = Literal["blog", "youtube", "podcast"]
@@ -77,6 +78,14 @@ def _host(source: Source) -> str:
     return urlsplit(source.url).hostname or ""
 
 
+def by_call[T](items: list[T], host: Callable[[T], str]) -> Iterator[list[T]]:
+    """What may share a model call: one site's, and on a host anybody publishes on, one alone.
+    A page's words must not reach the card of another author's page."""
+    for name, site in groupby(sorted(items, key=host), key=host):
+        pages = list(site)
+        yield from [[page] for page in pages] if QUARANTINE.shared(name) else [pages]
+
+
 async def ingest_feed(ctx: dict, url: str, kind: Kind) -> int:
     """Cards stored. A feed we may not or cannot read stores none; one that may work later is retried."""
     polite, db = ctx["polite"], ctx["db"]
@@ -112,13 +121,14 @@ async def ingest_pages(ctx: dict, urls: list[str]) -> int:
 async def recard_cards(ctx: dict, ids: list[str]) -> int:
     """Model fields written onto stored cards that have none, from their stored text. Nothing is fetched.
     A card the model says nothing of is left for the next run."""
-    found = await stored(ctx["db"], ids)
-    cards = await make_cards([source for _, source in found], ctx["gateway"])
-    written = [
-        (card_id, card)
-        for (card_id, _), card in zip(found, cards, strict=True)
-        if card.topics or card.audience_level
-    ]
+    written = []
+    for found in by_call(await stored(ctx["db"], ids), lambda pair: _host(pair[1])):
+        cards = await make_cards([source for _, source in found], ctx["gateway"])
+        written += [
+            (card_id, card)
+            for (card_id, _), card in zip(found, cards, strict=True)
+            if card.topics or card.audience_level or card.injection_suspect
+        ]
     await rewrite(ctx["db"], written, ctx["embedder"])
     return len(written)
 
@@ -136,8 +146,7 @@ async def _read_new(ctx: dict, by_address: dict[str, Entry], adapter: str) -> li
 
 async def _store(ctx: dict, sources: list[Source]) -> int:
     cards = []
-    # one site to a model call: a page's words must not reach the card of another site's page
-    for _, pages in groupby(sorted(sources, key=_host), key=_host):
-        cards += await make_cards(list(pages), ctx["gateway"])
+    for pages in by_call(sources, _host):
+        cards += await make_cards(pages, ctx["gateway"])
     await store_cards(ctx["db"], cards, ctx["embedder"], PIPELINE_VERSION)
     return len(cards)
