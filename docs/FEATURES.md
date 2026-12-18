@@ -12,6 +12,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 ## Database
 
 - Alembic migrations, run by a separate owner role.
+- A test keeps migrations after 0011 expand-only, so that an older image still runs on a newer schema: it refuses a
+  drop, a rename or a newly required column in Alembic calls and in their SQL, unless the line says `# contract:` and
+  why. It reads the text of a migration and does not run it, so a changed column type or a revoked right passes.
 - Tables for sessions, API keys, plans, runs, feedback, session memory, usage, flags and the audit log.
 - Row-level security on every table of per-session data: the application sees only the rows of the session it is
   acting for, and none when it is acting for nobody.
