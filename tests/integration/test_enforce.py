@@ -3,6 +3,7 @@
 Every test counts under its own address hash secret (see conftest), so no test sees another's counters.
 """
 
+import secrets
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -163,6 +164,23 @@ async def test_a_header_that_names_another_address_changes_nothing(api, header):
     assert (await search(api, {header: "203.0.113.1"})).status_code == 200
 
     assert (await search(api, {header: "203.0.113.2"})).status_code == 429
+
+
+async def test_behind_the_origin_secret_each_forwarded_address_has_a_bucket_of_its_own():
+    secret = secrets.token_hex(32)
+    app = create_app(Settings(enforce_origin_auth=True, origin_auth_secret=secret))
+    async with client_for(app) as client:
+        for ip, times in (("203.0.113.1", 2), ("203.0.113.2", 1)):
+            for _ in range(times):
+                await client.get("/v1/history", headers={"X-Origin-Auth": secret, "X-Client-IP": ip})
+
+        client.app = app
+        tokens = [
+            float(await app.state.redis_state.hget(f"rl:requests:ip:{address(client, ip)}", "tokens"))
+            for ip in ("203.0.113.1", "203.0.113.2")
+        ]
+
+    assert 58 <= tokens[0] < 59 and tokens[1] == 59  # two from the first address, one from the second
 
 
 @pytest.mark.parametrize(

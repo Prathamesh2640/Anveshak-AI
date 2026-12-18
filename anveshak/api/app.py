@@ -12,6 +12,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from anveshak.api import feedback, health, runs, search, sessions, usage
 from anveshak.api.limits import REFUSALS, enforce
 from anveshak.api.middleware import RequestMiddleware
+from anveshak.api.origin import OriginMiddleware
 from anveshak.core.common.config import Settings
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import register_error_handlers
@@ -128,6 +129,12 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.db, app.state.redis_state, app.state.redis_cache = db, redis_state, redis_cache
     app.state.settings, app.state.sessions = settings, Sessions(db, redis_state, keys)
     app.state.deps, app.state.limits, app.state.abuse = deps, limits, abuse
+    # added first, so it runs inside RequestMiddleware
+    app.add_middleware(
+        OriginMiddleware,
+        secret=settings.origin_auth_secret.get_secret_value(),
+        enforce=settings.enforce_origin_auth,
+    )
     app.add_middleware(RequestMiddleware, origin=settings.public_base_url.rstrip("/"))
     register_error_handlers(app)
     app.add_exception_handler(search.Answered, search.answered)

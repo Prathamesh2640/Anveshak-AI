@@ -101,7 +101,11 @@ class Verdict:
 
 
 def client_ip(scope: Mapping[str, Any]) -> str:
-    """Who is on the other end of the socket. A header is something the caller wrote, so none is read."""
+    """The address our proxy named (set only behind the origin secret, see `api.origin`), else who is on the
+    other end of the socket. A header is something the caller wrote, so none is read here."""
+    named = scope.get("state", {}).get("client_ip")
+    if named:
+        return str(named)
     client = scope.get("client")
     return str(client[0]) if client else "unknown"
 
