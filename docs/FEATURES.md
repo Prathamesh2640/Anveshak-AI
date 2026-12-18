@@ -87,6 +87,11 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - An hourly purge (and `POST /admin/purge`, or `python -m anveshak.admin purge`) deletes, in batches of 1,000 under a
   ten-minute Redis lock: expired sessions with everything they own, expired chunks, expired cards no saved run shows,
   and abuse, model and provider logs older than 90 days. Each run writes one audit row with the counts.
+- Usage rollup: every hour, before the purge (and on `POST /admin/rollup`, 409 while one runs), today's and
+  yesterday's counters and model calls are written to `usage_daily`, one row per session or key and day: searches,
+  answers taken from a cache, model calls and tokens. The rows are set, not added to, so a second run changes
+  nothing. `usage_daily_agg` holds each day's totals per plan (`anon`, `keyed`, `keyless`) without any identity;
+  they only rise, so a deleted session stays counted. Each run writes one audit row with the row counts.
 - Each action, reads included, writes one audit row in the transaction that does it. A Redis or Postgres that does
   not answer gives a 503 and changes nothing.
 - `uv run anv-admin` is the command-line client for all of this: `flags get|set`, `ban`, `unban`, `events`,

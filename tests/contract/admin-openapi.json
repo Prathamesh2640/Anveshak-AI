@@ -186,6 +186,22 @@
         "title": "PurgeOut",
         "type": "object"
       },
+      "RollupOut": {
+        "properties": {
+          "rolled": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rolled",
+            "type": "object"
+          }
+        },
+        "required": [
+          "rolled"
+        ],
+        "title": "RollupOut",
+        "type": "object"
+      },
       "TombstoneIn": {
         "additionalProperties": false,
         "properties": {
@@ -508,6 +524,31 @@
           }
         },
         "summary": "Run Purge",
+        "x-rate-limit-class": "admin"
+      }
+    },
+    "/admin/rollup": {
+      "post": {
+        "operationId": "run_rollup_admin_rollup_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RollupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "No or wrong X-Admin-Token."
+          },
+          "409": {
+            "description": "A rollup is already running."
+          }
+        },
+        "summary": "Run Rollup",
         "x-rate-limit-class": "admin"
       }
     },

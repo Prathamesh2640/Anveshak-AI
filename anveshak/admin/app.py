@@ -33,6 +33,7 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from anveshak.admin.purge import purge
+from anveshak.admin.rollup import rollup
 from anveshak.api.middleware import RequestMiddleware
 from anveshak.core.common.db import Database
 from anveshak.core.common.errors import AppError, error_response, register_error_handlers
@@ -175,6 +176,10 @@ class TombstoneOut(BaseModel):
 
 class PurgeOut(BaseModel):
     purged: dict[str, int]  # rows deleted, by table
+
+
+class RollupOut(BaseModel):
+    rolled: dict[str, int]  # rows written, by table
 
 
 class EventOut(BaseModel):
@@ -395,6 +400,24 @@ async def run_purge(request: Request) -> PurgeOut:
     return PurgeOut(purged=deleted)
 
 
+@router.post(
+    "/admin/rollup",
+    openapi_extra=_CLASS,
+    responses={409: {"description": "A rollup is already running."}},
+)
+async def run_rollup(request: Request) -> RollupOut:
+    db, state = request.app.state.db, request.app.state.redis_state
+    try:
+        written = await rollup(db, state, datetime.now(UTC).date(), by="admin")
+    except _STORES_DOWN as error:
+        log.warning("admin_store_down", error=type(error).__name__)
+        raise AppError("upstream_unavailable", "A store did not answer.", 503) from error
+    if written is None:
+        raise AppError("conflict", "A rollup is already running.", 409)
+    ACTIONS.labels("rollup").inc()  # the rollup wrote its own audit row
+    return RollupOut(rolled=written)
+
+
 PURGE_EVERY_S = 3600
 
 
@@ -403,10 +426,14 @@ async def _hourly(db: Database, state: Redis) -> None:
         await asyncio.sleep(
             PURGE_EVERY_S
         )  # first run an hour after start: a restart is not a reason to purge
+        try:  # before the purge, which deletes expired sessions and old calls
+            await rollup(db, state, datetime.now(UTC).date())
+        except Exception:
+            log.exception("rollup_failed")  # the next hour tries again
         try:
             await purge(db, state)
         except Exception:
-            log.exception("purge_failed")  # the next hour tries again
+            log.exception("purge_failed")
 
 
 def create_admin(settings: AdminSettings) -> FastAPI:

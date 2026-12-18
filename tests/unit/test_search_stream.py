@@ -37,6 +37,9 @@ class Store:
     async def exists(self, key):
         return int(key in self.kept)
 
+    async def incr(self, key):
+        self.kept[key] = str(int(self.kept.get(key, 0)) + 1)
+
     async def eval(self, script, keys, key, owner):  # the one script used: let go of a lock that is ours
         return int(self.kept.get(key) == owner and self.kept.pop(key) is not None)
 
