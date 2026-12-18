@@ -1261,7 +1261,7 @@
             "description": "A store cannot be reached, or the service is in maintenance or read-only"
           }
         },
-        "summary": "The process is alive",
+        "summary": "The process is alive, and which release it is",
         "tags": [
           "health"
         ]

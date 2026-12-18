@@ -9,9 +9,9 @@ router = APIRouter(tags=["health"])
 log = structlog.get_logger(__name__)
 
 
-@router.get("/healthz", summary="The process is alive")
-async def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+@router.get("/healthz", summary="The process is alive, and which release it is")
+async def healthz(request: Request) -> dict[str, str]:
+    return {"status": "ok", "release": request.app.state.settings.app_tag}
 
 
 @router.get(

@@ -19,7 +19,13 @@ COPY prompts ./prompts
 # only the list of model files: the files themselves are mounted at /models
 COPY models/manifest.json ./models/manifest.json
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app MODEL_DIR=/models
+# the commit this image was built from: /healthz reports it, and the host's deploy script reads it
+ARG APP_TAG=dev
+ENV APP_TAG=$APP_TAG
 USER app
 EXPOSE 8000
+# for the api; a service that serves nothing on 8000 turns this off in its compose file
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
 # one worker: scale with more containers (request metrics are counted per process)
 CMD ["uvicorn", "anveshak.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

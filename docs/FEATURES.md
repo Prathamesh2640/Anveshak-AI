@@ -26,7 +26,7 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 
 ## API skeleton
 
-- `GET /healthz` reports that the process is up.
+- `GET /healthz` reports that the process is up and which release it runs; the image checks itself with it.
 - `GET /readyz` checks the database and both Redis instances, with timeouts, and names what failed.
 - `GET /metrics` exposes Prometheus request timings by route.
 - OpenAPI documentation at `/docs`.
