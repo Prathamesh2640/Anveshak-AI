@@ -9,6 +9,7 @@ from prometheus_client import REGISTRY
 from redis.exceptions import RedisError
 
 from anveshak.core.common.files import RouterConfig
+from anveshak.core.gateway import gateway
 from tests.unit.fakes import Budget
 from tests.unit.test_gateway import SHARED
 from tests.unit.test_gateway_routes import KEY, OK, PROMPT, Wire, ask
@@ -184,17 +185,12 @@ async def test_the_stronger_try_does_not_repeat_the_model_that_just_answered(set
     assert result.model == "m3" and wire.models == ["m1", "m3"]
 
 
-async def test_no_escalation_when_the_nodes_time_is_spent(settings):
-    class Slow(Wire):
-        async def __call__(self, request):
-            import asyncio
+async def test_no_escalation_when_the_nodes_time_is_spent(settings, monkeypatch):
+    # no sleeping up to the limit: on a busy machine the first call then overran it
+    monkeypatch.setattr(gateway, "_ROOM_S", 60.0)  # whatever the node has left is too little
+    wire = Wire(m1=reply("weak"), m2=reply("strong"))
 
-            await asyncio.sleep(0.07)
-            return await super().__call__(request)
-
-    wire = Slow(m1=reply("weak"), m2=reply("strong"))
-
-    result, _ = await ask(config(timeout_ms=100), settings, wire, budget=Budget(), judge=lambda t: 0.0)
+    result, _ = await ask(config(), settings, wire, budget=Budget(), judge=lambda t: 0.0)
 
     assert result.text == "weak" and wire.models == ["m1"]
 
