@@ -4,7 +4,7 @@ name: anveshak-dev
 
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     environment:
       POSTGRES_PASSWORD: ${PG_SUPERUSER_PASSWORD:?run scripts/gen_env.py}
       POSTGRES_DB: anveshak
@@ -24,14 +24,14 @@ services:
       retries: 20
 
   redis-state: # limits, bans, denylist, queue: must never evict
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
     ports: ["127.0.0.1:6379:6379"]
     volumes: [redisstate:/data]
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
 
   redis-cache: # responses, pages, geo: LRU
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     ports: ["127.0.0.1:6380:6379"]
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}

@@ -132,6 +132,10 @@ def test_compose_is_run_as_the_anveshak_project(host: Host) -> None:
     composed = [argv for argv in seen if argv[1] == "compose"]
     assert len(composed) == 3  # migrate, up, and the rollback's up
     assert all(argv[2:4] == ["-p", "anveshak"] for argv in composed)
+    for argv in composed:
+        files = [Path(argv[i + 1]) for i, word in enumerate(argv) if word == "-f"]
+        assert [file.name for file in files] == ["compose.prod.yml"]
+        assert all(file.is_file() for file in files)
 
 
 def test_a_failed_migration_starts_nothing_and_alerts(host: Host) -> None:
