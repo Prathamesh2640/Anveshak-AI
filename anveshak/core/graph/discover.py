@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
@@ -24,8 +25,9 @@ from anveshak.core.cards import summary as summary_module
 from anveshak.core.cards.summary import summarise
 from anveshak.core.common.config import Settings
 from anveshak.core.common.files import RetrievalConfig
-from anveshak.core.gateway.gateway import Gateway
+from anveshak.core.gateway.gateway import CACHE_HITS, Gateway
 from anveshak.core.graph.live import take_live_slot
+from anveshak.core.graph.semantic import SemanticCache, Stored
 from anveshak.core.intent import intent as intent_module
 from anveshak.core.intent import safety as safety_module
 from anveshak.core.intent import scope as scope_module
@@ -71,6 +73,7 @@ class Ask:
     max_results: int = 5  # from the caller's plan
     live_per_day: int = 0  # live lookups the caller may cause in a day; 0: never
     strict: bool = False  # strict_limits: everybody's live lookups for the day are halved too
+    generation: int = 0  # raised by a takedown: what was cached under the old one is not served again
 
 
 class CardIndex(Protocol):
@@ -100,6 +103,7 @@ class Deps:
     limits: Limits | None = None  # counts the day's live lookups
     live: Web | None = None
     missing: Callable[[str], Awaitable[None]] | None = None  # told the topic of a NOT_FOUND
+    semantic: SemanticCache | None = None
 
 
 class _Clock:
@@ -125,25 +129,31 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
+@cache
+def prompt_digests() -> dict[str, str]:
+    """Part of every cache key: an answer written by other prompts is another answer."""
+    return {node: _digest(path) for node, path in PROMPTS.items()}
+
+
 def _manifest(deps: Deps) -> dict[str, Any]:
     router = deps.gateway.router
     return {
         "pipeline": PIPELINE_VERSION,
         "app_tag": deps.settings.app_tag,
         "models": {node: router.tiers[router.nodes[node].default].models[0].id for node in PROMPTS},
-        "prompts": {node: _digest(path) for node, path in PROMPTS.items()},
+        "prompts": prompt_digests(),
         "embedder": deps.embedder.version if deps.embedder else None,
         "reranker": deps.reranker.version if deps.reranker else None,
     }
 
 
-def why_matched(intent: Intent, card: CardRow) -> str:
+def why_matched(intent: Intent, topics: list[str], level: str | None, kind: str, minutes: int | None) -> str:
     wanted = set(intent.topic.casefold().split())
-    matched = [topic for topic in card.topics if set(topic.casefold().split()) <= wanted]
+    matched = [topic for topic in topics if set(topic.casefold().split()) <= wanted]
     parts = [
-        card.audience_level.capitalize() if card.audience_level else None,
-        card.type,
-        f"{card.duration_min} min" if card.duration_min else None,
+        level.capitalize() if level else None,
+        kind,
+        f"{minutes} min" if minutes else None,
         f"matches: {', '.join(matched[:3])}" if matched else None,
     ]
     return " · ".join(filter(None, parts))
@@ -162,7 +172,7 @@ def _card_event(number: int, card: CardRow, odds: float | None, intent: Intent) 
         "published": card.published.isoformat() if card.published else None,
         "evidence_basis": card.evidence_basis,
         "relevance": None if odds is None else round(odds, 4),
-        "why_matched": why_matched(intent, card),
+        "why_matched": why_matched(intent, card.topics, card.audience_level, card.type, card.duration_min),
     }
 
 
@@ -199,6 +209,58 @@ def search_terms(typed: str, intent: Intent, filters: Filters) -> tuple[str, Fil
     if filters.max_minutes is None and intent.max_minutes is not None:
         filters = replace(filters, max_minutes=intent.max_minutes)
     return query, filters
+
+
+def _bucket(semantic: SemanticCache, ask: Ask, deps: Deps, intent: Intent, filters: Filters) -> str:
+    """Everything but the words that an answer depends on."""
+    assert deps.embedder is not None
+    chosen = ask.overrides
+    return semantic.bucket(
+        [
+            PIPELINE_VERSION,
+            prompt_digests(),
+            deps.embedder.version,  # vectors of two models are not comparable
+            deps.settings.scope_gate_enforce,
+            ask.generation,
+            ask.max_results,
+            ask.live_per_day > 0,  # an answer found without live web is not one for who may use it
+            [sorted(filters.types), filters.max_minutes, filters.level],
+            [chosen.audience_level, sorted(chosen.formats)],
+            [intent.task_type, intent.audience_level, sorted(intent.formats)],
+            [intent.freshness, intent.language],
+        ]
+    )
+
+
+def _served(semantic: SemanticCache, stored: Stored, ask: Ask, intent: Intent) -> Iterator[Event]:
+    """A stored answer told to this request: its own reading of it, and none of the other person's words."""
+    titles: dict[str, str] = {}
+    for name, data in stored.events:
+        if name == "state":
+            STATES.labels(data["state"]).inc()
+            data = data | {"caution": intent.safety == "caution"}
+        elif name == "card":
+            data = dict(data)
+            topics, titles[data["id"]] = data.pop("topics"), data["title"]
+            data["why_matched"] = why_matched(
+                intent, topics, data["level"], data["type"], data["duration_min"]
+            )
+        elif name == "summary":
+            bullets = semantic.own(data["bullets"], titles.get(data["card_id"], ""), ask.text, stored)
+            if not bullets:
+                continue
+            data = data | {"bullets": bullets}
+        yield name, data
+
+
+def _done(ask: Ask, clock: _Clock, degraded: bool, manifest: dict[str, Any]) -> Event:
+    return "done", {
+        "run_id": str(ask.run_id),
+        "latency_ms": round(clock.elapsed() * 1000),
+        "degraded": degraded,
+        "manifest": manifest,
+        "stage_ms": clock.stage_ms,
+    }
 
 
 def _refusal(reason: str) -> Event:
@@ -280,9 +342,26 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
 
     query, filters = search_terms(ask.text, intent, ask.filters)
 
+    semantic, bucket, stored = deps.semantic, None, None
     with clock.stage("retrieve"):
         vector = (await deps.embedder.queries([query]))[0] if deps.embedder else None
-        found = await deps.index.hybrid(query, vector, filters, deps.config.retrieval.candidates)
+        # a request that could not be read has guessed settings: it takes nothing from others and leaves nothing.
+        # So does one too long for the embedder to read whole: its vector says nothing of its end
+        embedder = deps.embedder
+        if semantic and embedder and vector is not None and not unread and embedder.whole(query):
+            bucket = _bucket(semantic, ask, deps, intent, filters)
+            stored = await semantic.find(bucket, vector)
+        if stored is None:
+            found = await deps.index.hybrid(query, vector, filters, deps.config.retrieval.candidates)
+    if semantic and stored:
+        CACHE_HITS.labels("l2").inc()
+        for number, event in enumerate(_served(semantic, stored, ask, intent)):
+            if number == 1:
+                FIRST_CARD_SECONDS.observe(clock.elapsed())
+            yield event
+        log.info("search", run_id=str(ask.run_id), cache="l2")
+        yield _done(ask, clock, False, _manifest(deps) | {"cache": "l2"})
+        return
     with clock.stage("rerank"):
         ranked = await rank(
             query, found, deps.reranker, deps.config.calibration, deps.config.retrieval.rerank
@@ -308,14 +387,18 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
     if state == "NOT_FOUND" and deps.missing and not unread:
         await deps.missing(intent.topic)
     degraded = unread or deps.embedder is None or deps.reranker is None
-    yield "state", {"state": state, "degraded": degraded, "caution": intent.safety == "caution"}
+    said: Event = "state", {"state": state, "degraded": degraded, "caution": intent.safety == "caution"}
+    kept = [said]  # what the semantic cache would hold of this answer
+    yield said
 
     most = ask.max_results
     shown = ranked[: min(most, _CLOSEST) if state == "NOT_FOUND" else most]
     for number, (card, odds) in enumerate(shown, 1):
         if number == 1:
             FIRST_CARD_SECONDS.observe(clock.elapsed())
-        yield _card_event(number, card, odds, intent)
+        name, data = _card_event(number, card, odds, intent)
+        kept.append((name, data | {"topics": card.topics}))
+        yield name, data
 
     if shown and state != "NOT_FOUND":
         with clock.stage("summary"):
@@ -326,16 +409,11 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         degraded = degraded or summaries is None
         for found_summary in summaries or []:
             bullets = [{"text": b.text, "quote": b.quote} for b in found_summary.bullets]
-            yield "summary", {"card_id": found_summary.card_id, "bullets": bullets}
+            said = "summary", {"card_id": found_summary.card_id, "bullets": bullets}
+            kept.append(said)
+            yield said
 
     log.info("search", run_id=str(ask.run_id), state=state, cards=len(shown), degraded=degraded)
-    yield (
-        "done",
-        {
-            "run_id": str(ask.run_id),
-            "latency_ms": round(clock.elapsed() * 1000),
-            "degraded": degraded,
-            "manifest": _manifest(deps),
-            "stage_ms": clock.stage_ms,
-        },
-    )
+    if semantic and bucket and vector is not None and not degraded:
+        await semantic.keep(bucket, vector, ask.text, kept)
+    yield _done(ask, clock, degraded, _manifest(deps))

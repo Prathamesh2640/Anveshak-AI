@@ -53,6 +53,11 @@
       <ul>
         <li>
           Answers to recent searches, filed under a hash of the search so that the same search is not worked out twice.
+          A search that means nearly the same may be given a stored answer too; while we do that, the answer is kept
+          with a numeric form of the search and keyed hashes of its words. The text you typed is not filed with either
+          copy, but the topic read from it and the summary points can repeat some of your words. Someone else who is
+          given a stored answer to a similar search sees their own topic, and we try to leave out points that repeat
+          your words; a short or reworded one can get through.
         </li>
         <li>
           When nothing good was found, the short topic that was read from the search and how often it was asked for, so
@@ -99,7 +104,10 @@
         <li>
           When your session has ended, a clean-up that runs every hour deletes it, with its searches and your feedback.
         </li>
-        <li>Cached answers, and whether a search could be served at all, are kept for 1 day.</li>
+        <li>
+          Cached answers, what is kept to find them again, and whether a search could be served at all, are kept for
+          1 day.
+        </li>
         <li>
           A description of a web page and the passages quoted from it are used for at most 30 days after the page was
           read. After that they are not shown unless the page is read again.

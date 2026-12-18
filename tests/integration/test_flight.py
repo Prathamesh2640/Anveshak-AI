@@ -159,6 +159,7 @@ async def api(monkeypatch, maint):
             reranker=Reranker(),
             live=None,
             missing=None,
+            semantic=None,  # only the lock is under test
         )
         client.use, client.app = use, app
         yield client

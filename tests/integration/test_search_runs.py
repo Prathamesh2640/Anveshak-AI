@@ -49,6 +49,7 @@ async def api(maint):
             cache=None,
             live=None,
             missing=None,
+            semantic=None,
         )
         client.use, client.app = use, app
         yield client

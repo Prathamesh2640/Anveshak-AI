@@ -112,6 +112,9 @@ class Embedder:
 
     passages = queries
 
+    def whole(self, query: str) -> bool:
+        return True
+
 
 class Reranker:
     """The logit of a card is the one given for its title, else `otherwise`."""

@@ -224,8 +224,9 @@ def test_why_a_card_matched_is_a_template_of_its_own_fields():
         1, type="video", duration_min=12, topics=["indexes", "gardening"], published=date(2026, 1, 1)
     )
 
-    assert why_matched(intent, video) == "Beginner · video · 12 min · matches: indexes"
-    assert why_matched(intent, replace(video, audience_level=None, duration_min=None, topics=[])) == "video"
+    said = why_matched(intent, video.topics, video.audience_level, video.type, video.duration_min)
+    assert said == "Beginner · video · 12 min · matches: indexes"
+    assert why_matched(intent, [], None, "video", None) == "video"
 
 
 @limits(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])

@@ -1,3 +1,4 @@
+import hmac
 import re
 from pathlib import Path
 
@@ -58,6 +59,11 @@ class Settings(BaseSettings):
     worker_metrics_bind: str = "127.0.0.1"
     worker_metrics_port: int = Field(9101, gt=0, lt=65536)
     fetch_user_agent: str = "AnveshakBot/0.1"  # sent with every page we fetch; robots.txt rules match it
+
+    @property
+    def cache_secret(self) -> bytes:
+        """What the model and semantic caches are keyed with: made from the server's secret, and not it."""
+        return hmac.digest(self.ip_hash_secret.get_secret_value().encode(), b"anveshak:caches:v1", "sha256")
 
     @field_validator("cf_account_id")
     @classmethod
