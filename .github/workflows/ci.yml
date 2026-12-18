@@ -94,6 +94,37 @@ jobs:
           diff "$RUNNER_TEMP/anveshak.shape" "$RUNNER_TEMP/anveshak_restore.shape"
           sql postgres -c 'DROP DATABASE anveshak_restore'
 
+  obs-config:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PROMETHEUS: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c # v3.17.0
+      ALERTMANAGER: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36 # v0.35.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.3"
+      - run: uv sync --frozen
+      - name: Check the scrape configuration and run the alert rules' tests
+        run: |
+          promtool() {
+            docker run --rm -v "$PWD/infra/prometheus:/etc/prometheus:ro" --entrypoint promtool "$PROMETHEUS" "$@"
+          }
+          promtool check config /etc/prometheus/prometheus.yml
+          promtool test rules /etc/prometheus/alerts.test.yml
+      - name: Render Alertmanager's configuration with and without Telegram, and check both
+        run: |
+          printf 'TELEGRAM_BOT_TOKEN=000:not-a-token\nTELEGRAM_CHAT_ID=1\n' > "$RUNNER_TEMP/telegram.env"
+          : > "$RUNNER_TEMP/none.env"
+          for name in telegram none; do
+            uv run python -m scripts.obs render --env "$RUNNER_TEMP/$name.env" --out "$RUNNER_TEMP/$name"
+            docker run --rm -v "$RUNNER_TEMP/$name:/etc/alertmanager:ro" --entrypoint amtool "$ALERTMANAGER" \
+              check-config /etc/alertmanager/alertmanager.yml
+          done
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

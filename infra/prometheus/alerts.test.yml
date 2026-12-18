@@ -1,0 +1,293 @@
+# `promtool test rules infra/prometheus/alerts.test.yml`: every alert fires on its series and is silent below its bar.
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: "3 in 100 searches fail"
+    interval: 1m
+    input_series:
+      - {series: "anv_request_duration_seconds_count{route=\"/v1/search\",status=\"200\"}", values: "0+97x40"}
+      - {series: "anv_request_duration_seconds_count{route=\"/v1/search\",status=\"503\"}", values: "0+3x40"}
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels: {"severity": "page"}
+            exp_annotations: {"summary": "more than 2% of searches are failing"}
+  - name: "1 in 100 searches fails"
+    interval: 1m
+    input_series:
+      - {series: "anv_request_duration_seconds_count{route=\"/v1/search\",status=\"200\"}", values: "0+99x40"}
+      - {series: "anv_request_duration_seconds_count{route=\"/v1/search\",status=\"503\"}", values: "0+1x40"}
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ErrorBudgetFastBurn
+        exp_alerts: []
+  - name: "the first card takes 5 to 10 s"
+    interval: 1m
+    input_series:
+      - {series: "anv_first_card_seconds_bucket{le=\"5\"}", values: "0x40"}
+      - {series: "anv_first_card_seconds_bucket{le=\"10\"}", values: "0+10x40"}
+      - {series: "anv_first_card_seconds_bucket{le=\"+Inf\"}", values: "0+10x40"}
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: FirstCardSlow
+        exp_alerts:
+          - exp_labels: {"severity": "page"}
+            exp_annotations: {"summary": "p95 time to the first card is over 5 s"}
+  - name: "the first card takes under 5 s"
+    interval: 1m
+    input_series:
+      - {series: "anv_first_card_seconds_bucket{le=\"5\"}", values: "0+10x40"}
+      - {series: "anv_first_card_seconds_bucket{le=\"10\"}", values: "0+10x40"}
+      - {series: "anv_first_card_seconds_bucket{le=\"+Inf\"}", values: "0+10x40"}
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: FirstCardSlow
+        exp_alerts: []
+  - name: "1 bullet in 5 is unproven"
+    interval: 1m
+    input_series:
+      - {series: "anv_quote_verify_fail_total", values: "0+2x60"}
+      - {series: "anv_summary_bullets_total", values: "0+10x60"}
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: QuoteVerifyFailHigh
+        exp_alerts:
+          - exp_labels: {"severity": "ticket"}
+            exp_annotations: {"summary": "more than 10% of summary bullets have no verified quote"}
+  - name: "1 bullet in 20 is unproven"
+    interval: 1m
+    input_series:
+      - {series: "anv_quote_verify_fail_total", values: "0+0.5x60"}
+      - {series: "anv_summary_bullets_total", values: "0+10x60"}
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: QuoteVerifyFailHigh
+        exp_alerts: []
+  - name: "no bullets at all"
+    interval: 1m
+    input_series:
+      - {series: "anv_quote_verify_fail_total", values: "0x60"}
+      - {series: "anv_summary_bullets_total", values: "0x60"}
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: QuoteVerifyFailHigh
+        exp_alerts: []
+  - name: "a burst after a quiet day"
+    interval: 1m
+    input_series:
+      - {series: "anv_injection_flags_total{where=\"chunk\"}", values: "0+0x1440 100+100x30"}
+    alert_rule_test:
+      - eval_time: 1465m
+        alertname: InjectionFlagSpike
+        exp_alerts:
+          - exp_labels: {"severity": "ticket"}
+            exp_annotations: {"summary": "texts carrying instructions arrive at over 3 times the day's rate"}
+  - name: "a steady rate"
+    interval: 1m
+    input_series:
+      - {series: "anv_injection_flags_total{where=\"chunk\"}", values: "0+5x1470"}
+    alert_rule_test:
+      - eval_time: 1465m
+        alertname: InjectionFlagSpike
+        exp_alerts: []
+  - name: "two providers run low"
+    interval: 1m
+    input_series:
+      - {series: "anv_provider_quota_remaining_ratio{provider=\"groq\"}", values: "0.1x20"}
+      - {series: "anv_provider_quota_remaining_ratio{provider=\"openrouter\"}", values: "0.01x20"}
+      - {series: "anv_provider_quota_remaining_ratio{provider=\"gemini\"}", values: "0.9x20"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ProviderQuotaLow
+        exp_alerts:
+          - exp_labels: {"severity": "ticket", "provider": "groq"}
+            exp_annotations: {"summary": "groq says under 20% of its requests remain"}
+          - exp_labels: {"severity": "ticket", "provider": "openrouter"}
+            exp_annotations: {"summary": "openrouter says under 20% of its requests remain"}
+      - eval_time: 10m
+        alertname: ProviderQuotaCritical
+        exp_alerts:
+          - exp_labels: {"severity": "page", "provider": "openrouter"}
+            exp_annotations: {"summary": "openrouter says under 5% of its requests remain"}
+  - name: "providers at the bars"
+    interval: 1m
+    input_series:
+      - {series: "anv_provider_quota_remaining_ratio{provider=\"groq\"}", values: "0.2x20"}
+      - {series: "anv_provider_quota_remaining_ratio{provider=\"gemini\"}", values: "0.05x3 0.9x17"}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ProviderQuotaLow
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ProviderQuotaCritical
+        exp_alerts: []
+  - name: "two pools run low"
+    interval: 1m
+    input_series:
+      - {series: "anv_llm_pool_remaining_ratio{quota=\"groq\"}", values: "0.1x20"}
+      - {series: "anv_llm_pool_remaining_ratio{quota=\"groq-120b\"}", values: "0.01x20"}
+      - {series: "anv_llm_pool_remaining_ratio{quota=\"gemini\"}", values: "0.9x20"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: LlmPoolLow
+        exp_alerts:
+          - exp_labels: {"severity": "ticket", "quota": "groq"}
+            exp_annotations: {"summary": "under 20% of the day's model budget for groq remains"}
+          - exp_labels: {"severity": "ticket", "quota": "groq-120b"}
+            exp_annotations: {"summary": "under 20% of the day's model budget for groq-120b remains"}
+      - eval_time: 10m
+        alertname: LlmPoolCritical
+        exp_alerts:
+          - exp_labels: {"severity": "page", "quota": "groq-120b"}
+            exp_annotations: {"summary": "under 5% of the day's model budget for groq-120b remains"}
+  - name: "pools at the bars"
+    interval: 1m
+    input_series:
+      - {series: "anv_llm_pool_remaining_ratio{quota=\"groq\"}", values: "0.2x20"}
+      - {series: "anv_llm_pool_remaining_ratio{quota=\"gemini\"}", values: "0.05x3 0.9x17"}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LlmPoolLow
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: LlmPoolCritical
+        exp_alerts: []
+  - name: "one quota will run out"
+    interval: 1m
+    input_series:
+      - {series: "anv_forecast_exhaust_probability{quota=\"groq\"}", values: "1x40"}
+      - {series: "anv_forecast_exhaust_probability{quota=\"gemini\"}", values: "0x40"}
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: QuotaExhaustionForecast
+        exp_alerts:
+          - exp_labels: {"severity": "ticket", "quota": "groq"}
+            exp_annotations: {"summary": "groq is on course to run out before the day ends"}
+  - name: "an even chance"
+    interval: 1m
+    input_series:
+      - {series: "anv_forecast_exhaust_probability{quota=\"groq\"}", values: "0.5x40"}
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: QuotaExhaustionForecast
+        exp_alerts: []
+  - name: "a circuit opens for the first time"
+    interval: 1m
+    input_series:
+      - {series: "anv_circuit_opened_total{quota=\"groq\"}", values: "_x9 1x5"}
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: CircuitOpen
+        exp_alerts:
+          - exp_labels: {"severity": "ticket", "quota": "groq"}
+            exp_annotations: {"summary": "the circuit for groq opened after repeated failures"}
+  - name: "a circuit opens again"
+    interval: 1m
+    input_series:
+      - {series: "anv_circuit_opened_total{quota=\"groq\"}", values: "1x20 2x5"}
+    alert_rule_test:
+      - eval_time: 22m
+        alertname: CircuitOpen
+        exp_alerts:
+          - exp_labels: {"severity": "ticket", "quota": "groq"}
+            exp_annotations: {"summary": "the circuit for groq opened after repeated failures"}
+  - name: "no circuit opens"
+    interval: 1m
+    input_series:
+      - {series: "anv_circuit_opened_total{quota=\"groq\"}", values: "3x30"}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CircuitOpen
+        exp_alerts: []
+  - name: "the worker and a cache are down"
+    interval: 1m
+    input_series:
+      - {series: "up{job=\"api\",instance=\"api:8000\"}", values: "1x10"}
+      - {series: "up{job=\"worker\",instance=\"worker:9101\"}", values: "0x10"}
+      - {series: "redis_up{job=\"redis\",instance=\"redis-cache\"}", values: "0x10"}
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {"severity": "page", "job": "worker", "instance": "worker:9101"}
+            exp_annotations: {"summary": "a service Prometheus watches is not answering"}
+          - exp_labels: {"severity": "page", "job": "redis", "instance": "redis-cache"}
+            exp_annotations: {"summary": "a service Prometheus watches is not answering"}
+  - name: "the api is gone from DNS"
+    interval: 1m
+    input_series:
+      - {series: "up{job=\"worker\",instance=\"worker:9101\"}", values: "1x10"}
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {"severity": "page", "job": "api"}
+            exp_annotations: {"summary": "a service Prometheus watches is not answering"}
+  - name: "everything answers"
+    interval: 1m
+    input_series:
+      - {series: "up{job=\"api\",instance=\"api:8000\"}", values: "1x10"}
+      - {series: "up{job=\"worker\",instance=\"worker:9101\"}", values: "1x10"}
+      - {series: "redis_up{job=\"redis\",instance=\"redis-cache\"}", values: "1x10"}
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TargetDown
+        exp_alerts: []
+  - name: "jobs wait 400 s"
+    interval: 1m
+    input_series:
+      - {series: "anv_queue_lag_seconds", values: "400x20"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: QueueLag
+        exp_alerts:
+          - exp_labels: {"severity": "ticket"}
+            exp_annotations: {"summary": "the oldest queued job has waited over 5 minutes"}
+  - name: "jobs wait 200 s"
+    interval: 1m
+    input_series:
+      - {series: "anv_queue_lag_seconds", values: "200x20"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: QueueLag
+        exp_alerts: []
+  - name: "95% of memory is used"
+    interval: 1m
+    input_series:
+      - {series: "node_memory_MemAvailable_bytes{instance=\"node\"}", values: "5x20"}
+      - {series: "node_memory_MemTotal_bytes{instance=\"node\"}", values: "100x20"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HostMemoryHigh
+        exp_alerts:
+          - exp_labels: {"severity": "page", "instance": "node"}
+            exp_annotations: {"summary": "host memory is over 90% used"}
+  - name: "80% of memory is used"
+    interval: 1m
+    input_series:
+      - {series: "node_memory_MemAvailable_bytes{instance=\"node\"}", values: "20x20"}
+      - {series: "node_memory_MemTotal_bytes{instance=\"node\"}", values: "100x20"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HostMemoryHigh
+        exp_alerts: []
+  - name: "inputs have drifted"
+    interval: 1m
+    input_series:
+      - {series: "anv_model_drift_psi", values: "0.3x70"}
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: ModelDrift
+        exp_alerts:
+          - exp_labels: {"severity": "ticket"}
+            exp_annotations: {"summary": "model input drift (PSI) is over 0.2"}
+  - name: "inputs have not"
+    interval: 1m
+    input_series:
+      - {series: "anv_model_drift_psi", values: "0.1x70"}
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: ModelDrift
+        exp_alerts: []

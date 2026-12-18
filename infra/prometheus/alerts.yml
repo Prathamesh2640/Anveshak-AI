@@ -1,0 +1,86 @@
+# Each rule has a firing and a silent case in alerts.test.yml. `page` needs someone now, `ticket` today.
+groups:
+  - name: anveshak-slo
+    rules:
+      - alert: ErrorBudgetFastBurn
+        expr: >-
+          sum(rate(anv_request_duration_seconds_count{route="/v1/search",status=~"5.."}[1h]))
+          / sum(rate(anv_request_duration_seconds_count{route="/v1/search"}[1h])) > 0.02
+        for: 10m
+        labels: {severity: page}
+        annotations: {summary: "more than 2% of searches are failing"}
+      - alert: FirstCardSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(anv_first_card_seconds_bucket[15m]))) > 5
+        for: 15m
+        labels: {severity: page}
+        annotations: {summary: "p95 time to the first card is over 5 s"}
+      - alert: QuoteVerifyFailHigh
+        # a ratio of the two rates: with no bullets it is 0/0, which never fires
+        expr: sum(rate(anv_quote_verify_fail_total[30m])) / sum(rate(anv_summary_bullets_total[30m])) > 0.10
+        for: 30m
+        labels: {severity: ticket}
+        annotations: {summary: "more than 10% of summary bullets have no verified quote"}
+      - alert: InjectionFlagSpike
+        expr: sum(rate(anv_injection_flags_total[10m])) > 3 * sum(rate(anv_injection_flags_total[1d]))
+        for: 15m
+        labels: {severity: ticket}
+        annotations: {summary: "texts carrying instructions arrive at over 3 times the day's rate"}
+
+  - name: anveshak-quotas
+    rules:
+      - alert: ProviderQuotaLow
+        expr: min by (provider) (anv_provider_quota_remaining_ratio) < 0.2
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $labels.provider }} says under 20% of its requests remain"}
+      - alert: ProviderQuotaCritical
+        expr: min by (provider) (anv_provider_quota_remaining_ratio) < 0.05
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "{{ $labels.provider }} says under 5% of its requests remain"}
+      - alert: LlmPoolLow
+        expr: min by (quota) (anv_llm_pool_remaining_ratio) < 0.2
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "under 20% of the day's model budget for {{ $labels.quota }} remains"}
+      - alert: LlmPoolCritical
+        expr: min by (quota) (anv_llm_pool_remaining_ratio) < 0.05
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "under 5% of the day's model budget for {{ $labels.quota }} remains"}
+      - alert: QuotaExhaustionForecast
+        expr: max by (quota) (anv_forecast_exhaust_probability) > 0.5
+        for: 30m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $labels.quota }} is on course to run out before the day ends"}
+      - alert: CircuitOpen
+        # increase() cannot see the first opening: the series is born at 1, so a new series counts too
+        expr: >-
+          sum by (quota) (increase(anv_circuit_opened_total[5m])) > 0
+          or sum by (quota) (anv_circuit_opened_total unless anv_circuit_opened_total offset 5m) > 0
+        labels: {severity: ticket}
+        annotations: {summary: "the circuit for {{ $labels.quota }} opened after repeated failures"}
+
+  - name: anveshak-infra
+    rules:
+      - alert: TargetDown
+        # a stopped api leaves DNS, so it has no `up` at all
+        expr: up == 0 or redis_up == 0 or pg_up == 0 or absent(up{job="api"})
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "a service Prometheus watches is not answering"}
+      - alert: QueueLag
+        expr: max(anv_queue_lag_seconds) > 300
+        for: 10m
+        labels: {severity: ticket}
+        annotations: {summary: "the oldest queued job has waited over 5 minutes"}
+      - alert: HostMemoryHigh
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
+        for: 10m
+        labels: {severity: page}
+        annotations: {summary: "host memory is over 90% used"}
+      - alert: ModelDrift  # silent until stage 10 exports the metric
+        expr: max(anv_model_drift_psi) > 0.2
+        for: 1h
+        labels: {severity: ticket}
+        annotations: {summary: "model input drift (PSI) is over 0.2"}
