@@ -241,10 +241,13 @@ async def _cached(deps: Deps, key: str) -> list[Event] | None:
 
 
 async def _keep(deps: Deps, key: str, events: list[Event]) -> None:
-    """Only an answer that is whole and not degraded is worth a day. One served from the semantic cache has had
-    some of its day already: kept again it would outlive it."""
+    """Only an answer that is whole and not degraded is worth a day, and not one that the web should have been
+    asked about and was not. One served from the semantic cache has had some of its day already: kept again it
+    would outlive it."""
     last, data = events[-1] if events else ("", {})
-    if deps.cache is None or last != "done" or data["degraded"] or data["manifest"].get("cache") == "l2":
+    if deps.cache is None or last != "done" or data["degraded"]:
+        return
+    if data["manifest"].get("cache") == "l2" or data["manifest"].get("live") == "capped":
         return
     try:
         await deps.cache.set(key, json.dumps(events), ex=CACHE_TTL_S)
@@ -333,7 +336,7 @@ def _public(data: dict[str, Any]) -> dict[str, Any]:
     which the cache, the gate's verdict and the stage timings would all say. The stored run keeps them."""
     if "manifest" not in data:
         return data
-    manifest = {k: v for k, v in data["manifest"].items() if k not in ("cache", "scope")}
+    manifest = {k: v for k, v in data["manifest"].items() if k not in ("cache", "scope", "live")}
     return {k: v for k, v in data.items() if k != "stage_ms"} | {"manifest": manifest}
 
 

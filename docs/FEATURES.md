@@ -180,7 +180,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   and nothing is stored. A follow-up in the same thread is read with the question before it.
 - E-mail addresses, phone numbers, id numbers and decimal coordinates are removed from a request before anything
   else reads it.
-- A whole answer is cached for a day, apart for those who may and may not cause a live web lookup. A slow request
+- A whole answer is cached for a day, apart for those who may and may not cause a live web lookup. A weak answer
+  given because the day's lookups were used up, or no search provider answered, is not cached. A slow request
   returns what is ready, marked degraded.
 - Identical searches that arrive while one is running wait for it (at most 8 seconds, and never more than half of
   what the caller said it would wait) and share its answer, each under its own run. The caller is not told that
