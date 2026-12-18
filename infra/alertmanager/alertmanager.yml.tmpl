@@ -1,0 +1,9 @@
+# `python -m scripts.obs render` writes alertmanager.yml from this. Edit this file, not that one.
+route:
+  receiver: ${receiver}
+  group_by: [alertname]
+  repeat_interval: 4h
+
+receivers:
+  - name: ${receiver}
+${telegram}

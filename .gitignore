@@ -13,6 +13,9 @@ CLAUDE.md
 !/web/.env.production
 *.pem
 *.key
+# written from .env by scripts/obs.py
+/infra/alertmanager/alertmanager.yml
+/infra/alertmanager/tg_token
 
 # python
 .venv/
