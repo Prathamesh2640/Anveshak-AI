@@ -313,3 +313,19 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   fixed cases of D1 and D3 and blocks on a fall of 2 points in nDCG@10 or a rise of 2 points in the false-answer rate,
   against `evals/reports/smoke-baseline.json`. No smoke baseline has been recorded yet, so that run says "not measured"
   and does not pass.
+
+## Metrics, alerts and dashboards
+
+Written and checked with `promtool`, `amtool` and tests. Nothing runs Prometheus, Alertmanager or Grafana yet.
+
+- The api serves `/metrics` and the worker a listener of its own. Request times are labelled by route and status; the
+  worker also reports how long the oldest due job has waited. No label holds a query, a run or an address.
+- Alert rules (`infra/prometheus/alerts.yml`): failing searches, slow first cards, unproven summary bullets, a spike of
+  texts carrying instructions, low provider and model budgets, a forecast of running out, an open circuit, a service that
+  stopped answering, queue lag, host memory and model drift (silent until something measures drift). Each rule has a
+  `promtool` case in which it fires and one in which it is silent; CI runs them.
+- `uv run python -m scripts.obs render` writes Alertmanager's configuration from `.env`. With `TELEGRAM_BOT_TOKEN` and
+  `TELEGRAM_CHAT_ID` alerts go to that chat, and the token sits in a file of its own that git ignores; without them
+  alerts are sent to nobody. No alert has been sent yet.
+- Seven Grafana dashboards (traffic, pipeline, models and router, quotas, abuse and limits, quality, host and stores),
+  written by `scripts/dashboards.py` and committed. Grafana reads Prometheus only and holds no database password.
