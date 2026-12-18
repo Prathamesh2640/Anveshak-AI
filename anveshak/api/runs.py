@@ -4,7 +4,7 @@ Reading never creates a session, and row-level security decides what there is to
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -121,10 +121,19 @@ class ExportedFeedback(BaseModel):
     created_at: datetime
 
 
+class UsageDay(BaseModel):
+    day: date
+    searches: int
+    cache_hits: int
+    llm_calls: int
+    tokens: int
+
+
 class ExportOut(BaseModel):
     session: SessionDates
     runs: list[ExportedRun]
     feedback: list[ExportedFeedback]
+    usage_daily: list[UsageDay]
     truncated: bool  # true when the session holds more than one export carries
 
 

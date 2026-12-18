@@ -189,6 +189,14 @@ class Limits:
             raise unavailable(error) from error
         return Verdict(bool(allowed), counts[nearest - 1][1], left, reset, name)
 
+    async def used(self, keys: list[str]) -> list[int]:
+        """What the day's counters say, 0 for one never charged. Takes nothing."""
+        try:
+            held = await self.state.mget(keys)
+        except Exception as error:
+            raise unavailable(error) from error
+        return [int(count or 0) for count in held]
+
     async def hold_stream(self, key: str, run: str, limit: int, ttl_s: int = 130) -> bool:
         """Take one of the caller's stream slots. A slot nobody releases frees itself after `ttl_s`."""
         try:

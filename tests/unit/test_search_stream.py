@@ -151,6 +151,7 @@ async def test_the_answer_comes_as_numbered_events_with_an_acknowledgement_first
     ]
     assert [number for number, _, _ in sent] == list(range(1, len(sent) + 1))
     assert sent[0][2]["run_id"] == sent[-1][2]["run_id"] and sent[0][2]["thread_id"]
+    assert sent[0][2]["remaining"] == 3  # today's searches, as the open limits of a unit test count them
     assert not [key for key in api.state.kept if key.startswith(("run:", "cancel:"))]
 
 

@@ -1,7 +1,7 @@
 """A session's searches, kept for its history. Everything here runs inside that session's row-level security."""
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -135,10 +135,23 @@ async def stored_run(db: Database, principal: UUID, run_id: UUID) -> Row | None:
         return found[0] | {"results": await _rows(connection, _SHOWN, run=run_id)}
 
 
+# row-level security: this session's rows and no other's
+_DAYS = (
+    "SELECT day, searches, cache_hits, llm_units AS llm_calls, tokens FROM usage_daily"
+    " WHERE day >= :since ORDER BY day DESC"
+)
+
+
+async def daily_usage(db: Database, principal: UUID, since: date) -> list[Row]:
+    """The session's days of use from `since` on, newest first."""
+    async with db.principal_tx(principal) as connection:
+        return await _rows(connection, _DAYS, since=since)
+
+
 async def everything(db: Database, principal: UUID, max_runs: int, max_feedback: int) -> Row | None:
     """All that the session holds, newest first and up to the limits. None when the session is gone.
 
-    Stars, places, session memory and daily usage join this when a later stage starts to write them."""
+    Stars, places and session memory join this when a later stage starts to write them."""
     async with db.principal_tx(principal) as connection:
         session = await _rows(connection, _SESSION, principal=principal)
         if not session:
@@ -147,12 +160,19 @@ async def everything(db: Database, principal: UUID, max_runs: int, max_feedback:
         feedback = await _rows(connection, _ALL_FEEDBACK, limit=max_feedback + 1)
         truncated = len(runs) > max_runs or len(feedback) > max_feedback
         runs, feedback = runs[:max_runs], feedback[:max_feedback]
+        used = await _rows(connection, _DAYS, since=date.min)  # a row a day, for as long as a session lives
         results: dict[UUID, list[Row]] = {run["run_id"]: [] for run in runs}
         for result in await _rows(connection, _ALL_RESULTS, runs=list(results)):
             results[result["run_id"]].append(result)
     for run in runs:
         run["results"] = results[run["run_id"]]
-    return {"session": session[0], "runs": runs, "feedback": feedback, "truncated": truncated}
+    return {
+        "session": session[0],
+        "runs": runs,
+        "feedback": feedback,
+        "usage_daily": used,
+        "truncated": truncated,
+    }
 
 
 # the lock makes two sends of the same feedback wait for each other, so the second one finds the first

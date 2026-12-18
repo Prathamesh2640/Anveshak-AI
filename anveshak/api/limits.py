@@ -169,7 +169,9 @@ async def charge_search(request: Request, response: Response, principal: UUID | 
         (f"day:searches:{subject}:{today}", plan.searches_per_day),
         (f"day:addr_searches:{ip}:{today}", address_day),
     ]
-    await _take(request, await limits.daily(counts, "searches_day"), response)
+    day = await limits.daily(counts, "searches_day")
+    await _take(request, day, response)
+    request.state.searches_left = day.remaining  # of the nearer count, after this search
 
 
 async def charge_new_session(request: Request) -> None:

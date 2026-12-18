@@ -208,7 +208,7 @@ async def test_the_export_holds_exactly_this_sessions_rows(api, new_session, mai
     assert response.headers["content-type"] == "application/json"
     assert response.headers["cache-control"] == "no-store"
     exported = response.json()
-    assert sorted(exported) == ["feedback", "runs", "session", "truncated"]
+    assert sorted(exported) == ["feedback", "runs", "session", "truncated", "usage_daily"]
     assert sorted(exported["session"]) == ["created_at", "expires_at", "last_seen_at"]
     (run,) = exported["runs"]
     assert (run["run_id"], run["query"], run["mode"]) == (
