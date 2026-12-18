@@ -146,6 +146,8 @@ def test_backup_copies_off_the_machine_and_deletes_only_its_own_old_files(box: B
     copy, delete = [call for call in box.calls if call.startswith("rclone")]
     assert copy.startswith("rclone copy ") and copy.endswith(".dump.age drive:anveshak")
     assert delete.startswith("rclone delete ") and delete.endswith(" drive:anveshak")
+    # Drive's trash would keep a "deleted" backup for another 30 days, past what the privacy page says.
+    assert " --drive-use-trash=false " in delete
     assert (
         "--min-age 30d" in delete and "--include anveshak-*.dump.age" in delete and "--max-depth 1" in delete
     )

@@ -50,7 +50,8 @@ mv -- "$partial" "$dir/$name"
 partial=
 
 rclone copy --contimeout 15s --timeout 120s "$dir/$name" "$remote"
-rclone delete --contimeout 15s --timeout 120s --max-depth 1 --include 'anveshak-*.dump.age' --min-age 30d "$remote"
+# Not to Drive's trash, which would keep the file 30 more days: the privacy page promises about 30 in all.
+rclone delete --contimeout 15s --timeout 120s --max-depth 1 --drive-use-trash=false --include 'anveshak-*.dump.age' --min-age 30d "$remote"
 find "$dir" -maxdepth 1 -type f -name 'anveshak-*.dump.age' -mtime +6 -delete
 
 echo "backup: $name is on the disk and at the remote"
