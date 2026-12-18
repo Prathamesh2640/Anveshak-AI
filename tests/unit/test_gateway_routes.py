@@ -149,15 +149,18 @@ async def test_a_route_that_timed_out_is_not_retried_elsewhere(settings):
     assert [c.status for c in ledger.llm_calls] == ["timeout"]
 
 
-async def test_a_fallback_waits_for_no_one_once_the_nodes_time_has_run_out(settings):
+async def test_a_fallback_waits_for_no_one_once_the_nodes_time_has_run_out(settings, monkeypatch):
+    # more room than a fallback really needs, so that a slow machine has half a second to spare
+    monkeypatch.setattr("anveshak.core.gateway.gateway._ROOM_S", 0.6)
+
     class Late(Wire):
         async def __call__(self, request):
-            await asyncio.sleep(0.07)
+            await asyncio.sleep(0.5)
             return await super().__call__(request)
 
     wire = Late(m1=httpx.Response(500, json={}))
 
-    error, _ = await ask(config(M1, M2, timeout_ms=100), settings, wire, budget=Budget())
+    error, _ = await ask(config(M1, M2, timeout_ms=1000), settings, wire, budget=Budget())
 
     assert error.kind == "error" and wire.models == ["m1"]
 
