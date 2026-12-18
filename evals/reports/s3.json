@@ -1,0 +1,116 @@
+{
+  "calibration": {
+    "ece": null,
+    "pairs": 0,
+    "platt": null,
+    "relevant": 0
+  },
+  "config": {
+    "calibration": {
+      "a": 1.0,
+      "b": 0.0
+    },
+    "retrieval": {
+      "candidates": 60,
+      "max_per_domain": 2,
+      "rerank": 20,
+      "rrf_k": 60
+    },
+    "sufficiency": {
+      "min_good_items": 2,
+      "t_low": 0.35,
+      "t_mid": 0.55
+    }
+  },
+  "d1": {
+    "b0": null,
+    "graded_queries": 0,
+    "partly_graded_queries": 0,
+    "queries": 40,
+    "variants": {
+      "final": {
+        "by_language": {},
+        "judged_share": 0.0,
+        "mrr": null,
+        "ndcg_at_10": null
+      },
+      "fts": {
+        "by_language": {},
+        "judged_share": 0.0,
+        "mrr": null,
+        "ndcg_at_10": null
+      },
+      "hybrid": {
+        "by_language": {},
+        "judged_share": 0.0,
+        "mrr": null,
+        "ndcg_at_10": null
+      },
+      "vector": {
+        "by_language": {},
+        "judged_share": 0.0,
+        "mrr": null,
+        "ndcg_at_10": null
+      }
+    }
+  },
+  "d3": {
+    "b0": null,
+    "false_answer_rate": 0.0,
+    "over_abstention_rate": 0.9333,
+    "questions": 120,
+    "refused": 17,
+    "thresholds": {
+      "best": {
+        "cost": 56,
+        "t_low": 0.35,
+        "t_mid": 0.55
+      },
+      "current": {
+        "cost": 56,
+        "t_low": 0.35,
+        "t_mid": 0.55
+      }
+    }
+  },
+  "datasets": {
+    "d1/qrels.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "d1/queries.jsonl": "b4f19a272a86ee7124f854514a2995db8571b963f5c489892d76e7c2b17081d4",
+    "d1/sample-s3.txt": "164c0b7fd712f2ca72449040e73b2ece849b1c3049d25f6ad35a1e8a00fa7fab",
+    "d3/questions.jsonl": "717dc0d0ee6c933c11fd53537c964db854ef7836f214793443aa7da3abe6e8b9"
+  },
+  "embedder": "multilingual-e5-small+f80102d3f2a1",
+  "git_sha": "d9869e36b1c142f837d48c10c960e1d1dd926227",
+  "grades": {
+    "by_model": 0,
+    "total": 0
+  },
+  "index": {
+    "cards": 861,
+    "embedded": 861,
+    "embedding_versions": [
+      "multilingual-e5-small+f80102d3f2a1"
+    ],
+    "newest_fetched_at": "2026-12-18T16:21:05.882267+00:00"
+  },
+  "intents": 160,
+  "live_web": "off",
+  "models": {
+    "intent": "openai/gpt-oss-20b",
+    "summary": "openai/gpt-oss-20b"
+  },
+  "prompts": {
+    "intent": "cb6966fe9e3bf85db251c21e05c8b39a661528b023680d4bb3c1926a70b59010",
+    "summary": "ef4402659e7bda54c796e8a51952e86f65159b1b2ee1081524bd5f691f02ec8e"
+  },
+  "reranker": "ms-marco-MiniLM-L-6-v2+e9d8ebf845c4",
+  "scope_gate": "rules only",
+  "summaries": {
+    "asked": 1,
+    "bullets_dropped": 0,
+    "bullets_verified": 0,
+    "failed": 0,
+    "quote_pass_rate": null
+  },
+  "unread_intents": 4
+}
