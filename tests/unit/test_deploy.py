@@ -48,6 +48,7 @@ class Host:
         self.registry: tuple[int, dict[str, str], bytes] | Exception | None = None
         self.token_body: bytes = json.dumps({"token": "pull-token"}).encode()
         self.app_tag: str | None = None
+        self.trust: tuple[int, bytes] = (200, b"{}")  # what the API route the smoke test asks for answers
         self.record("current", OLD)
         self.record("last_good", OLD)
 
@@ -90,6 +91,8 @@ class Host:
             raise ConnectionRefusedError(f"refused {SECRET}")
         if url.endswith("/healthz"):
             return 200, {}, json.dumps({"status": "ok", "release": TAGS[self.up]}).encode()
+        if url.endswith("/v1/trust"):
+            return self.trust[0], {}, self.trust[1]
         return 200, {}, b"{}"
 
     def main(self) -> int:
@@ -297,6 +300,56 @@ def test_an_alert_that_cannot_be_sent_does_not_stop_the_rollback(host: Host) -> 
     host.broken = {NEW}
     assert host.main() == 1
     assert host.up == OLD
+
+
+def test_a_deploy_during_maintenance_is_not_a_failed_image(host: Host) -> None:
+    # every API route answers this while the owner has the switch on, however good the image is
+    host.trust = (503, json.dumps({"error": {"code": "maintenance", "message": "back soon"}}).encode())
+    assert host.main() == 0
+    assert host.recorded("last_good") == NEW and host.recorded("failed") is None
+    assert host.alerts == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        (503, json.dumps({"error": {"code": "upstream_unavailable"}}).encode()),
+        (503, b""),
+        (503, b"<html>"),
+        (503, b"[]"),
+        (503, json.dumps({"error": None}).encode()),
+        (500, json.dumps({"error": {"code": "maintenance"}}).encode()),
+    ],
+)
+def test_any_other_refusal_of_the_api_route_fails_the_smoke(host: Host, answer: tuple[int, bytes]) -> None:
+    host.trust = answer
+    assert host.main() == 1
+    assert host.recorded("failed") == NEW and host.recorded("last_good") == OLD
+
+
+def test_the_body_of_a_refusal_can_be_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(503)
+            self.send_header("Content-Length", "4")
+            self.end_headers()
+            self.wfile.write(b"busy")
+
+        def log_message(self, *_: Any) -> None:
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/v1/trust"
+            status, _, body = deploy.http_request("GET", url, {})
+        finally:
+            server.shutdown()
+            thread.join(5)
+    assert (status, body) == (503, b"busy")
 
 
 def test_a_redirect_is_not_followed_so_the_origin_secret_goes_nowhere_else(
