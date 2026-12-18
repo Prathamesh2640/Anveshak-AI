@@ -3,6 +3,8 @@
 import asyncio
 
 from alembic import context
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, Connection
@@ -19,6 +21,13 @@ class OwnerSettings(BaseSettings):
 
 
 def _run(connection: Connection) -> None:
+    # After a rollback an older image meets a newer database. Migrations only add, so it runs on it as it is;
+    # without this check `upgrade head` fails on the revision it has never heard of and the rollback with it.
+    at = set(MigrationContext.configure(connection).get_current_heads())
+    connection.rollback()  # the read opened a transaction, and the migration opens its own
+    if unknown := at - {r.revision for r in ScriptDirectory.from_config(context.config).walk_revisions()}:
+        print(f"the database is newer than this image ({', '.join(sorted(unknown))}); nothing to migrate")
+        return
     context.configure(connection=connection)
     with context.begin_transaction():
         context.run_migrations()
