@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "Allowance": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "remaining",
+          "resets_at"
+        ],
+        "title": "Allowance",
+        "type": "object"
+      },
       "BulletOut": {
         "properties": {
           "quote": {
@@ -52,12 +81,20 @@
           "truncated": {
             "title": "Truncated",
             "type": "boolean"
+          },
+          "usage_daily": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "title": "Usage Daily",
+            "type": "array"
           }
         },
         "required": [
           "session",
           "runs",
           "feedback",
+          "usage_daily",
           "truncated"
         ],
         "title": "ExportOut",
@@ -1071,6 +1108,94 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "UsageDay": {
+        "properties": {
+          "cache_hits": {
+            "title": "Cache Hits",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "llm_calls": {
+            "title": "Llm Calls",
+            "type": "integer"
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "searches",
+          "cache_hits",
+          "llm_calls",
+          "tokens"
+        ],
+        "title": "UsageDay",
+        "type": "object"
+      },
+      "UsageOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "live_web_today": {
+            "$ref": "#/components/schemas/Allowance"
+          },
+          "max_results": {
+            "title": "Max Results",
+            "type": "integer"
+          },
+          "plan": {
+            "enum": [
+              "anon",
+              "keyed",
+              "keyless"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "searches_per_minute": {
+            "title": "Searches Per Minute",
+            "type": "integer"
+          },
+          "searches_today": {
+            "$ref": "#/components/schemas/Allowance"
+          },
+          "streams": {
+            "title": "Streams",
+            "type": "integer"
+          },
+          "strict_limits": {
+            "title": "Strict Limits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "searches_today",
+          "live_web_today",
+          "searches_per_minute",
+          "streams",
+          "max_results",
+          "strict_limits",
+          "days"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1678,6 +1803,48 @@
           "sessions"
         ],
         "x-rate-limit-class": "session"
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "operationId": "usage_v1_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not allowed, or sent by a web page that is not ours. `blocked`: banned for Retry-After seconds. `challenge_required`: solve the bot-check and send its token as X-Turnstile-Token"
+          },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
+          },
+          "503": {
+            "description": "A store cannot be reached"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "What this caller has used and may still do",
+        "tags": [
+          "usage"
+        ],
+        "x-rate-limit-class": "read"
       }
     }
   }

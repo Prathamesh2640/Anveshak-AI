@@ -443,7 +443,8 @@ async def _stream(
     events: list[Event] = []
     last: Event | None = None  # held back until the run is saved
     try:
-        yield frame("ack", {"run_id": run, "thread_id": str(thread)})
+        left = request.state.searches_left
+        yield frame("ack", {"run_id": run, "thread_id": str(thread), "remaining": left})
         started = spoke = checked = loop.time()
         while True:
             now = loop.time()
