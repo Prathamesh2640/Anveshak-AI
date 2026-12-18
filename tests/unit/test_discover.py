@@ -318,6 +318,22 @@ async def test_the_web_is_left_alone_without_a_session_a_slot_or_a_filter_it_can
     assert live.asked == []
 
 
+@pytest.mark.parametrize("strict, day_cap", [(False, 40), (True, 20)])
+async def test_strict_limits_halve_the_days_live_lookups_for_everyone(strict, day_cap, settings):
+    caps: dict[str, int] = {}
+
+    class Counted(Slots):
+        async def daily(self, counts, name):
+            caps.update(counts)
+            return await super().daily(counts, name)
+
+    used, _ = with_live(settings, Live(), Counted())
+
+    await run(asked(strict=strict), used)
+
+    assert [cap for key, cap in caps.items() if not key.startswith("live:p:")] == [day_cap]
+
+
 async def test_a_topic_nothing_answers_is_recorded(settings):
     used, missing = with_live(settings, Live(), cards=[])
 

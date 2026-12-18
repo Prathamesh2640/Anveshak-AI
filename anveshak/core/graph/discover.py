@@ -35,7 +35,7 @@ from anveshak.core.rerank.rerank import Reranker, rank
 from anveshak.core.retrieval.embed import Embedder
 from anveshak.core.retrieval.index import CardRow, Filters, cap_per_domain
 from anveshak.core.retrieval.sufficiency import decide
-from anveshak.core.tenancy.limits import Limits
+from anveshak.core.tenancy.limits import Limits, half
 
 _CLOSEST = 3  # what NOT_FOUND still shows
 MESSAGES = {  # fixed text: a model never writes what a person is told
@@ -70,6 +70,7 @@ class Ask:
     run_id: UUID
     max_results: int = 5  # from the caller's plan
     live_per_day: int = 0  # live lookups the caller may cause in a day; 0: never
+    strict: bool = False  # strict_limits: everybody's live lookups for the day are halved too
 
 
 class CardIndex(Protocol):
@@ -178,6 +179,8 @@ async def _may_look_up(
     if deps.live is None or deps.limits is None:
         return False
     cap, today = deps.settings.live_web_daily_cap, datetime.now(UTC).date()
+    if ask.strict:
+        cap = half(cap)
     return await take_live_slot(deps.limits, ask.principal, ask.live_per_day, cap, today)
 
 

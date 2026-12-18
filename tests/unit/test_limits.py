@@ -1,9 +1,11 @@
 """The parts of the limits that need no store: who is counted, under which name, against which plan."""
 
+import json
 import re
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -11,7 +13,7 @@ import yaml
 from pydantic import ValidationError
 
 from anveshak.core.common.files import PlanLimits, load_tenancy
-from anveshak.core.tenancy.limits import Policy, client_ip, ip_hash, keyed
+from anveshak.core.tenancy.limits import Limits, Policy, client_ip, ip_hash, keyed
 
 SECRET, DAY = b"s" * 32, date(2026, 12, 17)
 CONFIG = Path(__file__).parents[2] / "config" / "tenancy.yaml"
@@ -85,12 +87,31 @@ def test_strict_limits_halve_what_can_be_asked_for_and_never_below_one():
     strict = policy(strict_limits=True)
 
     assert strict.plan_for(uuid4()) == PlanLimits(
-        searches_per_min=2, searches_per_day=10, live_web_per_day=1, streams=1, max_results=5
+        searches_per_min=2, searches_per_day=10, live_web_per_day=1, streams=1, max_results=2
     )
     assert strict.plan_for(None) == PlanLimits(
-        searches_per_min=1, searches_per_day=1, live_web_per_day=0, streams=1, max_results=3
+        searches_per_min=1, searches_per_day=1, live_web_per_day=0, streams=1, max_results=1
     )
     assert replace(strict, flags={"strict_limits": False}).plan_for(uuid4()) == PLAN
+
+
+class Held:
+    """redis-state with a policy already in it."""
+
+    def __init__(self, **flags: bool) -> None:
+        self.kept = json.dumps({"plans": {"anon": PLAN.model_dump()}, "flags": flags})
+
+    async def get(self, key: str) -> str:
+        return self.kept
+
+
+@pytest.mark.parametrize("strict, expected", [(False, (200, 60, 10)), (True, (100, 30, 5))])
+async def test_strict_limits_halve_what_an_address_may_do(strict, expected):
+    limits = Limits(cast(Any, Held(strict_limits=strict)), cast(Any, None), load_tenancy(CONFIG))
+
+    per_ip = (await limits.policy()).per_ip
+
+    assert (per_ip.searches_per_day, per_ip.requests_per_min, per_ip.sessions_per_hour) == expected
 
 
 def test_the_committed_tenancy_file_is_read():
