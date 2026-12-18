@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: anveshak
+    folder: Anveshak
+    allowUiUpdates: false  # edit scripts/dashboards.py, not the screen
+    disableDeletion: true
+    options: {path: /var/lib/grafana/dashboards}
