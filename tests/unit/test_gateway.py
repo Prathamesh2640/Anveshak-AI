@@ -423,10 +423,12 @@ async def test_a_cancel_that_arrives_while_the_budget_is_told_does_not_lose_the_
     telling, go, recorded = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
     class Slow(Budget):
-        async def settle(self, provider: str, reserved: int, used: int | None) -> None:
+        async def settle(
+            self, provider: str, reserved: int, used: int | None, *, batch: bool = False
+        ) -> None:
             telling.set()
             await go.wait()
-            await super().settle(provider, reserved, used)
+            await super().settle(provider, reserved, used, batch=batch)
 
     class Noted(MemoryLedger):
         async def llm_call(self, call):

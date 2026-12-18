@@ -149,7 +149,7 @@ class Budget:
             raise self.allow
         return self.allow and quota not in self.refuse
 
-    async def settle(self, quota: str, reserved: int, used: int | None) -> None:
+    async def settle(self, quota: str, reserved: int, used: int | None, *, batch: bool = False) -> None:
         self.told.append(("settle", quota, reserved, used))
         if self.broken:
             raise OSError("the store is gone")

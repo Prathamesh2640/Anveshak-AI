@@ -132,6 +132,25 @@ QUOTAS = {
 }
 
 
+@pytest.mark.parametrize("process", ["api", "worker"])
+async def test_a_process_does_not_start_with_a_model_whose_quota_is_not_listed(
+    process, settings, monkeypatch
+):
+    from anveshak.api import app
+    from anveshak.core.common.files import Quotas
+    from anveshak.workers import main
+
+    empty = Quotas(llm={}, search={})
+    monkeypatch.setattr(app, "load_quotas", lambda path: empty)
+    monkeypatch.setattr(main, "load_quotas", lambda path: empty)
+
+    with pytest.raises(ValueError, match="quota"):
+        if process == "api":
+            app.create_app(settings)
+        else:
+            await main.startup({})
+
+
 def test_every_quota_name_must_exist_in_quotas():
     from anveshak.core.common.files import Quotas
 
