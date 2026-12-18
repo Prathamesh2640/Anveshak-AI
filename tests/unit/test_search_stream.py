@@ -101,6 +101,7 @@ async def api(settings):
             state=state,
             live=None,
             missing=None,
+            semantic=None,  # the unit tests keep no answers in the real redis-cache
         )
         client.use, client.app, client.state = use, app, state
         yield client

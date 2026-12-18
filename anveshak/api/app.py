@@ -22,6 +22,7 @@ from anveshak.core.common.redis import connect
 from anveshak.core.gateway.gateway import Gateway
 from anveshak.core.graph.discover import PROMPTS, Deps
 from anveshak.core.graph.live import LiveWeb, record_missing
+from anveshak.core.graph.semantic import SemanticCache
 from anveshak.core.guard.fetch import Fetcher, Polite
 from anveshak.core.rerank.rerank import load_models
 from anveshak.core.retrieval.index import Index
@@ -100,6 +101,9 @@ def create_app(settings: Settings) -> FastAPI:
         limits=limits,
         live=live,
         missing=partial(record_missing, db),
+        semantic=SemanticCache(redis_cache, settings.cache_secret, router.cache["l2"])
+        if router.cache["l2"].enabled
+        else None,
     )
 
     @asynccontextmanager

@@ -28,7 +28,7 @@ from anveshak.core import PIPELINE_VERSION
 from anveshak.core.common.errors import AppError
 from anveshak.core.common.ids import uuid7
 from anveshak.core.gateway.gateway import CACHE_HITS
-from anveshak.core.graph.discover import Ask, Deps, Event, discover
+from anveshak.core.graph.discover import Ask, Deps, Event, discover, prompt_digests
 from anveshak.core.graph.flight import Flight
 from anveshak.core.graph.runs import previous_query, save_run
 from anveshak.core.guard.sanitize import plain
@@ -192,12 +192,15 @@ def clean_query(typed: str) -> str:
     return query
 
 
-def _cache_key(ask: Ask, secret: bytes, generation: int) -> str:
+def _cache_key(ask: Ask, secret: bytes, enforce: bool) -> str:
     filters, chosen = ask.filters, ask.overrides
     parts = [
         PIPELINE_VERSION,
-        generation,
+        prompt_digests(),
+        enforce,  # a gate that only watches lets through what an enforcing one refuses
+        ask.generation,
         ask.max_results,
+        ask.live_per_day > 0,  # a NOT_FOUND from a run that could not look it up live is not everyone's
         normalise(ask.text),
         normalise(ask.previous or ""),  # the gate judges a follow-up with the question before it
         [sorted(filters.types), filters.max_minutes, filters.level],
@@ -220,9 +223,10 @@ async def _cached(deps: Deps, key: str) -> list[Event] | None:
 
 
 async def _keep(deps: Deps, key: str, events: list[Event]) -> None:
-    """Only an answer that is whole and not degraded is worth a day."""
+    """Only an answer that is whole and not degraded is worth a day. One served from the semantic cache has had
+    some of its day already: kept again it would outlive it."""
     last, data = events[-1] if events else ("", {})
-    if deps.cache is None or last != "done" or data["degraded"]:
+    if deps.cache is None or last != "done" or data["degraded"] or data["manifest"].get("cache") == "l2":
         return
     try:
         await deps.cache.set(key, json.dumps(events), ex=CACHE_TTL_S)
@@ -532,9 +536,10 @@ async def search(
         max_results=plan.max_results,
         live_per_day=plan.live_web_per_day if web else 0,
         strict=policy.flags.get("strict_limits", False),
+        generation=policy.cache_generation,
     )
     secret = request.app.state.settings.ip_hash_secret.get_secret_value().encode()
-    key = _cache_key(ask, secret, policy.cache_generation)
+    key = _cache_key(ask, secret, request.app.state.settings.scope_gate_enforce)
 
     limits: Limits = request.app.state.limits
     subject = f"p:{principal}" if principal else f"ip:{address(request)}"

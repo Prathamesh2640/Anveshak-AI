@@ -70,6 +70,7 @@ async def api(settings):
             reranker=Reranker(),
             cache=Cache(),
             state=None,  # no identical searches to wait for here
+            semantic=None,
             live=None,
             missing=None,
         )
@@ -264,33 +265,41 @@ async def test_a_follow_up_is_not_answered_with_another_conversations_answer(api
     from anveshak.core.retrieval.index import Filters
 
     def key(previous):
-        return _cache_key(Ask("for beginners", Filters(), Overrides(), None, previous, uuid4()), b"s", 0)
+        ask = Ask("for beginners", Filters(), Overrides(), None, previous, uuid4())
+        return _cache_key(ask, b"s", False)
 
     assert key("sql joins") != key(None) != key("write my essay")
 
 
-def test_a_cache_key_needs_the_servers_secret_and_changes_with_the_generation_and_the_plan():
+def test_a_cache_key_needs_the_servers_secret_and_changes_with_the_generation_and_the_plan(monkeypatch):
     import hashlib
 
+    from anveshak.api import search as search_api
     from anveshak.api.search import _cache_key
     from anveshak.core import PIPELINE_VERSION
-    from anveshak.core.graph.discover import Ask
+    from anveshak.core.graph.discover import Ask, prompt_digests
     from anveshak.core.intent.intent import Overrides
     from anveshak.core.retrieval.index import Filters
 
     ask = Ask("sql joins", Filters(), Overrides(), None, None, uuid4())
-    key = _cache_key(ask, b"one secret", 0)
+    key = _cache_key(ask, b"one secret", False)
 
-    parts = [PIPELINE_VERSION, 0, 5, "sql joins", "", [[], None, None], [None, []]]
+    assert prompt_digests() is prompt_digests()  # the files are read once, not for every search
+    asked = ["sql joins", "", [[], None, None], [None, []]]
+    parts = [PIPELINE_VERSION, prompt_digests(), False, 0, 5, False, *asked]
     plain = [json.dumps(parts), json.dumps(parts, sort_keys=True, separators=(",", ":"))]
     assert not {hashlib.sha256(p.encode()).hexdigest() for p in plain} & {key.removeprefix("search:")}
-    assert key == _cache_key(replace(ask, run_id=uuid4(), principal=uuid4()), b"one secret", 0)
+    assert key == _cache_key(replace(ask, run_id=uuid4(), principal=uuid4()), b"one secret", False)
     others = [
-        _cache_key(ask, b"another", 0),
-        _cache_key(ask, b"one secret", 1),
-        _cache_key(replace(ask, max_results=3), b"one secret", 0),
+        _cache_key(ask, b"another", False),
+        _cache_key(replace(ask, generation=1), b"one secret", False),
+        _cache_key(replace(ask, max_results=3), b"one secret", False),
+        _cache_key(replace(ask, live_per_day=3), b"one secret", False),  # a NOT_FOUND without live web
+        _cache_key(ask, b"one secret", True),  # the gate now refuses what it only watched
     ]
-    assert len({key, *others}) == 4
+    monkeypatch.setattr(search_api, "prompt_digests", lambda: {"summary": "another prompt"})
+    others.append(_cache_key(ask, b"one secret", False))
+    assert len({key, *others}) == 7
 
 
 @pytest.mark.parametrize("piece", ["\u3316", "\ufdfa", "a.", "a@", "1.111 ", "-", ".", "_ab@cd"])

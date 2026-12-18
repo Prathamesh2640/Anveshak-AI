@@ -17,7 +17,15 @@ class Embedder(Protocol):
 
     async def queries(self, texts: list[str]) -> np.ndarray: ...
 
+    def whole(self, query: str) -> bool:
+        """False when the model would not read all of a query: two that differ past there get one vector."""
+        ...
+
     async def passages(self, texts: list[str]) -> np.ndarray: ...
+
+
+def _as_query(text: str) -> str:
+    return f"query: {text}"  # what the model was trained to see
 
 
 def feed(session: Any, tokenizer: Tokenizer, batch: list[Any]) -> tuple[list[np.ndarray], np.ndarray]:
@@ -45,7 +53,10 @@ class OnnxEmbedder:
         self._threads = ThreadPoolExecutor(MODEL_CALLS)
 
     async def queries(self, texts: list[str]) -> np.ndarray:
-        return await self._in_thread([f"query: {text}" for text in texts])
+        return await self._in_thread([_as_query(text) for text in texts])
+
+    def whole(self, query: str) -> bool:
+        return not self.tokenizer.encode(_as_query(query)).overflowing
 
     async def passages(self, texts: list[str]) -> np.ndarray:
         return await self._in_thread([f"passage: {text}" for text in texts])

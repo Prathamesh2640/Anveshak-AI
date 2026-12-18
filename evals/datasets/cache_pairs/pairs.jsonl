@@ -1,0 +1,66 @@
+{"same": true, "kind": "paraphrase", "a": "how do sql joins work", "topic_a": "sql joins", "b": "explain how joins work in sql", "topic_b": "sql joins"}
+{"same": true, "kind": "paraphrase", "a": "learn python decorators", "topic_a": "python decorators", "b": "I want to learn decorators in python", "topic_b": "python decorators"}
+{"same": true, "kind": "paraphrase", "a": "how to deploy a django app", "topic_a": "django deployment", "b": "steps to deploy a django application", "topic_b": "django deployment"}
+{"same": true, "kind": "paraphrase", "a": "what is a binary search tree", "topic_a": "binary search tree", "b": "binary search tree explained", "topic_b": "binary search tree"}
+{"same": true, "kind": "paraphrase", "a": "git rebase vs merge", "topic_a": "git rebase vs merge", "b": "difference between git merge and git rebase", "topic_b": "git rebase vs merge"}
+{"same": true, "kind": "paraphrase", "a": "fix CORS error in express", "topic_a": "express CORS error", "b": "how to solve the CORS error in an express server", "topic_b": "express CORS error"}
+{"same": true, "kind": "paraphrase", "a": "prepare for system design interviews", "topic_a": "system design interview", "b": "system design interview preparation", "topic_b": "system design interview"}
+{"same": true, "kind": "paraphrase", "a": "best way to learn react hooks", "topic_a": "react hooks", "b": "how should I learn react hooks", "topic_b": "react hooks"}
+{"same": true, "kind": "paraphrase", "a": "what is docker used for", "topic_a": "docker", "b": "why do people use docker", "topic_b": "docker"}
+{"same": true, "kind": "paraphrase", "a": "how does garbage collection work in java", "topic_a": "java garbage collection", "b": "java garbage collector explained", "topic_b": "java garbage collection"}
+{"same": true, "kind": "paraphrase", "a": "tutorial on kubernetes networking", "topic_a": "kubernetes networking", "b": "kubernetes networking tutorial", "topic_b": "kubernetes networking"}
+{"same": true, "kind": "paraphrase", "a": "how to index a postgres table", "topic_a": "postgres indexes", "b": "creating indexes in postgres", "topic_b": "postgres indexes"}
+{"same": true, "kind": "paraphrase", "a": "learn sql for interviews", "topic_a": "sql interview", "b": "sql interview preparation", "topic_b": "sql interview"}
+{"same": true, "kind": "paraphrase", "a": "what are python generators", "topic_a": "python generators", "b": "python generators explained", "topic_b": "python generators"}
+{"same": true, "kind": "paraphrase", "a": "how to start with machine learning", "topic_a": "machine learning", "b": "getting started with machine learning", "topic_b": "machine learning"}
+{"same": true, "kind": "paraphrase", "a": "why is my docker container exiting immediately", "topic_a": "docker container exit", "b": "docker container stops as soon as it starts", "topic_b": "docker container exit"}
+{"same": true, "kind": "word-order", "a": "rust ownership beginner guide", "topic_a": "rust ownership", "b": "beginner guide to ownership in rust", "topic_b": "rust ownership"}
+{"same": true, "kind": "word-order", "a": "linux commands for devops", "topic_a": "linux commands", "b": "devops linux commands", "topic_b": "linux commands"}
+{"same": true, "kind": "spelling", "a": "how do sql joins work?", "topic_a": "sql joins", "b": "How Do SQL Joins Work", "topic_b": "sql joins"}
+{"same": true, "kind": "spelling", "a": "javascript async await", "topic_a": "javascript async await", "b": "javascript async/await", "topic_b": "javascript async await"}
+{"same": true, "kind": "hinglish", "a": "how do sql joins work", "topic_a": "sql joins", "b": "sql joins kaise kaam karte hain", "topic_b": "sql joins"}
+{"same": true, "kind": "hinglish", "a": "sql joins kaise kaam karte hain", "topic_a": "sql joins", "b": "sql me joins kaise work karte hai", "topic_b": "sql joins"}
+{"same": true, "kind": "hinglish", "a": "python seekhna hai, kahan se shuru karu", "topic_a": "python", "b": "python sikhna hai kaha se start karu", "topic_b": "python"}
+{"same": true, "kind": "hinglish", "a": "docker kya hota hai", "topic_a": "docker", "b": "docker kya hai samjhao", "topic_b": "docker"}
+{"same": true, "kind": "hinglish", "a": "what is recursion", "topic_a": "recursion", "b": "recursion kya hota hai", "topic_b": "recursion"}
+{"same": true, "kind": "hinglish", "a": "system design interview ki taiyari kaise kare", "topic_a": "system design interview", "b": "how to prepare for system design interviews", "topic_b": "system design interview"}
+{"same": true, "kind": "hindi", "a": "पायथन कैसे सीखें", "topic_a": "python", "b": "पायथन सीखने का तरीका", "topic_b": "python"}
+{"same": true, "kind": "hindi", "a": "how do sql joins work", "topic_a": "sql joins", "b": "एसक्यूएल जॉइन कैसे काम करते हैं", "topic_b": "sql joins"}
+{"same": true, "kind": "hindi", "a": "रिकर्शन क्या होता है", "topic_a": "recursion", "b": "रिकर्शन समझाइए", "topic_b": "recursion"}
+{"same": true, "kind": "hindi", "a": "what is docker", "topic_a": "docker", "b": "डॉकर क्या है", "topic_b": "docker"}
+{"same": true, "kind": "filler", "a": "please can you help me understand css flexbox", "topic_a": "css flexbox", "b": "understand css flexbox", "topic_b": "css flexbox"}
+{"same": true, "kind": "filler", "a": "I need something on oauth 2 flows", "topic_a": "oauth 2 flows", "b": "oauth 2 flows", "topic_b": "oauth 2 flows"}
+{"same": true, "kind": "paraphrase", "a": "what is an api gateway", "topic_a": "api gateway", "b": "api gateway explained", "topic_b": "api gateway"}
+{"same": false, "kind": "technology", "a": "how do sql joins work", "topic_a": "sql joins", "b": "how do mongodb joins work", "topic_b": "mongodb joins"}
+{"same": false, "kind": "technology", "a": "learn python decorators", "topic_a": "python decorators", "b": "learn java annotations", "topic_b": "java annotations"}
+{"same": false, "kind": "technology", "a": "learn python decorators", "topic_a": "python decorators", "b": "learn typescript decorators", "topic_b": "typescript decorators"}
+{"same": false, "kind": "technology", "a": "how to deploy a django app", "topic_a": "django deployment", "b": "how to deploy a flask app", "topic_b": "flask deployment"}
+{"same": false, "kind": "technology", "a": "fix CORS error in express", "topic_a": "express CORS error", "b": "fix CORS error in django", "topic_b": "django CORS error"}
+{"same": false, "kind": "technology", "a": "best way to learn react hooks", "topic_a": "react hooks", "b": "best way to learn vue composables", "topic_b": "vue composables"}
+{"same": false, "kind": "technology", "a": "how does garbage collection work in java", "topic_a": "java garbage collection", "b": "how does garbage collection work in go", "topic_b": "go garbage collection"}
+{"same": false, "kind": "technology", "a": "how to index a postgres table", "topic_a": "postgres indexes", "b": "how to index a mysql table", "topic_b": "mysql indexes"}
+{"same": false, "kind": "technology", "a": "aws s3 tutorial", "topic_a": "aws s3", "b": "aws ec2 tutorial", "topic_b": "aws ec2"}
+{"same": false, "kind": "technology", "a": "पायथन कैसे सीखें", "topic_a": "python", "b": "जावा कैसे सीखें", "topic_b": "java"}
+{"same": false, "kind": "technology", "a": "sql joins kaise kaam karte hain", "topic_a": "sql joins", "b": "sql indexes kaise kaam karte hain", "topic_b": "sql indexes"}
+{"same": false, "kind": "concept", "a": "what is a binary search tree", "topic_a": "binary search tree", "b": "what is a binary heap", "topic_b": "binary heap"}
+{"same": false, "kind": "concept", "a": "git rebase vs merge", "topic_a": "git rebase vs merge", "b": "git reset vs revert", "topic_b": "git reset vs revert"}
+{"same": false, "kind": "concept", "a": "tutorial on kubernetes networking", "topic_a": "kubernetes networking", "b": "tutorial on kubernetes storage", "topic_b": "kubernetes storage"}
+{"same": false, "kind": "concept", "a": "left join in sql", "topic_a": "sql left join", "b": "inner join in sql", "topic_b": "sql inner join"}
+{"same": false, "kind": "concept", "a": "python list comprehension", "topic_a": "python list comprehension", "b": "python dictionary comprehension", "topic_b": "python dictionary comprehension"}
+{"same": false, "kind": "version", "a": "what is new in python 2", "topic_a": "python 2", "b": "what is new in python 3", "topic_b": "python 3"}
+{"same": false, "kind": "version", "a": "migrate to angular 15", "topic_a": "angular 15", "b": "migrate to angular 17", "topic_b": "angular 17"}
+{"same": false, "kind": "level", "a": "sql for beginners", "topic_a": "sql", "b": "advanced sql", "topic_b": "sql"}
+{"same": false, "kind": "level", "a": "introduction to kubernetes", "topic_a": "kubernetes", "b": "kubernetes internals for experienced engineers", "topic_b": "kubernetes"}
+{"same": false, "kind": "level", "a": "react basics", "topic_a": "react", "b": "react performance optimisation in depth", "topic_b": "react"}
+{"same": false, "kind": "format", "a": "video course on docker", "topic_a": "docker", "b": "article on docker", "topic_b": "docker"}
+{"same": false, "kind": "format", "a": "podcast about system design", "topic_a": "system design", "b": "book about system design", "topic_b": "system design"}
+{"same": false, "kind": "negation", "a": "react state management with redux", "topic_a": "react state management", "b": "react state management without redux", "topic_b": "react state management"}
+{"same": false, "kind": "negation", "a": "how to use global variables in python", "topic_a": "python global variables", "b": "how to avoid global variables in python", "topic_b": "python global variables"}
+{"same": false, "kind": "negation", "a": "enable CORS in express", "topic_a": "express CORS", "b": "disable CORS in express", "topic_b": "express CORS"}
+{"same": false, "kind": "negation", "a": "deploy a website with a credit card", "topic_a": "website deployment", "b": "deploy a website without a credit card", "topic_b": "website deployment"}
+{"same": false, "kind": "direction", "a": "convert json to csv in python", "topic_a": "json to csv", "b": "convert csv to json in python", "topic_b": "csv to json"}
+{"same": false, "kind": "direction", "a": "migrate from mysql to postgres", "topic_a": "mysql to postgres migration", "b": "migrate from postgres to mysql", "topic_b": "postgres to mysql migration"}
+{"same": false, "kind": "action", "a": "install docker on ubuntu", "topic_a": "docker install", "b": "uninstall docker from ubuntu", "topic_b": "docker uninstall"}
+{"same": false, "kind": "platform", "a": "install docker on ubuntu", "topic_a": "docker install", "b": "install docker on windows", "topic_b": "docker install"}
+{"same": false, "kind": "goal", "a": "learn sql for interviews", "topic_a": "sql interview", "b": "learn sql for data analysis", "topic_b": "sql data analysis"}
+{"same": false, "kind": "goal", "a": "why is my docker container exiting immediately", "topic_a": "docker container exit", "b": "why is my docker image so large", "topic_b": "docker image size"}

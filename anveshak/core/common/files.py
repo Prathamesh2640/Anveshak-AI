@@ -73,6 +73,7 @@ class BreakerConfig(_Strict):
 
 
 class L2Config(_Strict):
+    enabled: bool = False  # off: nothing is read from it and nothing is written
     cosine_ge: float = Field(ge=0.8, le=1)
     ttl_s: int = Field(gt=0)
     max_entries: int = Field(gt=0)

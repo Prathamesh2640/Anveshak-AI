@@ -56,6 +56,9 @@ def test_the_providers_are_found() -> None:
         "never more than 90 days",  # the session, at most
         "searches of the last 30 days",  # what history lists
         "kept for 1 day",  # cached answers
+        "a search that means nearly the same may be given a stored answer",  # the semantic cache
+        "a numeric form of the search and keyed hashes of its words",  # what that keeps
+        "the topic read from it and the summary points can repeat some of your words",  # both copies
         "for at most 30 days after",  # cards and quoted passages
         "until you delete your data or your session ends",  # searches and feedback
         "a clean-up that runs every hour deletes it",  # purge.py: the expired session and what it owns
