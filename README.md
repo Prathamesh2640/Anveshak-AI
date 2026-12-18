@@ -105,6 +105,8 @@ uv run anv-admin unban <subject>
 uv run anv-admin events --hours 24
 uv run anv-admin tombstone <url> --reason "takedown request"
 uv run anv-admin purge
+uv run anv-admin trace <run_id>
+uv run anv-admin usage --days 7
 ```
 
 Flags are `read_only`, `disable_live_web`, `disable_trip`, `maintenance` and `strict_limits`; the api sees a change

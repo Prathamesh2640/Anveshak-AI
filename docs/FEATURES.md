@@ -92,10 +92,16 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   answers taken from a cache, model calls and tokens. The rows are set, not added to, so a second run changes
   nothing. `usage_daily_agg` holds each day's totals per plan (`anon`, `keyed`, `keyless`) without any identity;
   they only rise, so a deleted session stays counted. Each run writes one audit row with the row counts.
+- Trace one search (`GET /admin/trace/{run_id}`): state, mode, language, stage times, the models and prompt digests,
+  where the answer came from (`pipeline`, `l1`, `l2` or `single_flight`), the scope gate's verdict, the results by
+  rank and card id, and every model call of the run in order with its route, status, tokens, time and shadow cost.
+  What was asked, its topic and the summaries are never read. A search without a session is not stored, so its trace
+  is its calls. Callers are told neither the cache source nor the verdict.
+- `GET /admin/usage?days=N` (1 to 90, 7 by default) returns the daily totals per plan.
 - Each action, reads included, writes one audit row in the transaction that does it. A Redis or Postgres that does
   not answer gives a 503 and changes nothing.
 - `uv run anv-admin` is the command-line client for all of this: `flags get|set`, `ban`, `unban`, `events`,
-  `tombstone` and `purge`. It reads `ADMIN_TOKEN` and `ADMIN_URL` (default `http://127.0.0.1:8081`) from the
+  `tombstone`, `purge`, `trace <run_id>` and `usage --days N` (the last two print tables). It reads `ADMIN_TOKEN` and `ADMIN_URL` (default `http://127.0.0.1:8081`) from the
   environment or `.env`, sends nothing without a token, follows no redirects and never prints the token.
 - A drill in the integration tests turns `maintenance`, `strict_limits` and `disable_live_web` through the admin app,
   checks that the api obeys within ten seconds (a 503 `maintenance`, halved limits, no live lookups) and turns each

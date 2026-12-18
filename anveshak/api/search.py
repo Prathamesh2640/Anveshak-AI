@@ -290,8 +290,7 @@ async def _events(ask: Ask, deps: Deps, key: str, at_most: float, subject: str) 
                 if name == "done":
                     took = round((time.perf_counter() - started) * 1000)
                     data = data | {"run_id": run, "latency_ms": took}
-                    if shared:
-                        data["manifest"] = data["manifest"] | {"cache": "single_flight"}
+                    data["manifest"] = data["manifest"] | {"cache": "single_flight" if shared else "l1"}
                     await _count_hit(deps, subject)
                 yield name, data
             return
@@ -314,11 +313,11 @@ async def _run(
 
 
 def _public(data: dict[str, Any]) -> dict[str, Any]:
-    """What the caller is told of how an answer was made: not whether somebody else had just searched the same.
-    The stored run keeps it."""
+    """What the caller is told of how an answer was made: not whether somebody else had just searched the same,
+    which the cache and the gate's verdict would both say. The stored run keeps them."""
     if "manifest" not in data:
         return data
-    return data | {"manifest": {k: v for k, v in data["manifest"].items() if k != "cache"}}
+    return data | {"manifest": {k: v for k, v in data["manifest"].items() if k not in ("cache", "scope")}}
 
 
 async def _previous(request: Request, principal: UUID | None, thread: UUID | None) -> str | None:
