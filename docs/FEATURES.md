@@ -300,6 +300,10 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   digest, migrates, starts it and asks it through the proxy whether it is ready and running the right commit. If not,
   the last good image is put back and a Telegram message says so. Tested against stand-ins for Docker and the
   registry; it has not deployed anything, and the image it expects is not published yet.
+- `python3 -I scripts/gen_env.py --prod <new directory>` writes the production secrets as one env file for each
+  service, readable by the owner alone: each holds only what that service uses, passwords and secrets are new, and the
+  provider keys are copied from `.env`. It needs no installed packages and refuses an existing directory. No production
+  stack reads these files yet, and the worker cannot start from its file until its settings are split.
 - A nightly backup script: the database dump is encrypted with `age` in the same pipe that makes it, kept a week on
   the disk and thirty days at an rclone remote, and a failure sends a Telegram message. Only the public key is on the
   host. The restore script fills a new database first and replaces its target only when that worked; it refuses the
