@@ -393,7 +393,8 @@ Written and checked on a development machine and in CI. Nothing is deployed.
 
 ## Metrics, alerts and dashboards
 
-Written and checked with `promtool`, `amtool` and tests. Nothing runs Prometheus, Alertmanager or Grafana yet.
+Written and checked with `promtool`, `amtool` and tests. The stack that runs them is written, and only its compose file
+has been validated: it has not been started yet.
 
 - The api serves `/metrics` and the worker a listener of its own. Request times are labelled by route and status; the
   worker also reports how long the oldest due job has waited. No label holds a query, a run or an address.
@@ -406,6 +407,12 @@ Written and checked with `promtool`, `amtool` and tests. Nothing runs Prometheus
   alerts are sent to nobody. No alert has been sent yet.
 - Seven Grafana dashboards (traffic, pipeline, models and router, quotas, abuse and limits, quality, host and stores),
   written by `scripts/dashboards.py` and committed. Grafana reads Prometheus only and holds no database password.
+- A monitoring drill on the development machine. `dev.ps1 obs-up` runs the api and worker from our image beside
+  Prometheus, Alertmanager, Grafana and the Postgres, Redis and host exporters, on loopback ports only (api 8001,
+  Grafana 3000, Prometheus 9090), with images pinned by digest and each service given only the settings it names.
+  `dev.ps1 obs-down` removes them and leaves the development services up.
+- `python -m scripts.traffic N` sends up to 20 real searches to that api to give the dashboards data. It says what
+  quota they will use and sends nothing unless answered `yes`.
 
 ## Licence and reporting
 

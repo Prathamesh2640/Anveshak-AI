@@ -1,0 +1,116 @@
+# The monitoring stack for a drill on this machine, used with compose.dev.yml: `.\scripts\dev.ps1 obs-up`.
+# The api and worker run here too, from our image, because a container cannot reach an api running on Windows.
+# Each service is given the values it names and nothing else from .env. Loopback ports only.
+
+# what the api and the worker both need; no owner, maintenance or superuser password and no admin token
+x-core: &core
+  ENV: dev
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DB_HOST: postgres
+  DB_NAME: ${DB_NAME:-anveshak}
+  ANV_APP_PASSWORD: ${ANV_APP_PASSWORD:?run scripts/gen_env.py}
+  REDIS_STATE_HOST: redis-state
+  REDIS_CACHE_HOST: redis-cache
+  REDIS_CACHE_PORT: "6379"
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+  CANARY_TOKEN_SEED: ${CANARY_TOKEN_SEED:?run scripts/gen_env.py --add-missing}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+  EXA_API_KEY: ${EXA_API_KEY:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+  CF_AI_TOKEN: ${CF_AI_TOKEN:-}
+  FETCH_USER_AGENT: ${FETCH_USER_AGENT:-AnveshakBot/0.1}
+  FAULT_PROVIDER: ${FAULT_PROVIDER:-} # the drill: `groq:500` makes that provider fail
+
+x-app: &app
+  build: {context: .., dockerfile: infra/docker/Dockerfile}
+  image: anveshak-app:drill
+  volumes: ["../models:/models:ro"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+services:
+  api:
+    <<: *app
+    environment:
+      <<: *core
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8001}
+      JWT_PRIVATE_KEY_B64: ${JWT_PRIVATE_KEY_B64:?run scripts/gen_env.py}
+      JWT_KID: ${JWT_KID:?run scripts/gen_env.py}
+      IP_HASH_SECRET: ${IP_HASH_SECRET:?run scripts/gen_env.py --add-missing}
+    ports: ["127.0.0.1:8001:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-state: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 2500m
+
+  worker:
+    <<: *app
+    command: ["arq", "anveshak.workers.main.WorkerSettings"]
+    environment:
+      <<: *core
+      WORKER_METRICS_BIND: 0.0.0.0 # Prometheus is another container
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-state: {condition: service_healthy}
+    healthcheck: {disable: true} # the image's check asks port 8000, which a worker does not serve
+    mem_limit: 1200m
+
+  prometheus:
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c # v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes: ["./prometheus:/etc/prometheus:ro", "promdata:/prometheus"]
+    ports: ["127.0.0.1:9090:9090"]
+    mem_limit: 400m
+
+  alertmanager: # its configuration is written by `scripts.obs render`
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36 # v0.35.1
+    volumes: ["./alertmanager:/etc/alertmanager:ro"]
+    mem_limit: 80m
+
+  grafana:
+    image: grafana/grafana-oss@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/gen_env.py --add-missing}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafdata:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    mem_limit: 300m
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+    environment:
+      DATA_SOURCE_NAME: postgresql://anv_monitor:${ANV_MONITOR_PASSWORD:?run scripts/gen_env.py}@postgres:5432/${DB_NAME:-anveshak}?sslmode=disable
+    mem_limit: 100m
+
+  redis-exporter:
+    image: oliver006/redis_exporter@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9 # v1.100.0
+    environment:
+      REDIS_ADDR: redis://redis-state:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    mem_limit: 60m
+
+  node-exporter:
+    image: prom/node-exporter@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    command: ["--path.rootfs=/host"]
+    volumes: ["/:/host:ro"] # no `rslave`: WSL mounts / private, and Docker then refuses it
+    mem_limit: 60m
+
+volumes:
+  promdata:
+  grafdata:
