@@ -8,6 +8,7 @@ import time
 import unicodedata
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import replace
+from datetime import UTC, datetime
 from functools import partial
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -44,6 +45,7 @@ MAX_BODY_BYTES = 8 * 1024
 MAX_TEXT = 2000
 MAX_PLAIN = 3 * MAX_TEXT  # what the text may grow to when normalised, before anything reads it
 CACHE_TTL_S = 86_400
+USE_TTL_S = 3 * 86_400  # a day's cache hits outlive the rollup of the day after
 POLL_S = 0.2  # how soon a cancel is noticed
 KEEPALIVE_S = 15.0
 STREAM_S = 120.0
@@ -258,7 +260,19 @@ async def _land(deps: Deps, flight: Flight | None, key: str, run: str, events: l
         await flight.land(key, run, whole)
 
 
-async def _events(ask: Ask, deps: Deps, key: str, at_most: float) -> AsyncGenerator[Event]:
+async def _count_hit(deps: Deps, subject: str) -> None:
+    """The caller's cache hits of the day, for the usage rollup. Lost rather than failing a search."""
+    if deps.state is None:
+        return
+    name = f"use:cache:{subject}:{datetime.now(UTC).date().isoformat()}"
+    try:
+        await deps.state.set(name, 0, ex=USE_TTL_S, nx=True)
+        await deps.state.incr(name)  # keeps the key's end
+    except RedisError:
+        pass
+
+
+async def _events(ask: Ask, deps: Deps, key: str, at_most: float, subject: str) -> AsyncGenerator[Event]:
     """One search's events: a day's cached answer, that of an identical search in flight, or the pipeline's."""
     started, run = time.perf_counter(), str(ask.run_id)
     flight = Flight(deps.state, deps.cache)
@@ -278,10 +292,13 @@ async def _events(ask: Ask, deps: Deps, key: str, at_most: float) -> AsyncGenera
                     data = data | {"run_id": run, "latency_ms": took}
                     if shared:
                         data["manifest"] = data["manifest"] | {"cache": "single_flight"}
+                    await _count_hit(deps, subject)
                 yield name, data
             return
         async for event in discover(ask, deps):
             events.append(event)
+            if event[0] == "done" and event[1]["manifest"].get("cache") == "l2":
+                await _count_hit(deps, subject)
             yield event
     finally:
         # shielded: a stream that stops cancels this task, twice over, and those waiting still have to be told
@@ -289,10 +306,10 @@ async def _events(ask: Ask, deps: Deps, key: str, at_most: float) -> AsyncGenera
 
 
 async def _run(
-    ask: Ask, deps: Deps, key: str, take: Callable[[Event], None], at_most: float = math.inf
+    ask: Ask, deps: Deps, key: str, subject: str, take: Callable[[Event], None], at_most: float = math.inf
 ) -> None:
     """`at_most`: the longest wait, in seconds, for an identical search already running."""
-    async for event in _events(ask, deps, key, at_most):
+    async for event in _events(ask, deps, key, at_most, subject):
         take(event)
 
 
@@ -408,7 +425,9 @@ async def crisis_first(request: Request) -> None:
     raise Answered(Response(out.model_dump_json(), media_type="application/json", headers=headers))
 
 
-async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str) -> AsyncGenerator[str]:
+async def _stream(
+    request: Request, ask: Ask, deps: Deps, thread: UUID, key: str, subject: str
+) -> AsyncGenerator[str]:
     loop = asyncio.get_running_loop()
     run, number = str(ask.run_id), 0
 
@@ -419,7 +438,7 @@ async def _stream(request: Request, ask: Ask, deps: Deps, thread: UUID, key: str
 
     await _announce(deps, run, ask.principal)
     queue: asyncio.Queue = asyncio.Queue()
-    work = asyncio.create_task(_run(ask, deps, key, queue.put_nowait))
+    work = asyncio.create_task(_run(ask, deps, key, subject, queue.put_nowait))
     work.add_done_callback(lambda _: queue.put_nowait(None))  # the end, however it ended
     events: list[Event] = []
     last: Event | None = None  # held back until the run is saved
@@ -562,7 +581,7 @@ async def search(
 
     if body.stream:
         stream = _EventStream(
-            _stream(request, ask, deps, thread, key),
+            _stream(request, ask, deps, thread, key, subject),
             release,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
@@ -575,7 +594,8 @@ async def search(
         events: list[Event] = []
         try:
             async with asyncio.timeout(body.max_wait_ms / 1000):
-                await _run(ask, deps, key, events.append, body.max_wait_ms / 2000)  # half: the rest to search
+                half = body.max_wait_ms / 2000  # the rest to search
+                await _run(ask, deps, key, subject, events.append, half)
         except TimeoutError:
             log.warning("search_timed_out", run_id=str(ask.run_id))
         except _STORES_DOWN as error:

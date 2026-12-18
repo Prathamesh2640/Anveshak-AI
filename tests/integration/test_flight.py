@@ -312,7 +312,7 @@ async def test_a_run_stopped_while_taking_the_lock_does_not_leave_it(api, monkey
     monkeypatch.setattr(search_api, "Flight", SlowReply)
     deps, key = api.app.state.deps, f"search:test-{uuid4().hex}"
     ask = Ask("how do sql joins work", Filters(), Overrides(), None, None, uuid4())
-    work = asyncio.create_task(search_api._run(ask, deps, key, lambda _: None))
+    work = asyncio.create_task(search_api._run(ask, deps, key, "p:test", lambda _: None))
     async with asyncio.timeout(2):
         while not await deps.state.get(f"sf:{key}"):
             await asyncio.sleep(0.01)
