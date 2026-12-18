@@ -85,6 +85,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - `uv run anv-admin` is the command-line client for all of this: `flags get|set`, `ban`, `unban`, `events`,
   `tombstone` and `purge`. It reads `ADMIN_TOKEN` and `ADMIN_URL` (default `http://127.0.0.1:8081`) from the
   environment or `.env`, sends nothing without a token, follows no redirects and never prints the token.
+- A drill in the integration tests turns `maintenance`, `strict_limits` and `disable_live_web` through the admin app,
+  checks that the api obeys within ten seconds (a 503 `maintenance`, halved limits, no live lookups) and turns each
+  back.
 
 ## Request safety and logging
 
@@ -99,7 +102,7 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - Container image that runs as a non-root user and holds the application, its migrations, config and prompts, and
   no model files or secrets. The ingestion worker can be started from the same image.
 - CI: lint, types, tests against real Postgres and Redis, dependency audit, secret scan, image build, readiness
-  check, and one search through the built image.
+  check, one search through the built image, and a load of the worker and the admin app from it.
 
 ## Providers
 
@@ -249,13 +252,15 @@ What every page and feed goes through.
   escaped, is refused like a failed call.
 - First-person crisis phrases and requests for a method, in English, Hindi and Hinglish, are caught by rule before
   any model is asked. When the model cannot be read, rules for harmful and sensitive requests stand in for it.
-- A crisis answer lists the helplines in `config/safety.yaml`, each with the official page it was checked on and the
-  date. None is listed yet.
-- A bot-check token can be verified with Cloudflare for our own host, with only the secret and the token sent.
-  No route asks for one yet.
+- A crisis answer lists the helplines in `config/safety.yaml` as `resources` (name, phone, web address, languages,
+  hours), each with the official page it was checked on and the date. None is listed yet.
+- A bot-check token is verified with Cloudflare for our own host, with only the secret and the token sent. Search
+  and session routes ask for one once a caller's abuse points reach the bot-check level (see Limits and kill
+  switches).
 - An attack set of 300 cases runs offline against a stand-in model that obeys everything, and reports what still
-  reaches a person after each layer ([the table](../evals/reports/d5.md)). No link, image or prompt marker gets
-  through all layers; plain words do wherever the patterns do not know them.
+  reaches a person after each layer ([the table](../evals/reports/d5.md)): 128 of 300 at the last layer. No link,
+  image or prompt marker gets through all layers; plain words do wherever the patterns do not know them. A real
+  model's column is not measured.
 
 ## Running it on a server
 
