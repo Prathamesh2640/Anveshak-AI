@@ -163,6 +163,8 @@ async def test_the_pipeline_gets_composed_text_without_the_persons_details(api):
     sent = dict(gateway.calls)["intent"]
     assert "résumé for [email] at [location]" in sent
     assert "ravi" not in f"{sent} {index.searched}" and "12.97" not in f"{sent} {index.searched}"
+    summary = dict(gateway.calls)["summary"]  # the request to the model that writes the summary
+    assert "résumé for [email] at [location]" in summary and "ravi" not in summary and "12.97" not in summary
 
 
 async def test_text_that_grows_when_normalised_reaches_every_reader_at_the_same_length(api):
