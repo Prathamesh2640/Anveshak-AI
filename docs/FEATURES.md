@@ -333,8 +333,10 @@ Written and checked on a development machine and in CI. Nothing is deployed.
 - The worker, `seed` and `status` load settings of their own: database, queue, cache, provider keys and the prompt
   marker's seed, with no session key, address-hash secret, bot-check secret, origin secret or admin token. Unless
   `ENV=dev`, the api refuses to start with the origin check off, an origin secret under 32 bytes, a public address
-  that is not https, or Cloudflare's always-pass bot-check secret, and no process starts with a fault drill set. The
-  api does not check the origin header itself yet.
+  that is not https, or Cloudflare's always-pass bot-check secret, and no process starts with a fault drill set.
+- The api checks the origin secret itself as well: with the check on, a request without it gets 403 (counted in
+  `anv_origin_denied_total`), except `/healthz`, `/readyz` and `/metrics`, and the header is removed before any route
+  sees it. Only behind that secret is `X-Client-IP` taken as the caller's address for limits and bans.
 - A nightly backup script: the database dump is encrypted with `age` in the same pipe that makes it, kept a week on
   the disk and thirty days at an rclone remote, and a failure sends a Telegram message. Only the public key is on the
   host. The restore script fills a new database first and replaces its target only when that worked; it refuses the

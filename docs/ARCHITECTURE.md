@@ -76,9 +76,10 @@ Where the code differs from the design above.
 - **Plans and switches reach the api through a mirror.** The api reads them from Postgres into one Redis key that
   expires after ten seconds; the admin listener deletes the key on a change, so a switch is seen by the next
   request and never later than ten seconds.
-- **The caller's address is the socket's.** `X-Forwarded-For` and similar headers are not read, because anyone can
-  write them. Until the api reads the address the origin proxy passes under its shared secret, every caller behind one
-  proxy counts as one address. An address is kept only as a keyed hash that changes every day.
+- **The caller's address is the socket's, or the one our proxy names under its secret.** `X-Forwarded-For` and similar
+  headers are not read, because anyone can write them. `X-Client-IP` is read only when the request also carries the
+  origin secret, which the proxy sets after deleting whatever the caller sent. An address is kept only as a keyed hash
+  that changes every day.
 - **Limits fail closed.** Counters are Lua scripts in the Redis that never evicts; when it cannot be read, the
   request is refused with 503. A search that the crisis rule catches is answered before any limit, ban or
   bot-check, under a limit of its own.
