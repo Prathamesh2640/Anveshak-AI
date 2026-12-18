@@ -584,6 +584,29 @@
         "title": "Overrides",
         "type": "object"
       },
+      "QuotaLeft": {
+        "properties": {
+          "level": {
+            "enum": [
+              "plenty",
+              "low",
+              "out"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "level"
+        ],
+        "title": "QuotaLeft",
+        "type": "object"
+      },
       "Refusal": {
         "properties": {
           "message": {
@@ -1093,6 +1116,55 @@
           "expires_at"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "TrustOut": {
+        "properties": {
+          "quota": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/QuotaLeft"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota"
+          },
+          "release": {
+            "title": "Release",
+            "type": "string"
+          },
+          "scoreboard": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Scoreboard",
+            "type": "object"
+          }
+        },
+        "required": [
+          "release",
+          "scoreboard",
+          "quota"
+        ],
+        "title": "TrustOut",
         "type": "object"
       },
       "UsageDay": {
@@ -1775,6 +1847,40 @@
           "sessions"
         ],
         "x-rate-limit-class": "session"
+      }
+    },
+    "/v1/trust": {
+      "get": {
+        "operationId": "trust_v1_trust_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not allowed, or sent by a web page that is not ours. `blocked`: banned for Retry-After seconds. `challenge_required`: solve the bot-check and send its token as X-Turnstile-Token"
+          },
+          "415": {
+            "description": "The body is not application/json"
+          },
+          "429": {
+            "description": "A rate limit or a daily limit is used up; Retry-After says for how many seconds"
+          },
+          "503": {
+            "description": "A store cannot be reached, or the service is in maintenance or read-only"
+          }
+        },
+        "summary": "Measured quality, what is left of today's model quotas, and the running release",
+        "tags": [
+          "trust"
+        ],
+        "x-rate-limit-class": "read"
       }
     },
     "/v1/usage": {

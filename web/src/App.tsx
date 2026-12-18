@@ -3,6 +3,7 @@ import { ApiError, cancel, type Format, type Helpline, type Level, pastRun, sear
 import Challenge from "./Challenge";
 import History from "./History";
 import Results, { safeUrl } from "./Results";
+import Trust from "./Trust";
 import { announce, apply, blank, failure, reopened, type View } from "./view";
 
 const TYPES: [string, Format | ""][] = [
@@ -38,7 +39,12 @@ function Helplines({ items }: { items: Helpline[] }) {
   );
 }
 
+/** Two pages, and links between them that load afresh: no router to add. */
 export default function App() {
+  return window.location.pathname === "/trust" ? <Trust /> : <Home />;
+}
+
+function Home() {
   const [text, setText] = useState("");
   const [type, setType] = useState<Format | "">("");
   const [level, setLevel] = useState<Level | "">("");
@@ -292,6 +298,7 @@ export default function App() {
       )}
     </main>
     <footer>
+      <a href="/trust">Trust</a>
       <a href="/privacy.html">Privacy</a>
       <a href="/takedown.html">Remove a page from Anveshak</a>
       <a href="https://github.com/Prathamesh2640/Anveshak-AI">Source code</a>
