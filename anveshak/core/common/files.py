@@ -185,6 +185,7 @@ class Quarantine(_Strict):
     shared_hosts: list[Annotated[str, Field(pattern=r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")]]
 
     def shared(self, host: str) -> bool:
+        host = host.rstrip(".")  # "github.com." is the same site
         return any(host == name or host.endswith(f".{name}") for name in self.shared_hosts)
 
 
