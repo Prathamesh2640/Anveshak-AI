@@ -119,7 +119,9 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   try on a stronger model when its quota has room, and the better answer is kept. Intents are remembered for a day
   under a keyed hash, never the text.
 - Every attempt is recorded with its route (default, fallback or escalated), its token counts and what a paid plan
-  would have charged, and each model call is linked to its search. A drill switch makes one provider fail in dev only.
+  would have charged, and each model call carries the id of the search that made it, even before that search is
+  saved. The application may only append those rows, with the columns it names, and no amount can be negative. A
+  drill switch makes one provider fail in dev only.
 
 ## Baseline and evaluation
 
