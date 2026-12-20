@@ -22,6 +22,8 @@ const needsSiteKey: Plugin = {
 // Start the API with PUBLIC_BASE_URL=http://localhost:5173: it accepts changes from our own origin only.
 export default defineConfig({
   plugins: [needsSiteKey],
+  // MIT and friends ask that their notice travels with the built page
+  build: { license: { fileName: "licenses.md" } },
   server: { port: 5173, strictPort: true, proxy: { "/v1": "http://127.0.0.1:8000" } },
   preview: { headers: headers() },
   // the tests live beside the code; e2e belongs to Playwright

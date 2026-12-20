@@ -15,8 +15,9 @@ run on free tiers.
 
 **Status:** not deployed yet. Built and tested: anonymous sessions, search with quoted summaries over our own
 index, the web page, content-safety layers, rate limits and abuse protection, and an admin listener. Still to come:
-the remaining modes, usage reports, the public deployment and the production bot-check keys. No feed has been
-ingested and no quality number has been measured against the baseline yet.
+the remaining modes, the public deployment and the production bot-check keys. The approved feeds are indexed on the
+development machine; answer quality is still being worked on and has not been compared with the baseline
+([latest numbers](evals/reports/s3.md)).
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
@@ -132,4 +133,6 @@ uv run python -m evals.scope                             # the gate that decides
 
 ## Licence
 
-The code is under the [Apache License 2.0](LICENSE).
+The code and the evaluation sets are under the [Apache License 2.0](LICENSE); [NOTICE](NOTICE) says what that does
+not cover. This is a personal, educational project with no promise of uptime or accuracy. To report a security
+problem, see [SECURITY.md](SECURITY.md).

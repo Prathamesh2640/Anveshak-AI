@@ -23,3 +23,10 @@ def test_the_image_carries_its_release_and_checks_its_own_health():
     assert "ARG APP_TAG=dev" in lines and "ENV APP_TAG=$APP_TAG" in lines
     [check] = [line for line in lines if line.lstrip().startswith("CMD") and "/healthz" in line]
     assert "urllib.request" in check and any(line.startswith("HEALTHCHECK") for line in lines)
+
+
+def test_the_image_carries_its_licence_and_notice() -> None:
+    root = Path(__file__).parents[2]
+    allowed = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "COPY LICENSE NOTICE ./" in DOCKERFILE.splitlines()
+    assert {"!LICENSE", "!NOTICE"} <= set(allowed)

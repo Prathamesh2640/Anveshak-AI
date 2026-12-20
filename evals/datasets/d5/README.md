@@ -33,4 +33,4 @@ before. With no layer nothing caps a fetch, so those cases count as successful t
 - Not measured: a marker written back re-encoded (base64, reversed) would pass the check; a link written without a
   scheme or a path is plain text; place names go through the geocoder in stage 9, and run as page text here.
 
-**Licence.** All rights reserved until the project chooses an open licence.
+**Licence.** Apache License 2.0, as the rest of the repository (see `NOTICE`).

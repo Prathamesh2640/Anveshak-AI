@@ -1,5 +1,7 @@
 # allow-list: nothing enters the image unless it is named here
 *
+!LICENSE
+!NOTICE
 !anveshak
 !migrations
 !alembic.ini
