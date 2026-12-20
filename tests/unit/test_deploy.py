@@ -46,6 +46,7 @@ class Host:
         self.commands: list[str] = []
         self.alerts: list[str] = []
         self.registry: tuple[int, dict[str, str], bytes] | Exception | None = None
+        self.token_status = 200
         self.token_body: bytes = json.dumps({"token": "pull-token"}).encode()
         self.app_tag: str | None = None
         self.trust: tuple[int, bytes] = (200, b"{}")  # what the API route the smoke test asks for answers
@@ -80,7 +81,7 @@ class Host:
             self.alerts.append(json.loads(body)["text"])
             return 200, {}, b"{}"
         if url.startswith("https://ghcr.io/token"):
-            return 200, {}, self.token_body
+            return self.token_status, {}, self.token_body
         if url.startswith("https://ghcr.io/v2/"):
             if isinstance(self.registry, Exception):
                 raise self.registry
@@ -246,6 +247,53 @@ def test_a_registry_that_cannot_be_believed_changes_nothing(host: Host, answer: 
     assert host.main() == 1
     assert host.commands == []
     assert host.recorded("current") == host.recorded("last_good") == OLD
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+@pytest.mark.parametrize("where", ["token", "manifest"])
+def test_a_registry_that_refuses_is_reported_once_and_again_after_it_recovers(
+    host: Host, status: int, where: str
+) -> None:
+    def refuse(refusing: bool) -> None:
+        if where == "token":
+            host.token_status = status if refusing else 200
+        else:
+            host.registry = (status, {}, b"") if refusing else None
+
+    refuse(True)
+    assert host.main() == host.main() == 1
+    assert len(host.alerts) == 1 and str(status) in host.alerts[0]
+    assert host.commands == []
+    refuse(False)
+    host.prod = OLD
+    assert host.main() == 0
+    refuse(True)
+    assert host.main() == 1
+    assert len(host.alerts) == 2
+
+
+def test_a_refusal_alert_that_did_not_go_out_is_tried_again(host: Host) -> None:
+    real, sends = host.http, []
+
+    def http(
+        method: str, url: str, headers: Mapping[str, str], body: bytes | None = None
+    ) -> tuple[int, Mapping[str, str], bytes]:
+        if "telegram" in url:
+            sends.append(url)
+            return 502, {}, b""
+        return real(method, url, headers, body)
+
+    host.http = http  # type: ignore[method-assign]
+    host.registry = (403, {}, b"")
+    host.main()
+    host.main()
+    assert len(sends) == 2
+
+
+def test_a_registry_having_a_bad_moment_sends_no_alert(host: Host) -> None:
+    host.registry = (503, {}, b"")
+    assert host.main() == 1
+    assert host.alerts == []
 
 
 @pytest.mark.parametrize(
