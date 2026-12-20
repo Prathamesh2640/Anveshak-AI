@@ -14,19 +14,23 @@ summarised with verified quotes, or says it could not find a good match. Open we
 run on free tiers.
 
 **Code:** <https://github.com/Prathamesh2640/Anveshak-AI>
-**App:** <https://anveshak-ai.pages.dev> (planned address, not deployed yet)
+**App:** <https://anveshak-ai.pages.dev> (searches answer while the host laptop is on)
 
-**Status:** built and tested, running on the development machine: anonymous sessions, search with quoted summaries
-over our own index, the web page, content-safety layers, rate limits and abuse protection, and an admin listener.
-Still to come: the public deployment and the remaining modes. Answer quality is still being worked on and has not
-been compared with the baseline ([latest numbers](evals/reports/s3.md)).
+**Status:** live since December 2026: anonymous sessions, search with quoted summaries over our own index, the web
+page, content-safety layers, rate limits and abuse protection, and an admin listener. Still to come: the remaining
+modes and nightly backups. Answer quality is still being worked on and has not been compared with the baseline
+([latest numbers](evals/reports/s3.md)); some searches return result cards without summaries.
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
 
 ## Screenshots
 
-Taken from the app running locally.
+The public app:
+
+![A live search with quoted results](docs/screenshots/live-results.png)
+
+The rest are from the app running locally.
 
 ![A search, from the question to quoted results](docs/screenshots/demo-search.gif)
 

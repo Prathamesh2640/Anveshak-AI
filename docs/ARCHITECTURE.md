@@ -109,5 +109,7 @@ files, so replacing a model or updating a limit is a one-line change.
 
 ## Stack
 
-Python 3.12, FastAPI, Pydantic, Postgres with pgvector, Redis, ONNX Runtime, LangGraph, FastMCP, React,
-Docker Compose.
+Python 3.12, FastAPI, Pydantic, Postgres with pgvector, Redis, ONNX Runtime, React, Docker Compose.
+
+Planned and not built: LangGraph for multi-step pipelines and FastMCP for an MCP server. The app uses no agent
+framework today; its search pipeline is plain Python.

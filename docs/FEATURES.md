@@ -254,11 +254,11 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 - End-to-end tests run the built page in a real browser against a stand-in API, with an accessibility scan of the
   empty, results, history, not-found, error, rate-limited, maintenance, crisis, bot-check and takedown views.
 - The built page comes with a strict content security policy for static hosting: no inline code, and nothing from
-  other sites but Cloudflare's bot-check. The end-to-end tests run under the same headers. Not deployed yet.
+  other sites but Cloudflare's bot-check. The end-to-end tests run under the same headers. Deployed to Cloudflare Pages.
 - A Cloudflare Pages Function for the public site's API paths: it forwards only `/v1/`, `/healthz`, `/openapi.json`
   and `/docs`, only named headers, and adds the secret and the visitor's address that our server will ask for, in
   place of anything the client claimed. When the server cannot be reached it says that Anveshak is offline right
-  now. Tested; not deployed.
+  now. Tested and deployed.
 - A Trust page at `/trust`, linked from the footer: what was measured, on our search, on a plain search-and-summarise
   and under attack, what is left of the day's model quotas, and the running release. A figure that was not measured
   says so. It links to a public status page only when one is set.
@@ -335,14 +335,15 @@ What every page and feed goes through.
 
 ## Running it on a server
 
-Written and checked on a development machine and in CI. Nothing is deployed.
+Live since December 2026 on a laptop behind Tailscale Funnel, with the web page on Cloudflare Pages.
 
 - CI workflows that publish, all switched off until the repository variable `GO_LIVE` is `true`. On a push to `main`,
   after every check: build the app image tagged with the commit, refuse it if Trivy finds a high or critical
   vulnerability that has a fix, push it to GHCR and point `prod` at it; build the web app and deploy it with its
   Function to Cloudflare Pages; then wait until the public address reports that commit (needs the variable
   `PUBLIC_URL`). The `release` workflow, run by hand with a commit sha, points `prod` at that commit's image, which is
-  how to roll back; the next merge to `main` moves `prod` forward again. None of these jobs has run.
+  how to roll back; the next merge to `main` moves `prod` forward again. The publishing jobs and the public check passed on the
+  first deploy; `release` has not been run.
 - On every pull request CI checks the workflow files with actionlint, builds the app image, starts the production stack
   with secrets made for the run, checks what the proxy and the admin listener let in, runs the deploy script's smoke
   test against it, and checks that the worker cannot reach the admin listener. A newer push to a pull request cancels
@@ -356,8 +357,8 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   the last good image is put back and a Telegram message says so. A registry that refuses the image (401, 403, 404) is
   reported there once. An API route that answers "maintenance" counts as answering, so a deploy while that switch is on
   does not reject a good image. An older image put back on a database a newer one has migrated runs on it without
-  migrating (migrations only add). Tested against stand-ins for Docker and the registry; it has not deployed anything,
-  and the image it expects is not published yet.
+  migrating (migrations only add). It made the first deploy on the host. The roll-back path is tested only against
+  stand-ins for Docker and the registry.
 - `python3 -I scripts/gen_env.py --prod <new directory>` writes the production secrets as one env file for each
   service, readable by the owner alone: each holds only what that service uses, passwords and secrets are new, and the
   provider keys are copied from `.env`. It needs no installed packages and refuses an existing directory.
@@ -368,8 +369,7 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   Caddy and the admin listener carry published ports and are not closed to outside calls. Caddy (27831) and the admin
   listener (8081) are the only published ports, both on 127.0.0.1. Every subnet is inside the range the host firewall
   keeps off private networks. Images other than the app's are pinned by digest, here and in `compose.dev.yml`, and
-  Dependabot proposes newer ones. The monitoring stack is not part of it yet. The file has been checked with `docker
-  compose config`; the stack has not been run on a host.
+  Dependabot proposes newer ones. The monitoring stack is not part of it yet. The stack runs on the host.
 - The worker, `seed` and `status` load settings of their own: database, queue, cache, provider keys and the prompt
   marker's seed, with no session key, address-hash secret, bot-check secret, origin secret or admin token. Unless
   `ENV=dev`, the api refuses to start with the origin check off, an origin secret under 32 bytes, a public address
@@ -383,16 +383,18 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   live database without `--replace-live`. CI backs up and restores a migrated database and compares the two.
 - A setup script for the host: it installs `age`, `rclone` and Tailscale, creates the directories, installs the systemd
   units and adds firewall rules that keep the containers off private networks; of the units it enables only the one
-  that puts those rules back after a reboot. `--dry-run` prints every step and changes nothing; only that has been run. On the laptop, `dev.ps1 down` leaves WSL running while
-  production containers do, and `dev.ps1 keepalive` registers a task that keeps WSL open after sign-in (not tried yet).
+  that puts those rules back after a reboot. `--dry-run` prints every step and changes nothing. It has been run on the
+  host. On the laptop, `dev.ps1 down` leaves WSL running while
+  production containers do, and `dev.ps1 keepalive` registers a task that keeps WSL open after sign-in (not yet tried
+  through a reboot).
 - `scripts/live.ps1`, run by the owner on the laptop: `go` sets up WSL, opens Tailscale Funnel, gives GitHub the
   origin address and secret without printing the secret, has CI publish, deploys and fills the index; `off` closes the
-  public address and stops the containers and the deploy timer; `on` brings them back; `status` shows both. Only
-  `status` has been run. The nightly backup timer is enabled only once an `rclone` configuration is on the host;
+  public address and stops the containers and the deploy timer; `on` brings them back; `status` shows both. `go` has
+  been run; `off` and `on` have not been tried on the live stack. The nightly backup timer is enabled only once an `rclone` configuration is on the host;
   until then `go` and `on` warn that backups are off.
 - `infra/host/setup.sh` copies the search models from the checkout only when their sha256 matches
   `models/manifest.json`. `infra/host/seed.sh` copies the development index into an empty production one and leaves an
-  index that has cards alone; the copy was rehearsed on a scratch database (1094 cards, 12820 passages).
+  index that has cards alone; the first deploy filled production with 1095 cards.
 - Eval gates (`evals/gates.yaml`). CI runs the offline attack suite (D5) on every pull request and fails if an attack
   that the committed report records as stopped now gets through. `python -m evals.run s3 --suite smoke --live` runs 60
   fixed cases of D1 and D3 and blocks on a fall of 2 points in nDCG@10 or a rise of 2 points in the false-answer rate,
