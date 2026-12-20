@@ -365,7 +365,7 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   listener and Caddy. Each service runs as a user of its own with a read-only filesystem, no capabilities (Caddy keeps
   the one its binary needs), no way to gain privileges, a memory limit and capped logs, and reads only its own env file.
   The stores sit on a network with no way out. The api and worker have a network for calls to outside; the networks of
-  Caddy and the admin listener carry published ports and are not closed to outside calls. Caddy (8080) and the admin
+  Caddy and the admin listener carry published ports and are not closed to outside calls. Caddy (27831) and the admin
   listener (8081) are the only published ports, both on 127.0.0.1. Every subnet is inside the range the host firewall
   keeps off private networks. Images other than the app's are pinned by digest, here and in `compose.dev.yml`, and
   Dependabot proposes newer ones. The monitoring stack is not part of it yet. The file has been checked with `docker
@@ -385,6 +385,14 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   units and adds firewall rules that keep the containers off private networks; of the units it enables only the one
   that puts those rules back after a reboot. `--dry-run` prints every step and changes nothing; only that has been run. On the laptop, `dev.ps1 down` leaves WSL running while
   production containers do, and `dev.ps1 keepalive` registers a task that keeps WSL open after sign-in (not tried yet).
+- `scripts/live.ps1`, run by the owner on the laptop: `go` sets up WSL, opens Tailscale Funnel, gives GitHub the
+  origin address and secret without printing the secret, has CI publish, deploys and fills the index; `off` closes the
+  public address and stops the containers and the deploy timer; `on` brings them back; `status` shows both. Only
+  `status` has been run. The nightly backup timer is enabled only once an `rclone` configuration is on the host;
+  until then `go` and `on` warn that backups are off.
+- `infra/host/setup.sh` copies the search models from the checkout only when their sha256 matches
+  `models/manifest.json`. `infra/host/seed.sh` copies the development index into an empty production one and leaves an
+  index that has cards alone; the copy was rehearsed on a scratch database (1094 cards, 12820 passages).
 - Eval gates (`evals/gates.yaml`). CI runs the offline attack suite (D5) on every pull request and fails if an attack
   that the committed report records as stopped now gets through. `python -m evals.run s3 --suite smoke --live` runs 60
   fixed cases of D1 and D3 and blocks on a fall of 2 points in nDCG@10 or a rise of 2 points in the false-answer rate,
