@@ -49,3 +49,6 @@ node_modules/
 /web/coverage/
 /web/test-results/
 /web/playwright-report/
+# screenshots and notes kept for the owner
+proof/
+.playwright-mcp/

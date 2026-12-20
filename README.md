@@ -13,14 +13,52 @@ Describe what you want in plain words (English, Hindi or Hinglish). Anveshak ret
 summarised with verified quotes, or says it could not find a good match. Open web app and API, no login, built to
 run on free tiers.
 
-**Status:** not deployed yet. Built and tested: anonymous sessions, search with quoted summaries over our own
-index, the web page, content-safety layers, rate limits and abuse protection, and an admin listener. Still to come:
-the remaining modes, the public deployment and the production bot-check keys. The approved feeds are indexed on the
-development machine; answer quality is still being worked on and has not been compared with the baseline
-([latest numbers](evals/reports/s3.md)).
+**Code:** <https://github.com/Prathamesh2640/Anveshak-AI>
+**App:** <https://anveshak-ai.pages.dev> (planned address, not deployed yet)
+
+**Status:** built and tested, running on the development machine: anonymous sessions, search with quoted summaries
+over our own index, the web page, content-safety layers, rate limits and abuse protection, and an admin listener.
+Still to come: the public deployment and the remaining modes. Answer quality is still being worked on and has not
+been compared with the baseline ([latest numbers](evals/reports/s3.md)).
 
 - [Features built so far](docs/FEATURES.md)
 - [Architecture of the proposed system](docs/ARCHITECTURE.md)
+
+## Screenshots
+
+Taken from the app running locally.
+
+![A search, from the question to quoted results](docs/screenshots/demo-search.gif)
+
+| Every claim carries a quote | It says when it has nothing |
+|---|---|
+| ![Results with quotes](docs/screenshots/results-with-quotes.png) | ![Not found](docs/screenshots/honest-not-found.png) |
+| **A question in Hindi** | **Public quality scoreboard** |
+| ![Hindi search](docs/screenshots/hindi.png) | ![Trust scoreboard](docs/screenshots/trust-scoreboard.png) |
+
+More: [home](docs/screenshots/home.png), [another search](docs/screenshots/results-css-grid.png),
+[history](docs/screenshots/history.png), [phone](docs/screenshots/phone.png).
+
+Monitoring, from a local drill after six sample searches:
+
+| Grafana | Prometheus targets |
+|---|---|
+| ![Grafana overview](docs/screenshots/grafana-overview.png) | ![Prometheus targets](docs/screenshots/prometheus-targets.png) |
+
+## Going live
+
+The web page is hosted on Cloudflare Pages and the API runs on a laptop behind Tailscale Funnel, so the address stays
+the same and searches answer only while the laptop is on. After `dev.ps1 up` and `scripts.models fetch`:
+
+```powershell
+.\scripts\live.ps1 go       # first time: set up WSL, open Funnel, publish, deploy, fill the index
+.\scripts\live.ps1 status   # what is running, and whether the public address answers
+.\scripts\live.ps1 off      # close the public address and stop the containers
+.\scripts\live.ps1 on       # start them again and reopen it
+```
+
+Backups stay off until `rclone` is configured on the host with a remote named `gdrive` (choose the
+`drive.file` scope, so that it can reach only the files it made); `go` and `on` say so.
 
 ## Quick start
 
