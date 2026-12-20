@@ -18,6 +18,9 @@ const COPIED = [
 // No "%", "\" or ";": nothing here can turn into another path once the origin decodes it.
 const PATHS = /^\/(v1\/[\w./-]*|healthz|openapi\.json|docs)$/;
 const HEADERS_WITHIN_MS = 60_000; // until the answer starts; a stream may then run as long as it needs
+// The API never answers these: they are Cloudflare or the tunnel speaking for a machine that is off.
+const unreached = (status: number) => status === 502 || status === 504 || status >= 520;
+const OFFLINE = "Anveshak is offline right now. It runs on a computer that is not always on. Try again later.";
 
 function refuse(status: number, code: string, message: string): Response {
   const error = { code, message, details: null, trace_id: crypto.randomUUID() };
@@ -50,6 +53,7 @@ export async function proxy(request: Request, env: Env, fetchImpl: Fetch): Promi
   const address = request.headers.get("cf-connecting-ip");
   if (address) headers.set("X-Client-IP", address);
 
+  const offline = () => refuse(502, "upstream_unavailable", OFFLINE);
   const slow = new AbortController();
   const timer = setTimeout(() => slow.abort(), HEADERS_WITHIN_MS);
   try {
@@ -61,13 +65,14 @@ export async function proxy(request: Request, env: Env, fetchImpl: Fetch): Promi
       signal: AbortSignal.any([request.signal, slow.signal]), // a client that leaves stops the search too
       duplex: "half", // needed by Node to send a stream; Workers ignore it
     } as RequestInit);
+    if (unreached(answer.status)) return offline();
     // A redirect from the origin names the origin's host, and could send the body and token there in the clear.
     if (answer.status >= 300 && answer.status < 400) return refuse(404, "not_found", "Not Found");
     const response = new Response(answer.body, answer);
     response.headers.set("Cache-Control", "no-store");
     return response;
   } catch {
-    return refuse(502, "upstream_unavailable", "Anveshak cannot be reached. Try again.");
+    return offline();
   } finally {
     clearTimeout(timer);
   }

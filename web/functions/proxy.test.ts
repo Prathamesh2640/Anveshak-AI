@@ -176,6 +176,23 @@ describe("what comes back", () => {
     expect(response.status).toBe(502);
     const text = await response.text();
     expect(JSON.parse(text).error.code).toBe("upstream_unavailable");
+    expect(JSON.parse(text).error.message).toContain("offline right now");
     expect(text).not.toContain("100.64");
+  });
+
+  // Cloudflare and the tunnel answer for a machine that is off, with a page of their own instead of an error
+  test.each([502, 504, 521, 522, 525, 530])("an edge error %i says that Anveshak is offline", async (status) => {
+    const { fetchImpl } = origin(() => new Response("<html>edge.example</html>", { status }));
+    const response = await proxy(get("/v1/search"), env, fetchImpl);
+    expect(response.status).toBe(502);
+    const text = await response.text();
+    expect(JSON.parse(text).error.message).toContain("offline right now");
+    expect(text).not.toContain("edge.example");
+  });
+
+  test("our own 503 is passed on with its words", async () => {
+    const { fetchImpl } = origin(() => new Response("ours", { status: 503 }));
+    const response = await proxy(get("/v1/search"), env, fetchImpl);
+    expect([response.status, await response.text()]).toEqual([503, "ours"]);
   });
 });
