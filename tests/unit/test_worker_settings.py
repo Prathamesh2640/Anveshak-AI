@@ -99,3 +99,8 @@ def test_what_only_looks_like_an_address_is_left_alone(text):
     logging.getLogger("anveshak").warning("%s", text)
 
     assert json.loads(ours.getvalue())["event"] == text
+
+
+def test_the_worker_writes_its_health_key_often_enough_for_the_healthcheck(worker):
+    # arq's default is once an hour: a worker dead for that long would still look alive
+    assert worker.WorkerSettings.health_check_interval <= 60

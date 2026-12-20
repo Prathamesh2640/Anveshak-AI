@@ -108,3 +108,4 @@ class WorkerSettings:
     max_jobs = 4
     job_timeout = 300
     max_tries = 3
+    health_check_interval = 30  # seconds; the container's healthcheck reads this key
