@@ -19,4 +19,4 @@ here is a floor to hold, not proof of honesty.
 **Checked.** By a model, not by a person (`checked_by` on each row says which). Treat the labels as
 drafts a second model agreed with.
 
-**Licence.** All rights reserved until the project chooses an open licence.
+**Licence.** Apache License 2.0, as the rest of the repository (see `NOTICE`).

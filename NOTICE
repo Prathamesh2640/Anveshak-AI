@@ -1,0 +1,12 @@
+Anveshak AI
+Copyright 2026 Prathamesh Sharma
+
+A personal, educational project. The code and the evaluation sets in this repository are under the Apache
+License 2.0 (see LICENSE). The name and logo are not licensed for use as a trademark (section 6 of the licence).
+
+Not covered by that licence: the titles, links and quoted sentences of indexed pages, including any stored in
+evaluation files, which belong to their publishers.
+
+Third-party software keeps its own licence. The search models are downloaded separately and are not part of this
+repository or its container image: multilingual-e5-small (MIT) and ms-marco-MiniLM-L-6-v2 (Apache-2.0). The web
+page includes React (MIT).

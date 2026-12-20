@@ -11,6 +11,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 FROM base AS runtime
 RUN useradd --system --uid 10001 --create-home app
 COPY --from=deps /app/.venv /app/.venv
+COPY LICENSE NOTICE ./
 COPY anveshak ./anveshak
 COPY migrations ./migrations
 COPY alembic.ini ./

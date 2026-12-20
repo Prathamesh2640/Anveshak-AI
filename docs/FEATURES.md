@@ -379,3 +379,9 @@ Written and checked with `promtool`, `amtool` and tests. Nothing runs Prometheus
   alerts are sent to nobody. No alert has been sent yet.
 - Seven Grafana dashboards (traffic, pipeline, models and router, quotas, abuse and limits, quality, host and stores),
   written by `scripts/dashboards.py` and committed. Grafana reads Prometheus only and holds no database password.
+
+## Licence and reporting
+
+- Code and evaluation sets are under the Apache License 2.0; `NOTICE` says what that leaves out. The container image
+  carries both files, and the built web page lists the licences of the libraries in it (`licenses.md`).
+- `SECURITY.md` asks for private reports through GitHub.
