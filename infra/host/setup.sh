@@ -4,6 +4,7 @@
 #   sudo bash infra/host/setup.sh       # from a checkout of the repository
 #   bash infra/host/setup.sh --dry-run  # print every step, change nothing
 #   sudo bash infra/host/setup.sh --firewall  # only the firewall rules; anveshak-firewall.service runs this
+#   sudo bash infra/host/setup.sh --models    # only check and copy the search models
 #
 # It installs the systemd units and enables only the firewall's, so that the rules are back after a reboot. Turning
 # on the deploy and backup timers is a separate decision.
@@ -11,12 +12,14 @@ set -euo pipefail
 
 dry=
 firewall_only=
+models_only=
 case "$#:${1-}" in
   0:) ;;
   1:--dry-run) dry=1 ;;
   1:--firewall) firewall_only=1 ;;
+  1:--models) models_only=1 ;;
   *)
-    echo "usage: setup.sh [--dry-run | --firewall]" >&2
+    echo "usage: setup.sh [--dry-run | --firewall | --models]" >&2
     exit 2
     ;;
 esac
@@ -72,6 +75,28 @@ fi
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd -- "$here/../.." && pwd)
+
+# The host has no uv: the models come from the checkout, fetched there, and only the pinned bytes are copied.
+models() {
+  step "Copy the search models to /srv/anveshak/models, once their sha256 matches models/manifest.json"
+  if [[ -n $dry ]]; then
+    echo "would check every file in models/manifest.json against its sha256"
+  else
+    local sums
+    sums=$(python3 -I -c 'import json, sys
+for key, model in json.load(open(sys.argv[1])).items():
+    for entry in model["files"]:
+        print(entry["sha256"] + "  " + key + "/" + entry["path"])' "$repo/models/manifest.json" | tr -d '\r')
+    (cd -- "$repo/models" && sha256sum --check --quiet <<< "$sums") ||
+      die "a model is missing or changed: run \`uv run python -m scripts.models fetch\` in the checkout first"
+  fi
+  run cp -R "$repo/models/." /srv/anveshak/models/
+}
+
+if [[ -n $models_only ]]; then
+  models
+  exit
+fi
 
 step "Check for systemd and Docker"
 if [[ -z $dry ]]; then
@@ -156,9 +181,6 @@ run cp "$here"/systemd/anveshak-*.service "$here"/systemd/anveshak-*.timer /etc/
 run systemctl daemon-reload
 run systemctl enable --now anveshak-firewall.service
 
-step "Fetch the search models and check their sha256 (asks before it downloads)"
-user=${SUDO_USER:-root}
-run runuser -l "$user" -c "cd $(printf '%q' "$repo") && uv run python -m scripts.models fetch"
-run cp -R "$repo/models/." /srv/anveshak/models/
+models
 
 step "Done. Only the firewall unit was enabled, and nothing is public."

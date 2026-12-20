@@ -145,7 +145,7 @@ services:
     env_file: ${ANV_ENV_DIR:-/etc/anveshak}/caddy.env
     volumes: ["./caddy:/etc/caddy:ro"]
     tmpfs: ["/tmp:mode=1777", "/data:mode=1777", "/config:mode=1777"]
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["127.0.0.1:27831:8080"]
     networks: [edge]
     depends_on: [api]
     mem_limit: 128m

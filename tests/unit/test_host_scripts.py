@@ -3,7 +3,10 @@
 The real backup and restore, against Postgres, age and rclone, is the `backup-roundtrip` job in CI.
 """
 
+import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +22,7 @@ STUBS = {
 case "$1 $*" in
   ps*) echo pg1 ;;
   *pg_dump*) echo PLAINTEXT; exit "${PG_DUMP_EXIT:-0}" ;;
+  *"count(*) FROM cards"*) echo "${PROD_CARDS:-0}" ;;
   *pg_restore*) cat > /dev/null; exit "${PG_RESTORE_EXIT:-0}" ;;
 esac
 """,
@@ -272,7 +276,8 @@ def test_a_dry_run_prints_every_step_and_changes_nothing(box: Box) -> None:
         "gen_env.py --prod",
         "public key",
         "/etc/systemd/system",
-        "scripts.models fetch",
+        "/srv/anveshak/models",
+        "sha256",
     ):
         assert step in done.stdout, step
     changing = ("apt-get", "iptables", "systemctl", "install", "cp", "runuser", "curl")
@@ -353,6 +358,127 @@ def test_the_firewall_is_put_back_after_a_restart() -> None:
     unit = (HOST / "systemd" / "anveshak-firewall.service").read_text()
     assert "ExecStart=/bin/bash /opt/anveshak/infra/host/setup.sh --firewall" in unit
     assert "After=docker.service" in unit
+
+
+# setup.sh --models: the models are downloaded by `python -m scripts.models fetch` where uv is, not on the host
+
+
+def checkout(box: Box, tmp: Path, content: bytes) -> Path:
+    """A checkout holding setup.sh and one model whose pinned sha256 is that of b"model"."""
+    repo = tmp / "repo"
+    script = repo / "infra" / "host" / "setup.sh"
+    script.parent.mkdir(parents=True)
+    shutil.copy(HOST / "setup.sh", script)
+    (repo / "models" / "embedder").mkdir(parents=True)
+    (repo / "models" / "embedder" / "a.onnx").write_bytes(content)
+    pinned = {"path": "a.onnx", "sha256": hashlib.sha256(b"model").hexdigest()}
+    (repo / "models" / "manifest.json").write_text(json.dumps({"embedder": {"files": [pinned]}}))
+    python = Path(box.env["STUBS"]) / "python3"
+    python.write_text(f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$@"\n', newline="\n")
+    python.chmod(0o755)
+    return script
+
+
+def test_models_that_match_the_manifest_are_copied(box: Box, tmp_path: Path) -> None:
+    script = checkout(box, tmp_path, b"model")
+    done = box.run(str(script), "--models")
+    assert done.returncode == 0, done.stderr
+    (copy,) = [call for call in box.calls if call.startswith("cp ")]
+    assert copy.endswith("/repo/models/. /srv/anveshak/models/")
+
+
+def test_a_changed_model_is_not_copied(box: Box, tmp_path: Path) -> None:
+    script = checkout(box, tmp_path, b"something else")
+    done = box.run(str(script), "--models")
+    assert done.returncode != 0
+    assert "scripts.models fetch" in done.stderr
+    assert not [call for call in box.calls if call.startswith("cp ")]
+
+
+# seed.sh: the first index of a new production database comes from the development one
+
+
+def test_an_empty_production_index_is_filled_from_the_development_one(box: Box) -> None:
+    done = box.run("seed.sh")
+    assert done.returncode == 0, done.stderr
+    (dump,) = [call for call in box.calls if "pg_dump" in call]
+    # the index only: no sessions, history, usage or audit rows of the development machine
+    assert "anveshak-dev-postgres-1" in dump
+    assert dump.endswith("--data-only -t cards -t chunks")
+    (load,) = [call for call in box.calls if "--single-transaction" in call]
+    assert "anveshak-postgres-1" in load
+    assert "ON_ERROR_STOP=1" in load
+
+
+def test_an_index_with_cards_in_it_is_never_written_to(box: Box) -> None:
+    done = box.run("seed.sh", PROD_CARDS="12")
+    assert done.returncode == 0, done.stderr
+    assert not [call for call in box.calls if "pg_dump" in call or "--single-transaction" in call]
+
+
+# switch.sh: the owner's off and on
+
+
+def test_off_stops_the_deploy_timer_before_the_containers(box: Box) -> None:
+    done = box.run("switch.sh", "off")
+    assert done.returncode == 0, done.stderr
+    assert box.first("systemctl disable --now anveshak-deploy.timer") < box.first("docker stop pg1")
+    # a deploy that is already running would start the containers again
+    assert box.first("systemctl stop anveshak-deploy.service") < box.first("docker stop pg1")
+    assert "label=com.docker.compose.project=anveshak" in box.calls[box.first("docker ps")]
+
+
+def test_on_starts_the_containers_and_the_deploy_timer(box: Box) -> None:
+    done = box.run("switch.sh", "on")
+    assert done.returncode == 0, done.stderr
+    assert "docker start pg1" in box.calls
+    assert "systemctl enable --now anveshak-deploy.timer" in box.calls
+
+
+def test_the_switch_does_nothing_with_a_word_it_does_not_know(box: Box) -> None:
+    assert box.run("switch.sh", "restart").returncode != 0
+    assert box.calls == []
+
+
+# live.ps1: not run here (it needs WSL, Tailscale and GitHub), so its text is held to the files it depends on
+
+
+def live() -> str:
+    return (ROOT / "scripts" / "live.ps1").read_text(encoding="utf-8")
+
+
+def test_the_public_address_forwards_to_a_port_only_this_app_is_published_on() -> None:
+    """Funnel forwards to whatever holds the port, so it is not a port other programs take by default."""
+    compose = (ROOT / "infra" / "compose.prod.yml").read_text(encoding="utf-8")
+    (port,) = re.findall(r'"127\.0\.0\.1:(\d+):8080"', compose)
+    assert int(port) not in (80, 443, 3000, 5000, 5173, 8000, 8080, 8888)
+    assert re.findall(r"funnel --bg (\S+)", live()) == ["$port", "$port"]
+    assert re.search(rf"^\$port = {port}\b", live(), re.MULTILINE)
+    assert f'ORIGIN = "http://127.0.0.1:{port}"' in (HOST / "deploy.py").read_text(encoding="utf-8")
+    assert f"origin=http://127.0.0.1:{port}\n" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+        "utf-8"
+    )
+
+
+def test_trying_the_first_deploy_again_really_deploys_again() -> None:
+    """deploy.py never retries an image it has marked as failed, unless the mark is removed."""
+    text = live()
+    start = text.index("function Start-FirstDeploy")
+    loop = text[start : text.index("\n}", start)]
+    assert loop.index("rm -f /srv/anveshak/state/failed") < loop.index("systemctl start anveshak-deploy")
+
+
+def test_going_live_turns_the_backups_on_or_says_that_they_are_off() -> None:
+    text = live()
+    assert "systemctl enable --now anveshak-backup.timer" in text
+    assert "/etc/anveshak/rclone.conf" in text
+    assert "BACKUPS ARE OFF" in text
+
+
+def test_off_says_so_when_the_public_address_is_still_open() -> None:
+    off = live().partition("    'off' {")[2].partition("    'status' {")[0]
+    assert off.index("switch.sh off") < off.index("throw")
+    assert "tailscale funnel status" in off
 
 
 # the laptop's dev script
