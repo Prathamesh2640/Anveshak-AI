@@ -112,7 +112,3 @@ def test_with_yes_one_session_searches_waiting_out_the_minute_but_not_the_day():
     assert first.content == again.content != second.content
     assert json.loads(first.content) == {"text": traffic.queries(1)[0], "stream": False}
     assert {request.headers["x-session-token"] for request in sent[1:]} == {"t"}
-
-
-def test_the_worker_turns_off_the_images_health_check_of_a_port_it_does_not_serve():
-    assert SERVICES["worker"]["healthcheck"] == {"disable": True}

@@ -125,6 +125,11 @@ def test_every_service_up_waits_for_has_a_healthcheck_of_its_own() -> None:
     assert "ADMIN_BIND" in SERVICES["admin"]["healthcheck"]["test"][-1]
 
 
+def test_the_drills_worker_has_a_healthcheck_so_that_up_wait_takes_it() -> None:
+    check = FILES["compose.obs.yml"]["services"]["worker"]["healthcheck"]
+    assert check["test"] == SERVICES["worker"]["healthcheck"]["test"]
+
+
 def test_postgres_never_runs_the_test_database_script() -> None:
     assert SERVICES["postgres"]["volumes"] == [
         "pgdata:/var/lib/postgresql/data",

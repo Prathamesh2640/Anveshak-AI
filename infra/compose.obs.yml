@@ -61,7 +61,11 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       redis-state: {condition: service_healthy}
-    healthcheck: {disable: true} # the image's check asks port 8000, which a worker does not serve
+    healthcheck: # the key the worker refreshes; `up --wait` refuses a container with its check switched off
+      test: ["CMD", "arq", "--check", "anveshak.workers.main.WorkerSettings"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
     mem_limit: 1200m
 
   prometheus:
