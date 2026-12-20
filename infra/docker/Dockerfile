@@ -9,6 +9,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 FROM base AS runtime
+# the base image lags behind Debian's security updates, and CI publishes no image that misses a released one
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --create-home app
 COPY --from=deps /app/.venv /app/.venv
 COPY LICENSE NOTICE ./
