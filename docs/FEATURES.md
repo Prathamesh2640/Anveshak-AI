@@ -357,8 +357,8 @@ Written and checked on a development machine and in CI. Nothing is deployed.
 - The production stack (`infra/compose.prod.yml`): Postgres, the two Redis, the migration step, api, worker, admin
   listener and Caddy. Each service runs as a user of its own with a read-only filesystem, no capabilities (Caddy keeps
   the one its binary needs), no way to gain privileges, a memory limit and capped logs, and reads only its own env
-  file. The stores sit on a network with no way out, and only the api and worker have a network for calls to outside.
-  Caddy (8080) and the admin listener (8081) are the only published ports, both on 127.0.0.1. Every subnet is inside
+  file. The stores sit on a network with no way out. The api and worker have a network for calls to outside; the
+  networks of Caddy and the admin listener carry published ports and are not closed to outside calls. Caddy (8080) and the admin listener (8081) are the only published ports, both on 127.0.0.1. Every subnet is inside
   the range the host firewall keeps off private networks. Images other than the app's are pinned by digest, here and
   in `compose.dev.yml`, and Dependabot proposes newer ones. The monitoring stack is not part of it yet. The file has
   been checked with `docker compose config`; the stack has not been run on a host.

@@ -43,7 +43,8 @@ firewall() {
   run iptables -F ANVESHAK
   local ours=(iptables -A ANVESHAK -s "$containers")
   run "${ours[@]}" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-  run "${ours[@]}" -d "$containers" -j RETURN
+  # only onto a Docker bridge: a WSL NAT subnet, and the Windows host, can fall inside this range after a reboot
+  run "${ours[@]}" -o br-+ -d "$containers" -j RETURN
   run "${ours[@]}" -p udp --dport 53 -j RETURN
   run "${ours[@]}" -p tcp --dport 53 -j RETURN
   local net
