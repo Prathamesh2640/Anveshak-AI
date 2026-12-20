@@ -252,7 +252,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   other sites but Cloudflare's bot-check. The end-to-end tests run under the same headers. Not deployed yet.
 - A Cloudflare Pages Function for the public site's API paths: it forwards only `/v1/`, `/healthz`, `/openapi.json`
   and `/docs`, only named headers, and adds the secret and the visitor's address that our server will ask for, in
-  place of anything the client claimed. Tested; not deployed.
+  place of anything the client claimed. When the server cannot be reached it says that Anveshak is offline right
+  now. Tested; not deployed.
 - A Trust page at `/trust`, linked from the footer: what was measured, on our search, on a plain search-and-summarise
   and under attack, what is left of the day's model quotas, and the running release. A figure that was not measured
   says so. It links to a public status page only when one is set.
