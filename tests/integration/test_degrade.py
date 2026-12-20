@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -273,11 +274,15 @@ async def test_a_quota_missing_from_quotas_yaml_stops_the_api_and_the_worker(mon
         await worker.startup({})
 
 
-async def test_the_api_and_the_worker_count_and_break_on_redis_and_take_the_fault_switch(
-    monkeypatch, dead_port, state
-):
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("", 0))
+        return probe.getsockname()[1]
+
+
+async def test_the_api_and_the_worker_count_and_break_on_redis_and_take_the_fault_switch(monkeypatch, state):
     monkeypatch.setenv("FAULT_PROVIDER", "groq:500")
-    monkeypatch.setenv("WORKER_METRICS_PORT", str(dead_port + 1 if dead_port < 65535 else dead_port - 1))
+    monkeypatch.setenv("WORKER_METRICS_PORT", str(free_port()))
     app, ctx = create_app(Settings()), {}
     async with client_for(app):
         await worker.startup(ctx)
