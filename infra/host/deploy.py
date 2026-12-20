@@ -109,20 +109,21 @@ def write_image(path: Path, image: str) -> None:
     os.replace(partial, path)
 
 
-def resolve(http: Http) -> str | None:
-    """The digest `prod` points at, or None if the registry gave no answer we can use."""
+def resolve(http: Http) -> tuple[str | None, int]:
+    """The digest `prod` points at (None if no answer we can use) and the registry's last status (0 if none)."""
+    status = 0
     try:
         query = f"service=ghcr.io&scope=repository:{REPOSITORY}:pull"
         status, _, body = http("GET", f"https://ghcr.io/token?{query}", {})
         token = json.loads(body)["token"] if status == 200 else None
         if not isinstance(token, str) or not token.isascii() or not token.isprintable():
-            return None
+            return None, status
         headers = {"Authorization": f"Bearer {token}", "Accept": f"{INDEXES}, {MANIFESTS}"}
         status, found, _ = http("HEAD", f"https://ghcr.io/v2/{REPOSITORY}/manifests/prod", headers)
     except (OSError, ValueError, TypeError, KeyError):
-        return None
+        return None, status
     digest = found.get("docker-content-digest", "")
-    return digest if status == 200 and DIGEST.fullmatch(digest) else None
+    return (digest if status == 200 and DIGEST.fullmatch(digest) else None), status
 
 
 class Deploy:
@@ -132,20 +133,22 @@ class Deploy:
         obs = read_env(etc / "obs.env")
         self.bot, self.chat = obs.get("TELEGRAM_BOT_TOKEN", ""), obs.get("TELEGRAM_CHAT_ID", "")
 
-    def alert(self, text: str) -> None:
+    def alert(self, text: str) -> bool:
+        """True if Telegram took it."""
         # Only fixed words and digests are ever put in `text`: no command output, no exception messages.
         print(text, flush=True)
         if not (self.bot and self.chat):
-            return
+            return False
         body = json.dumps({"chat_id": self.chat, "text": f"anveshak deploy: {text}"}).encode()
         url = f"https://api.telegram.org/bot{self.bot}/sendMessage"
         try:
             status = self.http("POST", url, {"Content-Type": "application/json"}, body)[0]
         except Exception as error:  # noqa: BLE001 - its message can hold the URL, and the URL the token
             print(f"the alert was not sent: {type(error).__name__}", flush=True)
-        else:
-            if status != 200:
-                print(f"the alert was not sent: HTTP {status}", flush=True)
+            return False
+        if status != 200:
+            print(f"the alert was not sent: HTTP {status}", flush=True)
+        return status == 200
 
     def docker(self, step: str, argv: Sequence[str], timeout: float) -> str | None:
         """The command's output, or None if it failed. Its own messages are not repeated: they can quote the env."""
@@ -216,10 +219,17 @@ class Deploy:
         if not self.secret:
             print("ORIGIN_AUTH_SECRET is not set in caddy.env", flush=True)
             return 1
-        digest = resolve(self.http)
+        digest, status = resolve(self.http)
+        refused = self.state / "refused"  # marks a refusal already reported (the timer runs every 5 min)
         if digest is None:
-            print("the registry gave no usable digest for prod; nothing changed", flush=True)
+            if status not in (401, 403, 404) or refused.exists():
+                print("the registry gave no usable digest for prod; nothing changed", flush=True)
+            elif self.alert(
+                f"the registry refuses the prod image (HTTP {status}); is the package published and public?"
+            ):
+                refused.touch()
             return 1
+        refused.unlink(missing_ok=True)
         image = f"{IMAGE}@{digest}"
         last_good = read_env(self.state / "last_good").get("APP_IMAGE")
         if image in (last_good, read_env(self.state / "failed").get("APP_IMAGE")):

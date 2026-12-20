@@ -340,28 +340,31 @@ Written and checked on a development machine and in CI. Nothing is deployed.
   how to roll back; the next merge to `main` moves `prod` forward again. None of these jobs has run.
 - On every pull request CI checks the workflow files with actionlint, builds the app image, starts the production stack
   with secrets made for the run, checks what the proxy and the admin listener let in, runs the deploy script's smoke
-  test against it, and checks that the worker cannot reach the admin listener.
+  test against it, and checks that the worker cannot reach the admin listener. A newer push to a pull request cancels
+  its older run.
 
 - A Caddy configuration for the door in front of the api: a request without the origin secret gets 403, only the
   API's own paths are forwarded, `/metrics` is not one of them, bodies over 64 KB are refused, and the logs hold no
   headers, query strings or addresses. It refuses to load while the secret is empty.
 - A deploy script for the host, run by a systemd timer every five minutes: when the `prod` image moves it pulls the new
   digest, migrates, starts it and asks it through the proxy whether it is ready and running the right commit. If not,
-  the last good image is put back and a Telegram message says so. An API route that answers "maintenance" counts as
-  answering, so a deploy while that switch is on does not reject a good image. An older image put back on a database a
-  newer one has migrated runs on it without migrating (migrations only add). Tested against stand-ins for Docker and the
-  registry; it has not deployed anything, and the image it expects is not published yet.
+  the last good image is put back and a Telegram message says so. A registry that refuses the image (401, 403, 404) is
+  reported there once. An API route that answers "maintenance" counts as answering, so a deploy while that switch is on
+  does not reject a good image. An older image put back on a database a newer one has migrated runs on it without
+  migrating (migrations only add). Tested against stand-ins for Docker and the registry; it has not deployed anything,
+  and the image it expects is not published yet.
 - `python3 -I scripts/gen_env.py --prod <new directory>` writes the production secrets as one env file for each
   service, readable by the owner alone: each holds only what that service uses, passwords and secrets are new, and the
   provider keys are copied from `.env`. It needs no installed packages and refuses an existing directory.
 - The production stack (`infra/compose.prod.yml`): Postgres, the two Redis, the migration step, api, worker, admin
   listener and Caddy. Each service runs as a user of its own with a read-only filesystem, no capabilities (Caddy keeps
-  the one its binary needs), no way to gain privileges, a memory limit and capped logs, and reads only its own env
-  file. The stores sit on a network with no way out. The api and worker have a network for calls to outside; the
-  networks of Caddy and the admin listener carry published ports and are not closed to outside calls. Caddy (8080) and the admin listener (8081) are the only published ports, both on 127.0.0.1. Every subnet is inside
-  the range the host firewall keeps off private networks. Images other than the app's are pinned by digest, here and
-  in `compose.dev.yml`, and Dependabot proposes newer ones. The monitoring stack is not part of it yet. The file has
-  been checked with `docker compose config`; the stack has not been run on a host.
+  the one its binary needs), no way to gain privileges, a memory limit and capped logs, and reads only its own env file.
+  The stores sit on a network with no way out. The api and worker have a network for calls to outside; the networks of
+  Caddy and the admin listener carry published ports and are not closed to outside calls. Caddy (8080) and the admin
+  listener (8081) are the only published ports, both on 127.0.0.1. Every subnet is inside the range the host firewall
+  keeps off private networks. Images other than the app's are pinned by digest, here and in `compose.dev.yml`, and
+  Dependabot proposes newer ones. The monitoring stack is not part of it yet. The file has been checked with `docker
+  compose config`; the stack has not been run on a host.
 - The worker, `seed` and `status` load settings of their own: database, queue, cache, provider keys and the prompt
   marker's seed, with no session key, address-hash secret, bot-check secret, origin secret or admin token. Unless
   `ENV=dev`, the api refuses to start with the origin check off, an origin secret under 32 bytes, a public address
