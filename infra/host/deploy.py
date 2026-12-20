@@ -23,7 +23,7 @@ from typing import Protocol
 
 REPOSITORY = "prathamesh2640/anveshak"
 IMAGE = f"ghcr.io/{REPOSITORY}"
-ORIGIN = "http://127.0.0.1:8080"
+ORIGIN = "http://127.0.0.1:27831"
 STATE = Path("/srv/anveshak/state")
 ETC = Path("/etc/anveshak")
 INFRA = Path(__file__).resolve().parents[1]

@@ -233,7 +233,7 @@ jobs:
             got=$(curl --silent --output /dev/null --max-time 15 --write-out '%{http_code}' "$@") || true
             if [ "$got" != "$want" ]; then echo "wanted $want, got $got from ${!#}"; exit 1; fi
           }
-          origin=http://127.0.0.1:8080
+          origin=http://127.0.0.1:27831
           auth=(-H "X-Origin-Auth: $(sed -n 's/^ORIGIN_AUTH_SECRET=//p' "$ANV_ENV_DIR/caddy.env")")
           expect 403 "$origin/healthz"
           expect 403 -H 'X-Origin-Auth: wrong' "$origin/healthz"

@@ -58,7 +58,7 @@ def test_every_published_port_is_on_this_machine_only_and_no_container_takes_the
 
 def test_only_the_front_door_and_the_admin_listener_are_published() -> None:
     published = {name: service["ports"] for name, service in SERVICES.items() if "ports" in service}
-    assert published == {"caddy": ["127.0.0.1:8080:8080"], "admin": ["127.0.0.1:8081:8081"]}
+    assert published == {"caddy": ["127.0.0.1:27831:8080"], "admin": ["127.0.0.1:8081:8081"]}
 
 
 def test_every_service_is_locked_down() -> None:

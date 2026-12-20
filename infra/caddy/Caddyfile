@@ -1,4 +1,4 @@
-# The only door into the api. Tailscale Funnel terminates TLS and reaches this on 127.0.0.1:8080.
+# The only door into the api. Tailscale Funnel terminates TLS and reaches this on 127.0.0.1:27831.
 
 # Request headers carry the origin secret, query strings can carry anything, addresses are personal data.
 (quiet) {
