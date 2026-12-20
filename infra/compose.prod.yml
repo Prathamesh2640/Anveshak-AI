@@ -108,7 +108,11 @@ services:
       postgres: {condition: service_healthy}
       redis-state: {condition: service_healthy}
       redis-cache: {condition: service_healthy}
-    healthcheck: {disable: true}
+    healthcheck: # the key the worker refreshes; `up --wait` refuses a container with its check switched off
+      test: ["CMD", "arq", "--check", "anveshak.workers.main.WorkerSettings"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
     mem_limit: 1200m
 
   admin: # its own listener, never behind the front door
@@ -122,7 +126,15 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       redis-state: {condition: service_healthy}
-    healthcheck: {disable: true}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, socket; socket.create_connection((os.environ['ADMIN_BIND'], 8081), 4).close()"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
     mem_limit: 400m
 
   caddy: # the only door into the api; Tailscale Funnel connects to it on this machine

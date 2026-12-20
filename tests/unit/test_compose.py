@@ -110,9 +110,19 @@ def test_every_subnet_is_inside_the_range_the_host_firewall_covers() -> None:
 
 def test_only_the_api_has_the_image_healthcheck() -> None:
     # the image asks 127.0.0.1:8000, which only the api serves
-    for name in ("worker", "admin", "migrate"):
-        assert SERVICES[name]["healthcheck"] == {"disable": True}, name
     assert "healthcheck" not in SERVICES["api"]
+    assert SERVICES["migrate"]["healthcheck"] == {"disable": True}
+
+
+def test_every_service_up_waits_for_has_a_healthcheck_of_its_own() -> None:
+    # `up --wait` refuses a container whose healthcheck is switched off, so the stack never comes up
+    assert SERVICES["worker"]["healthcheck"]["test"] == [
+        "CMD",
+        "arq",
+        "--check",
+        "anveshak.workers.main.WorkerSettings",
+    ]
+    assert "ADMIN_BIND" in SERVICES["admin"]["healthcheck"]["test"][-1]
 
 
 def test_postgres_never_runs_the_test_database_script() -> None:
