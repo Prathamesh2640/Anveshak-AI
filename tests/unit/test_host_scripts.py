@@ -301,7 +301,7 @@ def test_containers_are_kept_off_the_home_network(box: Box) -> None:
     assert rules[-5:] == drops
     assert rules[:-5] == [
         f"{ours} -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN",
-        f"{ours} -d 172.31.0.0/16 -j RETURN",
+        f"{ours} -o br-+ -d 172.31.0.0/16 -j RETURN",
         f"{ours} -p udp --dport 53 -j RETURN",
         f"{ours} -p tcp --dport 53 -j RETURN",
     ]
