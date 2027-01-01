@@ -24,14 +24,14 @@ services:
       retries: 20
 
   redis-state: # limits, bans, denylist, queue: must never evict
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
     ports: ["127.0.0.1:6379:6379"]
     volumes: [redisstate:/data]
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
 
   redis-cache: # responses, pages, geo: LRU
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     ports: ["127.0.0.1:6380:6379"]
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
