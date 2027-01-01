@@ -92,7 +92,7 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "pyjwt", extras = ["crypto"] },
     { name = "pyyaml" },
-    { name = "redis", specifier = ">=5" },
+    { name = "redis", specifier = ">=5,<6" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
     { name = "structlog" },
     { name = "tokenizers", specifier = ">=0.23.3" },

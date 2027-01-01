@@ -5,6 +5,10 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { python: { patterns: ["*"] } }
+    # arq needs redis below 6: a new major would fail the whole group
+    ignore:
+      - dependency-name: redis
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: monthly }
