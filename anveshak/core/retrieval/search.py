@@ -1,5 +1,6 @@
 """Web search providers. What they return is untrusted text and unchecked links."""
 
+import time
 from dataclasses import dataclass
 from typing import Any, ClassVar, Protocol
 from urllib.parse import urlsplit, urlunsplit
@@ -8,7 +9,7 @@ import httpx
 from pydantic import SecretStr
 
 from anveshak.core.common.ledger import Ledger, ProviderCall
-from anveshak.core.common.providers import ProviderError, post_json
+from anveshak.core.common.providers import ProviderError, post_json, to_the_end
 
 SNIPPET_CHARS = 1000
 MAX_URL = 2048
@@ -76,10 +77,15 @@ class _Search:
         key = self.key.get_secret_value()
         if not key:
             raise ProviderError(self.name, "config")
-        reply = await post_json(
-            self.client, self.name, self.url, self.headers(key), self.body(query, n), TIMEOUT_SECONDS
-        )
-        await self.ledger.provider_call(ProviderCall(self.name, "/search", reply.status, reply.latency_ms))
+        reply, started = None, time.perf_counter()
+        try:
+            reply = await post_json(
+                self.client, self.name, self.url, self.headers(key), self.body(query, n), TIMEOUT_SECONDS
+            )
+        finally:  # also when the caller stopped waiting: it was sent and may have cost a credit
+            status = reply.status if reply else None
+            took = round((time.perf_counter() - started) * 1000)
+            await to_the_end(self.ledger.provider_call(ProviderCall(self.name, "/search", status, took)))
         if reply.error:
             raise reply.error
         results = reply.data.get("results")
