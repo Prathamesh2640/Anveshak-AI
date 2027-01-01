@@ -155,6 +155,7 @@ class Fetcher:
         self.user_agent, self.resolve = user_agent, resolve
         self.backend = backend or httpcore.AnyIOBackend()
         self.connect_s, self.total_s = connect_s, total_s
+        self.tls = ssl.create_default_context()  # once: it reads every trusted certificate
 
     async def get(
         self,
@@ -208,7 +209,7 @@ class Fetcher:
         # a pool per hop: nothing is kept between hops, so no connection or cookie carries over
         async with (
             httpcore.AsyncConnectionPool(
-                ssl_context=ssl.create_default_context(),
+                ssl_context=self.tls,
                 network_backend=_Pinned(self.backend, addresses[0]),
             ) as pool,
             pool.stream("GET", request_url, headers=headers, extensions={"timeout": timeouts}) as response,
