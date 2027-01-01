@@ -1,11 +1,12 @@
 """The only way to a language model. No retry, cache or fallback until they are needed."""
 
 import asyncio
+import copy
 import hashlib
 import hmac
 import json
 import math
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any, Literal, Protocol
@@ -18,7 +19,7 @@ from prometheus_client import Counter, Gauge
 from anveshak.core.common.config import CoreSettings
 from anveshak.core.common.files import PUBLIC_TEXT_NODES, Model, Node, RouterConfig, Tier
 from anveshak.core.common.ledger import Ledger, LLMCall
-from anveshak.core.common.providers import ProviderError, post_json
+from anveshak.core.common.providers import ProviderError, post_json, to_the_end
 from anveshak.core.guard.sanitize import plain
 from anveshak.core.tenancy.limits import keyed
 
@@ -77,16 +78,6 @@ QUOTA_LEFT = Gauge(
     "anv_provider_quota_remaining_ratio", "Requests left by the provider's own headers", ["provider"]
 )
 log = structlog.get_logger(__name__)
-_telling: set[asyncio.Task[None]] = set()
-
-
-async def _kept(work: Coroutine[Any, Any, None]) -> None:
-    """Run `work` to its end even if the caller stops waiting for it: a client that hangs up must not
-    keep a reservation open or a call out of the ledger."""
-    task = asyncio.ensure_future(work)
-    _telling.add(task)
-    task.add_done_callback(_telling.discard)
-    await asyncio.shield(task)
 
 
 class Budget(Protocol):
@@ -209,6 +200,13 @@ class Gateway:
         self.router, self.settings, self.client, self.ledger = router, settings, client, ledger
         self.budget, self.breaker, self.canary_seed = budget, breaker, canary_seed
         self.cache, self.cache_secret = cache, cache_secret
+        self.allow: Callable[[], Awaitable[bool]] | None = None
+
+    def metered(self, allow: Callable[[], Awaitable[bool]]) -> "Gateway":
+        """This gateway for one caller: `allow` is asked before each call, and each escalation, that no cache answers."""
+        own = copy.copy(self)
+        own.allow = allow
+        return own
 
     async def complete(
         self,
@@ -305,6 +303,8 @@ class Gateway:
             models = [m for m in models if not await self._low(m.quota_name())]
         if not models:
             raise ProviderError("gateway", "config")
+        if self.allow and not await self.allow():
+            raise ProviderError("gateway", "budget")
         error: ProviderError | None = None
         for position, model in enumerate(models):
             if position and asyncio.get_running_loop().time() + _ROOM_S > job.deadline:
@@ -372,7 +372,7 @@ class Gateway:
             )
         except asyncio.CancelledError:
             prompt = reserved - tier.max_out_tokens  # it was sent and may be billed; no reply was read
-            await _kept(self._told(replace(call, tokens_in=prompt), quota, reserved, prompt, None))
+            await to_the_end(self._told(replace(call, tokens_in=prompt), quota, reserved, prompt, None))
             raise
 
         _show_quota(model.provider, reply.limits)
@@ -404,7 +404,7 @@ class Gateway:
             latency_ms=reply.latency_ms,
             shadow_cost_usd=cost,
         )
-        await _kept(self._told(call, quota, reserved, used, error))
+        await to_the_end(self._told(call, quota, reserved, used, error))
         if error:
             raise error
         assert content is not None and tokens_in is not None and tokens_out is not None

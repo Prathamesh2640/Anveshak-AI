@@ -270,13 +270,16 @@ def _unsafe(event: Event) -> bool:
     return name == "refusal" and data["reason"] == "safety"  # a crisis is not
 
 
-async def _land(deps: Deps, flight: Flight | None, key: str, run: str, events: list[Event]) -> None:
-    """A run of the pipeline is over: keep what is whole, then tell those waiting."""
+async def _land(
+    deps: Deps, flight: Flight | None, key: str, run: str, events: list[Event], capped: bool
+) -> None:
+    """A run of the pipeline is over: keep what is whole, then tell those waiting. What its address could not pay
+    for (`capped`) is not what another should get: they search for themselves."""
     whole = events if events and events[-1][0] in ("done", "refusal") else None
     if whole:
         await _keep(deps, key, whole)  # kept first, so a search arriving now finds it
     if flight:
-        await flight.land(key, run, whole)
+        await flight.land(key, run, None if capped else whole)
 
 
 async def _count_hit(deps: Deps, subject: str) -> None:
@@ -320,7 +323,10 @@ async def _events(ask: Ask, deps: Deps, key: str, at_most: float, subject: str) 
             yield event
     finally:
         # shielded: a stream that stops cancels this task, twice over, and those waiting still have to be told
-        await asyncio.shield(_land(deps, flight if lead else None, key, run, events))
+        capped = ask.llm is not None and ask.llm.spent
+        if capped:
+            HITS.labels("llm_day").inc()
+        await asyncio.shield(_land(deps, flight if lead else None, key, run, events, capped))
 
 
 async def _run(
@@ -576,6 +582,7 @@ async def search(
         live_per_day=plan.live_web_per_day if web else 0,
         strict=policy.flags.get("strict_limits", False),
         generation=policy.cache_generation,
+        llm=request.state.llm,
     )
     secret = request.app.state.settings.ip_hash_secret.get_secret_value().encode()
     key = _cache_key(ask, secret, request.app.state.settings.scope_gate_enforce)

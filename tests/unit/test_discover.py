@@ -11,14 +11,14 @@ from hypothesis import settings as limits
 from hypothesis import strategies as st
 from pydantic import SecretStr
 
-from anveshak.api.search import _keep, _public
+from anveshak.api.search import _keep, _land, _public
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.gateway.gateway import Gateway as ModelGateway
 from anveshak.core.graph.discover import MESSAGES, SAFETY_RULES, Ask, Deps, discover, why_matched
 from anveshak.core.intent import safety
 from anveshak.core.intent.intent import Intent, Overrides
 from anveshak.core.retrieval.index import Filters
-from anveshak.core.tenancy.limits import Verdict
+from anveshak.core.tenancy.limits import Allowance, Verdict
 from tests.unit.fakes import CONFIG, DOWN, ROUTER, Budget, Embedder, Gateway, Index, Reranker, card
 
 
@@ -78,6 +78,7 @@ async def test_a_model_verdict_refuses_only_when_the_gate_is_enforced(enforce, s
 
     events = await run(asked("write my essay"), used)
 
+    assert ("scope" in used.gateway.nodes) is enforce  # a verdict nobody acts on is not paid for
     if enforce:
         assert events == [("refusal", {"reason": "out_of_scope", "message": MESSAGES["out_of_scope"]})]
         assert used.index.searched == []
@@ -510,9 +511,57 @@ async def test_every_model_call_is_linked_to_its_run_and_caller(settings):
     gateway = Gateway()
     ask = asked()
 
-    await run(ask, deps(settings, gateway=gateway))
+    await run(ask, deps(settings, gateway=gateway, scope_gate_enforce=True))
 
     by_node = dict(zip(gateway.nodes, gateway.kwargs, strict=True))
     assert {n: (k.get("run_id"), k.get("principal_id")) for n, k in by_node.items()} == {
         node: (ask.run_id, ask.principal) for node in ("scope", "intent", "summary")
     }
+
+
+class DayOf:
+    """Limits that count one day's calls in memory."""
+
+    def __init__(self) -> None:
+        self.taken = 0
+
+    async def daily(self, counts, name) -> Verdict:
+        cap = counts[0][1]
+        if self.taken >= cap:
+            return Verdict(False, cap, 0, 60, name)
+        self.taken += 1
+        return Verdict(True, cap, cap - self.taken, 60, name)
+
+
+@pytest.mark.parametrize("cap, sent", [(0, 0), (1, 1), (2, 2)])
+async def test_an_address_out_of_model_calls_gets_cards_without_summaries(cap, sent, settings):
+    asks: list[httpx.Request] = []
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        asks.append(request)
+        intent = '{"topic": "sql joins", "language": "en"}'
+        said = {"choices": [{"message": {"content": intent if len(asks) == 1 else '{"sources": []}'}}]}
+        return httpx.Response(200, json=said | {"usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr("a-key")})
+    allowance = Allowance(cast(Any, DayOf()), "day:llm:ip:x", cap)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
+        gateway = ModelGateway(ROUTER, keyed, client, MemoryLedger())
+        events = await run(asked(llm=allowance), deps(settings, gateway))
+
+    assert len(asks) == sent and len(only(events, "card")) == 5
+    assert only(events, "done")[0]["degraded"] is (cap < 2) and allowance.spent is (cap < 2)
+
+
+@pytest.mark.parametrize("capped", [False, True])
+async def test_an_answer_weakened_by_its_address_is_not_given_to_those_waiting(capped, settings):
+    landed: list[Any] = []
+
+    class Flight:
+        async def land(self, key, run, events) -> None:
+            landed.append(events)
+
+    events = [("done", {"degraded": True, "manifest": {}})]
+    await _land(deps(settings), cast(Any, Flight()), "k", "r", events, capped)
+
+    assert landed == [None if capped else events]

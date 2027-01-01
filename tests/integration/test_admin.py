@@ -594,7 +594,7 @@ async def test_a_trace_shows_a_runs_stages_models_routes_and_calls(admin, api, m
     assert (trace["degraded"], trace["mode"], trace["language"]) == (False, "discover", "en")
     assert trace["created_at"] and {"scope", "intent", "retrieve", "summary"} <= set(trace["stage_ms"])
     manifest = trace["manifest"]
-    assert manifest["cache"] == "pipeline" and manifest["scope"] == {"verdict": "serve", "source": "model"}
+    assert manifest["cache"] == "pipeline" and manifest["scope"] == {"verdict": "serve", "source": "rule"}
     assert manifest["models"] and manifest["prompts"]
     assert [(r["rank"], r["card_id"]) for r in trace["results"]] == [
         (r["rank"], r["id"]) for r in answer["results"]

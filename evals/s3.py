@@ -4,7 +4,7 @@
     uv run python -m evals.run s3 --suite smoke [--live] [--yes]   60 of those cases, then the gate; exit 3: not passed
 
 It runs the parts of `discover` on the local index and models; the live web stays off, so no search credit is spent.
-The scope gate's model is not asked (it only logs until D11 is met); its rules are. The D1 sample is
+The scope gate's model is not asked (nor is it in a search, until D11 is met); its rules are. The D1 sample is
 datasets/d1/sample-s3.txt: 24 en, 8 hi and 8 hinglish ids when drawn with random.Random(3); two have been relabelled en since.
 """
 

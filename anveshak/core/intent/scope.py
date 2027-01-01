@@ -85,11 +85,15 @@ async def check_scope(
     previous: str | None = None,
     run_id: UUID | None = None,
     principal_id: UUID | None = None,
+    ask_model: bool = True,
 ) -> ScopeResult:
-    """`previous` is the same person's question before this one, so a short follow-up is judged with it."""
+    """`previous` is the same person's question before this one, so a short follow-up is judged with it. Without
+    `ask_model` the rules alone judge: a verdict nobody acts on is not paid for."""
     ruled = rule_verdict(text)
     if ruled and not (previous and ruled == "noise"):  # "2025?" or "ok" can answer the question before
         return ScopeResult(ruled, "rule")
+    if not ask_model:
+        return ScopeResult("serve", "rule")
 
     prompt = PROMPT.read_text(encoding="utf-8")
     model = gateway.router.tiers[gateway.router.nodes["scope"].default].models[0].id

@@ -206,6 +206,7 @@ class PerIp(_Strict):
     searches_per_day: int = Field(gt=0)
     requests_per_min: int = Field(gt=0)
     sessions_per_hour: int = Field(gt=0)
+    llm_calls_per_day: int = Field(gt=0)  # only calls that no cache answered
 
 
 class LlmPoolConfig(_Strict):

@@ -105,9 +105,14 @@ async def test_a_keyless_search_creates_and_keeps_nothing(api, maint):
     assert await maint.fetchval("SELECT count(*) FROM runs WHERE id = $1", UUID(answer["run_id"])) == 0
 
 
+def enforcing(api) -> Settings:
+    """The gate asks a model only when its verdict counts."""
+    return api.app.state.settings.model_copy(update={"scope_gate_enforce": True})
+
+
 async def test_a_follow_up_in_a_thread_is_judged_with_the_question_before_it(api):
     gateway = Gateway()
-    api.use(gateway=gateway)
+    api.use(gateway=gateway, settings=enforcing(api))
     mine = await session(api)
 
     first = await search(api, mine)
@@ -120,7 +125,7 @@ async def test_a_follow_up_in_a_thread_is_judged_with_the_question_before_it(api
 
 async def test_another_sessions_thread_is_not_read(api):
     gateway = Gateway()
-    api.use(gateway=gateway)
+    api.use(gateway=gateway, settings=enforcing(api))
     mine, theirs = await session(api), await session(api)
 
     first = await search(api, mine)
