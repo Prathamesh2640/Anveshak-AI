@@ -1,5 +1,6 @@
 import asyncio
 import gzip
+import ssl
 import time
 import zlib
 
@@ -30,6 +31,7 @@ class Stream(httpcore.AsyncMockStream):
 
     async def start_tls(self, ssl_context, server_hostname=None, timeout=None):
         self.net.names.append(server_hostname)
+        self.net.contexts.append(ssl_context)
         return self
 
 
@@ -38,6 +40,7 @@ class Net(httpcore.AsyncNetworkBackend):
 
     def __init__(self, *replies):
         self.replies, self.dialled, self.sent, self.names = list(replies), [], [], []
+        self.contexts = []
 
     async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         self.dialled.append((host, port))
@@ -251,3 +254,13 @@ async def test_nothing_is_read_after_the_end_of_a_compressed_page():
 
     assert await fetcher(Net())._body(Response(), True, 1000) == b"ok"  # type: ignore[arg-type]
     assert len(read) == 1
+
+
+async def test_every_hop_shares_one_tls_context_that_checks_certificates():
+    net = Net(reply(status=302, location="https://b.example/"), reply())
+
+    await fetcher(net).get("https://a.example/")
+
+    first, second = net.contexts
+    assert first is second
+    assert first.check_hostname and first.verify_mode is ssl.CERT_REQUIRED

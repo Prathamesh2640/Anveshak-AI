@@ -8,7 +8,7 @@ from prometheus_client import Counter
 
 from anveshak.core.common.errors import AppError
 from anveshak.core.tenancy.abuse import Abuse, Kind
-from anveshak.core.tenancy.limits import Limits, Policy, Verdict, client_ip, halved, ip_hash
+from anveshak.core.tenancy.limits import Allowance, Limits, Policy, Verdict, client_ip, half, halved, ip_hash
 
 HITS = Counter("anv_plan_limit_hits_total", "Requests refused by a limit", ["limit"])
 _LATER = {"Retry-After": "300"}
@@ -158,13 +158,14 @@ async def charge_search(request: Request, response: Response, principal: UUID | 
         request.state.subjects.insert(0, subject)
     if subject in request.state.throttled:
         plan = halved(plan)
-    address_day = policy.per_ip.searches_per_day
+    address_day, address_llm = policy.per_ip.searches_per_day, policy.per_ip.llm_calls_per_day
     if ip in request.state.throttled:
-        address_day //= 2
+        address_day, address_llm = address_day // 2, half(address_llm)
     request.state.plan = plan
     limits: Limits = request.app.state.limits
     await _take(request, await limits.bucket(subject, plan.searches_per_min, "searches_min"), response)
     today = datetime.now(UTC).date()
+    request.state.llm = Allowance(limits, f"day:llm:{ip}:{today}", address_llm)
     counts = [
         (f"day:searches:{subject}:{today}", plan.searches_per_day),
         (f"day:addr_searches:{ip}:{today}", address_day),

@@ -218,6 +218,23 @@ class Limits:
             log.warning("stream_release_failed", error=type(error).__name__)
 
 
+class Allowance:
+    """What one address may still ask of the models today. Out of it, or not to be counted: no call is made, and the
+    search goes on without one."""
+
+    def __init__(self, limits: Limits, key: str, cap: int) -> None:
+        self.limits, self.key, self.cap = limits, key, cap
+        self.spent = False  # a call was refused: this answer is weaker than another address would get
+
+    async def take(self) -> bool:
+        try:
+            allowed = (await self.limits.daily([(self.key, self.cap)], "llm_day")).allowed
+        except AppError:
+            allowed = False
+        self.spent = self.spent or not allowed
+        return allowed
+
+
 _RESERVE = """
 local tokens, most_req, most_tok = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
 local req = tonumber(redis.call('GET', KEYS[1]) or '0')

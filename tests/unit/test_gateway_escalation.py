@@ -6,9 +6,11 @@ from typing import Any
 import httpx
 import pytest
 from prometheus_client import REGISTRY
+from pydantic import SecretStr
 from redis.exceptions import RedisError
 
 from anveshak.core.common.files import RouterConfig
+from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.gateway import gateway
 from tests.unit.fakes import Budget
 from tests.unit.test_gateway import SHARED
@@ -299,3 +301,25 @@ async def test_a_value_in_the_cache_that_cannot_be_read_is_ignored(settings):
     result, _ = await ask(config(ttl=600), settings, Wire(), budget=Budget(), cache=cache)
 
     assert result.cached is False
+
+
+async def test_an_allowance_is_asked_for_each_call_and_not_for_a_cached_answer(settings):
+    allowed, asked = [True, False], []
+
+    async def allow() -> bool:
+        asked.append(1)
+        return allowed.pop(0)
+
+    cache, wire = Redis(), Wire(m1=reply("fine"), m2=reply("strong"))
+    keyed = settings.model_copy(update={"groq_api_key": SecretStr(KEY)})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(wire)) as client:
+        everyone = gateway.Gateway(
+            config(ttl=600), keyed, client, MemoryLedger(), budget=Budget(), cache=cache, cache_secret=b"s"
+        )
+        mine = everyone.metered(allow)
+        weak = await mine.complete("summary", "rules", "one", judge=lambda _: 0.1)  # may not escalate
+        await everyone.complete("summary", "rules", "two")
+        cached = await mine.complete("summary", "rules", "two")
+
+    assert (weak.route, cached.cached, len(asked)) == ("default", True, 2)
+    assert wire.models == ["m1", "m1"] and everyone.allow is None

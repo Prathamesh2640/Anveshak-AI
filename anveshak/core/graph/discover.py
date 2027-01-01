@@ -37,7 +37,7 @@ from anveshak.core.rerank.rerank import Reranker, rank
 from anveshak.core.retrieval.embed import Embedder
 from anveshak.core.retrieval.index import CardRow, Filters, cap_per_domain
 from anveshak.core.retrieval.sufficiency import decide
-from anveshak.core.tenancy.limits import Limits, half
+from anveshak.core.tenancy.limits import Allowance, Limits, half
 
 _CLOSEST = 3  # what NOT_FOUND still shows
 MESSAGES = {  # fixed text: a model never writes what a person is told
@@ -74,6 +74,7 @@ class Ask:
     live_per_day: int = 0  # live lookups the caller may cause in a day; 0: never
     strict: bool = False  # strict_limits: everybody's live lookups for the day are halved too
     generation: int = 0  # raised by a takedown: what was cached under the old one is not served again
+    llm: Allowance | None = None  # the caller's address's model calls for the day; None: not counted
 
 
 class CardIndex(Protocol):
@@ -293,6 +294,8 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
         _ruled(rule)
         yield _refusal("crisis")
         return
+    if ask.llm:
+        deps = replace(deps, gateway=deps.gateway.metered(ask.llm.take))
 
     with clock.stage("scope"):
         secret = deps.settings.ip_hash_secret.get_secret_value().encode()
@@ -304,9 +307,10 @@ async def discover(ask: Ask, deps: Deps) -> AsyncIterator[Event]:
             previous=ask.previous,
             run_id=ask.run_id,
             principal_id=ask.principal,
+            ask_model=deps.settings.scope_gate_enforce,
         )
     VERDICTS.labels(gate.verdict, gate.source).inc()
-    refused = gate.message is not None and (gate.source == "rule" or deps.settings.scope_gate_enforce)
+    refused = gate.message is not None
     if refused and gate.source == "rule":
         yield _refusal(gate.verdict)
         return

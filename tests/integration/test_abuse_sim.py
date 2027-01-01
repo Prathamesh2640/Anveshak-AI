@@ -209,6 +209,31 @@ async def test_09_with_the_model_budget_drained_searches_answer_from_the_index(a
     assert called == []
 
 
+async def test_09_one_address_cannot_drain_the_model_budget(api, state):
+    called: list[httpx.Request] = []
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        called.append(request)
+        said = '{"task_type": "learn", "topic": "sql joins", "language": "en"}'
+        usage = {"prompt_tokens": 1, "completion_tokens": 1}
+        return httpx.Response(200, json={"choices": [{"message": {"content": said}}], "usage": usage})
+
+    name = ROUTER.tiers["T1"].models[0].provider
+    keyed = Settings().model_copy(update={f"{name}_api_key": SecretStr("not-a-key")})
+    key = f"day:llm:{address(api)}:{datetime.now(UTC).date()}"
+    cap = api.app.state.limits.tenancy.per_ip.llm_calls_per_day
+    await state.set(key, cap - 1, ex=60)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
+        api.use(gateway=RealGateway(ROUTER, keyed, client, MemoryLedger()))
+        for _ in range(2):  # another session of the same address is no way round it
+            body = (await search(api, await searches.session(api))).json()
+            assert body["degraded"] is True and body["results"]
+            assert all(result["summary"] is None for result in body["results"])
+
+    assert len(called) == 1  # the one intent that was left; no summary, and nothing for the second search
+    assert await state.get(key) == str(cap)
+
+
 async def test_10_strict_limits_and_then_maintenance_take_effect_on_the_next_request(api, switch):
     mine = await searches.session(api)
     assert (await search(api, mine)).headers["x-ratelimit-limit"] == "4"

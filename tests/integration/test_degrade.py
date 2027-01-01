@@ -157,7 +157,7 @@ async def test_five_failures_open_a_circuit_and_after_open_s_one_probe_is_sent(s
         assert answer["degraded"] is False and all(summaries(answer))  # the fallback answered
 
     assert providers.to(GROQ) == 5  # the fifth failure opened it: nothing more was sent there
-    assert providers.to(WORKERS_AI) == 9  # scope, intent and summary of three searches
+    assert providers.to(WORKERS_AI) == 6  # intent and summary of three searches
 
     await asyncio.sleep(1.2)
     await search(client, words(3))
@@ -179,7 +179,7 @@ async def test_a_429_cools_groq_for_as_long_as_it_says(start, providers):
     before = providers.to(WORKERS_AI)
     await search(client, words(2))
 
-    assert providers.to(GROQ) == 4 and providers.to(WORKERS_AI) == before
+    assert providers.to(GROQ) == 3 and providers.to(WORKERS_AI) == before
 
 
 async def test_rung_1_the_same_search_again_is_answered_from_the_cache(start, providers):

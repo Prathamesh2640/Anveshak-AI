@@ -204,7 +204,7 @@ async def test_the_same_need_is_answered_without_searching_again(deps):
     second = await run(ask, second_deps)
 
     assert hits() - before == 1
-    assert second_deps.gateway.nodes == ["scope", "intent"] and second_deps.index.searched == []
+    assert second_deps.gateway.nodes == ["intent"] and second_deps.index.searched == []
     assert [name for name, _ in second] == [name for name, _ in first]
     assert done(second)["run_id"] == str(ask.run_id) != done(first)["run_id"]
     assert done(second)["manifest"]["cache"] == "l2" and "cache" not in done(first)["manifest"]

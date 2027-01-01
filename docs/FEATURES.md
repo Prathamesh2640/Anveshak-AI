@@ -58,6 +58,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
   preflight.
 - One daily model budget for everyone, per provider: a call reserves its most before it is made and settles what it
   used, also when its caller hangs up. With the budget spent, searches answer from the index without summaries.
+- An address has its own small share of it: 20 model calls a day that no cache answered (`llm_calls_per_day`). Past
+  it, its searches answer the same way, and nobody else is given those weaker answers.
 - Card making may use at most 30% of a model's day, and none of its last 20%, under which no search is moved to a
   stronger model either. Two metrics say how much of each pool is left and how likely it is to run out today.
 - Abuse points per session and per address, halving every half hour: going over a limit, unsafe requests, text that
@@ -266,7 +268,8 @@ Only what works in the code today. The wider design is in [ARCHITECTURE.md](ARCH
 ## Scope gate
 
 - Decides whether a request can be served before any search or summary is paid for. Empty text, greetings and bare
-  links are refused by rule at no cost; anything else gets one small model call.
+  links are refused by rule at no cost; anything else gets one small model call when `SCOPE_GATE_ENFORCE` is true.
+  While it is false the rules alone judge and no model is asked.
 - A short follow-up can be judged together with the question before it.
 - A refusal shows a fixed message that says why. The model never writes text a person sees.
 - Verdicts are remembered for a day under a hash; the text of a request is not stored or logged by the gate.

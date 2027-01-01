@@ -1,5 +1,7 @@
+import asyncio
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -7,6 +9,7 @@ from pydantic import SecretStr
 
 from anveshak.core.common.ledger import MemoryLedger
 from anveshak.core.common.providers import ProviderError
+from anveshak.core.graph.live import LiveWeb
 from anveshak.core.retrieval.search import Exa, Tavily, canonical_url
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "providers"
@@ -146,3 +149,19 @@ async def test_without_a_key_nothing_is_sent():
 )
 def test_canonical_url(url, expected):
     assert canonical_url(url) == expected
+
+
+async def test_a_provider_that_hangs_is_recorded_and_leaves_the_next_its_turn():
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if "exa" in request.url.host:
+            await asyncio.sleep(30)
+        return httpx.Response(200, json=fixture("tavily_ok.json"))
+
+    ledger, nothing = MemoryLedger(), cast(Any, None)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        searches = [Exa(KEY, client, ledger), Tavily(KEY, client, ledger)]
+        found = await LiveWeb(searches, nothing, nothing, None, search_s=1.0)._search("learn rust", 5)
+
+    assert found and len(found) == 5
+    assert [(c.provider, c.status) for c in ledger.provider_calls] == [("exa", None), ("tavily", 200)]
+    assert 400 <= ledger.provider_calls[0].latency_ms < 1000

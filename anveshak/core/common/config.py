@@ -91,7 +91,7 @@ class Settings(CoreSettings):
     enforce_origin_auth: bool = False  # off only in development, where nothing is in front
 
     app_tag: str = "dev"  # the release, written into every answer's manifest
-    scope_gate_enforce: bool = False  # a model's "no" only counts when true; rules always refuse
+    scope_gate_enforce: bool = False  # true: a model is asked too, and its "no" counts; rules always refuse
     live_web_daily_cap: int = 40  # live lookups a day, for everyone together
     max_inflight_searches: int = Field(20, gt=0)  # more at once in this process: busy, retry in 5 s
 

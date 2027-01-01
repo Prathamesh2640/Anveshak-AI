@@ -95,7 +95,8 @@ address is kept only as a hash that changes every day.
 | No session | 1 | 3 | 0 | 1 | 3 |
 | One address, over all its callers | 60 requests a minute | 200 | | | |
 
-Also: 10 new sessions an hour per address, and one daily model budget per provider shared by everyone, 20% of it
+Also: 10 new sessions an hour per address, 20 model calls a day per address that no cache answered (about ten new
+searches; after that it gets results without summaries, marked degraded), and one daily model budget per provider shared by everyone, 20% of it
 held back from searches. Abuse points per session and address halve every 30 minutes; at 20 a search or a new
 session needs a Cloudflare Turnstile token (`X-Turnstile-Token`, answer `challenge_required`), at 40 the plan is
 halved (without a bot-check secret, the plan is halved at 20), at 60 and 90 the caller is banned for an hour and a day. Maintenance, read-only, strict limits and no live

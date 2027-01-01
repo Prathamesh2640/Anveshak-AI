@@ -58,7 +58,7 @@ class LiveWeb:
     fetcher: Reader
     db: Database
     embedder: Embedder | None
-    search_s: float = 1.5
+    search_s: float = 1.5  # for all the providers together
     fetch_s: float = 2.5  # for all the pages together
 
     async def look_up(self, query: str, max_urls: int) -> list[str] | None:
@@ -89,17 +89,20 @@ class LiveWeb:
         return [card.id for card in cards]
 
     async def _search(self, query: str, n: int) -> list[str] | None:
-        try:
-            async with asyncio.timeout(self.search_s):
-                for search in self.searches:
-                    try:
-                        hits = await search.search(query, n)
-                    except ProviderError as error:
-                        log.warning("live_search_failed", provider=search.name, error=error.kind)
-                        continue
-                    return list({canonical_url(hit.url): hit.url for hit in hits}.values())[:n]
-        except TimeoutError:
-            log.warning("live_search_slow")
+        """Each provider may take an even share of the time left, so one that hangs leaves the next its turn and one
+        that fails at once leaves it more."""
+        loop = asyncio.get_running_loop()
+        ends = loop.time() + self.search_s
+        for asked, search in enumerate(self.searches):
+            try:
+                async with asyncio.timeout((ends - loop.time()) / (len(self.searches) - asked)):
+                    hits = await search.search(query, n)
+            except ProviderError as error:
+                log.warning("live_search_failed", provider=search.name, error=error.kind)
+            except TimeoutError:
+                log.warning("live_search_slow", provider=search.name)
+            else:
+                return list({canonical_url(hit.url): hit.url for hit in hits}.values())[:n]
         return None
 
     async def _read(self, url: str) -> Source | None:

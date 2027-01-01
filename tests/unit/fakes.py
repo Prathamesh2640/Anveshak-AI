@@ -79,6 +79,9 @@ class Gateway:
         text = reply if isinstance(reply, str) else json.dumps(reply)
         return LLMResult(text, "groq", "m", 1, 1, 1)
 
+    def metered(self, allow: Any) -> "Gateway":
+        return self
+
     @property
     def nodes(self) -> list[str]:
         return [node for node, _ in self.calls]

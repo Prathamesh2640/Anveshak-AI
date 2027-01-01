@@ -1,6 +1,9 @@
 # Limits that are not stored per plan (the plans themselves are rows in Postgres), and how abuse is scored.
 keyless: {searches_per_min: 1, searches_per_day: 3, live_web_per_day: 0, streams: 1, max_results: 3}
-per_ip: {searches_per_day: 200, requests_per_min: 60, sessions_per_hour: 10}
+# llm_calls_per_day: model calls no cache answered, over all of an address's callers. A new search makes about two, so
+# 20 is ten of them, and at most about a third of the tokens a day of Groq gives searches. Past it an address still
+# gets results, without summaries.
+per_ip: {searches_per_day: 200, requests_per_min: 60, sessions_per_hour: 10, llm_calls_per_day: 20}
 llm_pool: {reserve_pct: 20}   # of each provider's daily allowance, never given to searches
 abuse:
   weights: {burst_over_limit: 5, unsafe_prompt: 10, injection_hit: 8, botcheck_fail: 6, identical_flood: 4}
