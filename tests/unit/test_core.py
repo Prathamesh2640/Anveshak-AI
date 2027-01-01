@@ -201,11 +201,11 @@ def test_ordinary_values_survive_redaction():
 async def test_access_log_has_the_route_and_nothing_about_the_caller(client):
     stream = capture_logs()
 
-    await client.get("/healthz?token=abc", headers={"X-Forwarded-For": "203.0.113.7"})
+    await client.get("/healthz?token=never-log-this", headers={"X-Forwarded-For": "203.0.113.7"})
 
     line = json.loads(stream.getvalue().strip().splitlines()[-1])
     assert (line["route"], line["method"], line["status"]) == ("/healthz", "GET", 200)
-    assert "abc" not in stream.getvalue() and "203.0.113.7" not in stream.getvalue()
+    assert "never-log-this" not in stream.getvalue() and "203.0.113.7" not in stream.getvalue()
 
 
 def test_uuid7_is_unique_versioned_and_time_ordered():
